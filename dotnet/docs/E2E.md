@@ -96,7 +96,7 @@ Finance/Executive pages and BrowserSpeed tests (110) pass. Nothing is skipped fo
 
 | Suite | Passed |
 |---|---|
-| `ModulePagesTests` (every parameter-free page of 14 modules × 4 widths) | 668 — Platform 108, Hr 136, Inventory 104, Finance 64, Fixed assets 52, Parties 48, HR records 44, Payroll 32, Executive 20, Invoicing 20, Orders 16, Returns 16, FBR 8 |
+| `ModulePagesTests` (every parameter-free page of 14 modules × 4 widths) | 704 — Platform 108, Hr 136, Inventory 112, Finance 64, Fixed assets 52, Parties 48, HR records 44, Payroll 32, Executive 20, Invoicing 20, Orders 16, Returns 16, FBR 36 |
 | `AccountingPagesTests` (17 pages × 4 widths) | 68 |
 | `SuperAdminTests` | 37 |
 | `InvoicingTests` | 19 |
@@ -105,6 +105,7 @@ Finance/Executive pages and BrowserSpeed tests (110) pass. Nothing is skipped fo
 | `BrowserSpeedTests` | 11 |
 | `ShellTests` | 10 |
 | `HrTests` | 7 |
+| `FbrTests` | 7 |
 | `CoaTests`, `PartiesTests` | 6 each |
 | `HarnessTests`, `BankRecTests` | 2 each |
 
@@ -125,7 +126,8 @@ switcher and empty lists; `restricted` for rights; the super admin and `emp@sola
 | HR | `HrTests`, `ModulePagesTests.Hr_page` | dashboard (admin, employee), **attendance**: clock in → break → clock out through the page buttons (desktop + 320), **leave**: apply through the form at 375 → admin rejects with a reason on the approvals page, **ESS**, **profile** + change password; 34 HR pages × 4 widths |
 | Invoicing | `InvoicingTests`, `Invoicing_page` | **purchase invoice**: form, add line, clear items (in-page confirm), scope pill toggles, summary calculation, global discount → net payable, phone (375, 320); discount scope × method on both editors (test_discount_modes); sales invoice draft: customer + product by code, Ctrl+S save (JSON + antiforgery), reopen, delete; Accounting-entry panel "Nothing posted yet"; 5 pages × 4 widths |
 | Parties | `PartiesTests`, `Parties_page` | customer / supplier lists with demo parties and search, create → edit → delete through the forms (desktop, 320), double-submit guard, invoice register on demand (375); 12 pages × 4 widths |
-| Orders, Fixed Assets, FBR, Returns, Executive, Payroll, HR records | `ModulePagesTests` | every parameter-free page × 4 widths (4 + 13 + 2 + 4 + 5 + 8 + 11 pages) |
+| Orders, Fixed Assets, FBR, Returns, Executive, Payroll, HR records | `ModulePagesTests` | every parameter-free page × 4 widths (4 + 13 + 9 + 4 + 5 + 8 + 11 pages) |
+| FBR flow | `FbrTests` | select two of three invoices → upload (one accepted, one refused) → the sales invoice is locked → print → record the IRIS cancellation → unlocked (desktop + 375); FBR details form at 4 widths; buyer and item dialogs (360); an HS code with its unit set up and put on a product (desktop + 320). `FakeFbrHandler` plays FBR: no browser test reaches the gateway |
 | Platform | `ModulePagesTests.Platform_page`, `PlatformInventoryReturnsTests` | landing, sign-in, sign-up (anonymous), portal, hub (admin, employee), Settings and all its tabs, members, invitations, labels × 4 widths; **sign-in with a password → hub → HR → sign-out**, the session really ends; public pages' theme switch (floating on sign-in); hub on a phone; switching company keeps the page (HR) and refuses a module the other company did not give (Accounting) |
 | Super admin console | `SuperAdminTests` | sign-in door (desktop, 320), wrong password and no-flag refusals, 8 console pages × 4 widths, POST forms with the token (limits, a user's active switch), theme switch on the console layout |
 | Speed | `BrowserSpeedTests` | see below |

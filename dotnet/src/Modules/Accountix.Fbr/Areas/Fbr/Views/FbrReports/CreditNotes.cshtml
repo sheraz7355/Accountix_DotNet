@@ -1,0 +1,33 @@
+@model FbrReportsController.CreditNotesModel
+@{
+    ViewData["Title"] = "FBR Credit Notes";
+    ViewData["Heading"] = "Credit notes for FBR";
+    bool can = Context.Access()!.Can(FbrWeb.Section, Rights.Edit);
+}
+@section Head { <partial name="_FbrHead" /> }
+<p class="fbr-note">Approved sales returns of invoices that are at FBR. FBR's API (v1.12) takes sale invoices and debit notes only, so credit notes are made on the IRIS portal; record their numbers here.</p>
+@if (Model.Rows.Count == 0) { <div class="card"><div class="fbr-empty">No sales return of an uploaded invoice.</div></div> }
+else
+{
+<div class="table-wrap"><table><thead><tr><th>Return</th><th>Date</th><th>Customer</th><th>Invoice</th><th>FBR number</th><th class="fbr-num">Amount</th><th>Credit note on IRIS</th><th></th></tr></thead><tbody>
+  @foreach (var r in Model.Rows)
+  {
+    string values = JsonSerializer.Serialize(new { title = "Credit note for " + r.Number, iris_number = r.Note?.IrisNumber, iris_date = r.Note?.IrisDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), remarks = r.Note?.Remarks });
+    bool late = r.Note == null && r.Date is { } at && r.InvoiceDate is { } inv && (at.Date - inv.Date).TotalDays > 180;
+    <tr><td><a href="/invoicing/sales-return/@r.Id">@r.Number</a></td><td class="fbr-code">@r.Date?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</td><td>@r.Customer</td><td><a href="/fbr/invoices/@r.DocumentId">@r.Invoice</a></td><td class="fbr-code">@r.FbrNumber</td><td class="fbr-num">@Html.Amount(r.Net)</td>
+      <td>@if (r.Note != null) { <span class="fbr-code">@r.Note.IrisNumber</span> } else { <span class="badge badge-warning">To be made</span> } @if (late) { <span class="badge badge-danger">Over 180 days</span> }</td>
+      <td>@if (can) { <button type="button" class="btn btn-outline btn-sm" data-open="noteModal" data-action="/fbr/credit-notes/@r.Id" data-values="@values">Record</button> }</td></tr>
+  }
+</tbody></table></div>
+}
+<partial name="_FbrPager" model="Model.Pager" />
+<div class="modal-overlay" id="noteModal" hidden><div class="modal-content">
+  <div class="modal-header"><h3 data-title>Credit note</h3><button type="button" class="modal-close" aria-label="Close">&times;</button></div>
+  <form method="post">
+    <div class="form-group"><label>Number on IRIS</label><input name="iris_number" class="form-control" maxlength="60" required></div>
+    <div class="form-group"><label>Date</label><input name="iris_date" type="date" class="form-control"></div>
+    <div class="form-group"><label>Remarks</label><input name="remarks" class="form-control" maxlength="500"></div>
+    <div class="fbr-bar" style="margin:0"><button class="btn btn-primary">Save</button><button type="button" class="btn btn-outline" data-close>Back</button></div>
+  </form>
+</div></div>
+@section Scripts { <script src="/static/js/fbr.js"></script> }

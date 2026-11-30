@@ -5,32 +5,70 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Accountix.Fbr.Tests;
 
-/// <summary>The pages and JSON answers of /fbr, the refusals, and that FBR is reached only through the fake.</summary>
+/// <summary>The pages of /fbr, the refusals, settings and FBR's lists.</summary>
 public class FbrPageTests
 {
+    private static readonly string[] Pages = ["/fbr/", "/fbr/select/", "/fbr/invoices/", "/fbr/credit-notes/", "/fbr/buyers/", "/fbr/items/", "/fbr/reports/", "/fbr/log/", "/fbr/settings/"];
+
     private static Task<ModuleHost> HostAsync() => ModuleHost.StartAsync(typeof(FbrModule).Assembly, typeof(FakeFbrModule).Assembly);
 
     [ReferenceFact]
-    public async Task Without_settings_the_dashboard_says_so_and_send_is_refused()
+    public async Task Every_page_opens_with_and_without_settings()
     {
-        await FbrData.ConfigureAsync(active: false);
+        await using var host = await HostAsync();
+        var c = host.ClientFor(FbrData.OwnerB, FbrData.CompanyB);
+        await FbrData.RemoveConfigAsync();
+        foreach (string p in Pages)
+            Assert.Equal(HttpStatusCode.OK, (await c.GetAsync(p)).StatusCode);
+        Assert.Contains("is not set up", await (await c.GetAsync("/fbr/")).Content.ReadAsStringAsync());
+        int id = await FbrData.SimpleInvoiceAsync("off");
+        FakeFbr.Reset();
+        var r = await c.PostFormAsync($"/fbr/submit/{id}", [], "/fbr/");
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Contains("FBR is not set up", await r.Content.ReadAsStringAsync());
+        Assert.Empty(FakeFbr.Calls);
+        await FbrData.ConfigureAsync();
+        foreach (string p in Pages)
+            Assert.Equal(HttpStatusCode.OK, (await c.GetAsync(p)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/fbr/invoices/987654321")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/fbr/record/987654321")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/fbr/reports/invoices.csv")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/fbr/invoices/?status=bogus&page=9999&from=x")).StatusCode);
+    }
+
+    [ReferenceFact]
+    public async Task Tokens_are_stored_encrypted_and_never_shown()
+    {
+        await FbrData.ConfigureAsync(token: "old-plain-token");
+        await using var host = await HostAsync();
+        var c = host.ClientFor(FbrData.OwnerB, FbrData.CompanyB);
         try
         {
-            await using var host = await HostAsync();
-            var c = host.ClientFor(FbrData.OwnerB, FbrData.CompanyB);
-            var html = await (await c.GetAsync("/fbr/")).Content.ReadAsStringAsync();
-            Assert.Contains("FBR Digital Invoicing is not configured yet.", html);
-            Assert.Contains("FBR module is not configured. Ask an administrator to configure FBR settings first.", html);
-            Assert.Contains("href=\"/fbr/settings/\" class=\"btn btn-accent\"", html);
-            Assert.DoesNotContain("<table>", html);
-            Assert.Contains("id=\"jsonModal\"", html);
-
-            int id = await FbrData.SimpleInvoiceAsync("off");
-            FakeFbr.Reset();
-            var r = await c.PostFormAsync($"/fbr/submit/{id}", [], "/fbr/");
-            Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
-            Assert.Equal("{\"error\":\"FBR not configured\",\"ok\":false}\n", await r.Content.ReadAsStringAsync());
-            Assert.Empty(FakeFbr.Calls);
+            KeyValuePair<string, string>[] form = [new("environment", "live"), new("live_token", "live-secret"), new("is_active", "on"), new("seller_ntn", "1234567")];
+            var r = await c.PostFormAsync("/fbr/settings/", form, "/fbr/settings/");
+            Assert.Equal("/fbr/settings/", r.Headers.Location!.OriginalString);
+            await using (var db = FbrData.Db())
+            {
+                var cfg = await db.Set<FbrConfig>().AsNoTracking().SingleAsync();
+                Assert.Equal("", cfg.AccessToken);
+                Assert.DoesNotContain("live-secret", cfg.LiveToken);
+                Assert.NotNull(cfg.SandboxToken);                                  // the old plain token, encrypted
+                Assert.DoesNotContain("old-plain-token", cfg.SandboxToken);
+            }
+            Assert.DoesNotContain("live-secret", await (await c.GetAsync("/fbr/settings/")).Content.ReadAsStringAsync());
+            FakeFbr.Reset(FakeFbr.Json(200, """[{"stateProvinceCode":7,"stateProvinceDesc":"PUNJAB"}]"""));
+            var test = await c.PostFormAsync("/fbr/settings/test-connection", [], "/fbr/settings/");
+            Assert.Contains("\"ok\":true", await test.Content.ReadAsStringAsync());
+            var call = Assert.Single(FakeFbr.Calls);
+            Assert.Equal(("https://gw.fbr.gov.pk/pdi/v1/provinces", "Bearer live-secret"), (call.Url, call.Authorization));
+            // Saved again without typing the token: kept.
+            await c.PostFormAsync("/fbr/settings/", [new("environment", "sandbox"), new("is_active", "on")], "/fbr/settings/");
+            await c.PostFormAsync("/fbr/settings/test-connection", [], "/fbr/settings/");
+            Assert.Equal("Bearer old-plain-token", FakeFbr.Calls[^1].Authorization);
+            // A wrong NTN is refused.
+            await c.PostFormAsync("/fbr/settings/", [new("seller_ntn", "12")], "/fbr/settings/");
+            await using var db2 = FbrData.Db();
+            Assert.Equal("", (await db2.Set<FbrConfig>().AsNoTracking().SingleAsync()).SellerNtn);
         }
         finally
         {
@@ -39,134 +77,92 @@ public class FbrPageTests
     }
 
     [ReferenceFact]
-    public async Task The_dashboard_lists_submissions_newest_first_and_filters_by_status()
+    public async Task Fbrs_lists_and_lookups_are_fetched_and_kept()
     {
         await FbrData.ConfigureAsync();
-        int ok = await FbrData.SimpleInvoiceAsync("list-ok");
-        int bad = await FbrData.SimpleInvoiceAsync("list-bad");
+        await using (var db = FbrData.Db())
+            await db.Set<FbrReference>().ExecuteDeleteAsync();
+        await using var host = await HostAsync();
+        var c = host.ClientFor(FbrData.OwnerB, FbrData.CompanyB);
+        async Task<string> FetchAsync(string kind, string json)
+        {
+            FakeFbr.Reset(FakeFbr.Json(200, json));
+            return await (await c.PostFormAsync($"/fbr/settings/fetch/{kind}", [], "/fbr/settings/")).Content.ReadAsStringAsync();
+        }
+        try
+        {
+            Assert.Contains("2 entries", await FetchAsync("hscodes", """[{"hS_CODE":"8541.4000","description":"PHOTOSENSITIVE"},{"hS_CODE":"8504.4090","description":"INVERTERS"}]"""));
+            Assert.Contains("1 entries", await FetchAsync("provinces", """[{"stateProvinceCode":7,"stateProvinceDesc":"PUNJAB"}]"""));
+            Assert.Contains("1 entries", await FetchAsync("transtype", """[{"transactioN_TYPE_ID":75,"transactioN_DESC":"Goods at standard rate (default)"}]"""));
+            Assert.Contains("not a list", await FetchAsync("uom", """{"error":"x"}"""));
+            Assert.Contains("8504.4090", await (await c.GetAsync("/fbr/lookup/hs?q=invert")).Content.ReadAsStringAsync());
+            FakeFbr.Reset(FakeFbr.Json(200, """[{"ratE_ID":734,"ratE_DESC":"18%","ratE_VALUE":18}]"""));
+            for (int i = 0; i < 2; i++)
+                Assert.Contains("18%", await (await c.GetAsync("/fbr/lookup/rates?sale_type=Goods%20at%20standard%20rate%20(default)")).Content.ReadAsStringAsync());
+            Assert.Matches(@"/pdi/v2/SaleTypeToRate\?date=\d\d-[A-Z][a-z]{2}-\d{4}&transTypeId=75&originationSupplier=7$", Assert.Single(FakeFbr.Calls).Url);
+            FakeFbr.Reset(FakeFbr.Json(200, """[{"uoM_ID":77,"description":"Square Metre"}]"""));
+            Assert.Contains("Square Metre", await (await c.GetAsync("/fbr/lookup/uoms?hs=8541.4000")).Content.ReadAsStringAsync());
+            Assert.Equal("https://gw.fbr.gov.pk/pdi/v2/HS_UOM?hs_code=8541.4000&annexure_id=3", FakeFbr.Calls[0].Url);
+        }
+        finally
+        {
+            await using var db = FbrData.Db();
+            await db.Set<FbrReference>().ExecuteDeleteAsync();
+        }
+    }
+
+    [ReferenceFact]
+    public async Task A_buyer_is_checked_with_fbr()
+    {
+        await FbrData.ConfigureAsync();
+        int id = await FbrData.SimpleInvoiceAsync("buyer");
+        int customer;
+        await using (var db = FbrData.Db())
+            customer = await db.Set<InvInvoice>().Where(i => i.Id == id).Select(i => i.CustomerId).SingleAsync();
         await using var host = await HostAsync();
         var c = host.ClientFor(FbrData.OwnerB, FbrData.CompanyB);
         FakeFbr.Reset();
-        FakeFbr.Then(FakeFbr.Json(200, """{"fbrInvoiceNumber": "7000007DI-LIST-1", "submissionId": "S"}"""));
-        FakeFbr.Then(FakeFbr.Json(400, """{"error": "Buyer NTN <invalid> & \"wrong\""}"""));
-        Assert.Equal(HttpStatusCode.OK, (await c.PostFormAsync($"/fbr/submit/{ok}", [], "/fbr/")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostFormAsync($"/fbr/submit/{bad}", [], "/fbr/")).StatusCode);
-        int okRec = (await FbrData.RecordsAsync(ok)).Single().Id, badRec = (await FbrData.RecordsAsync(bad)).Single().Id;
-
-        string html = await (await c.GetAsync("/fbr/")).Content.ReadAsStringAsync();
-        Assert.Contains("<span class=\"badge badge-success\" style=\"font-size:11px;\">", html);
-        Assert.Contains("SANDBOX", html);
-        Assert.Contains("ACTIVE", html);
-        Assert.Contains($"<a href=\"/inventory/invoices/{ok}\"", html);
-        Assert.Contains("7000007DI-LIST-1", html);
-        Assert.True(html.IndexOf($"<td>{badRec}</td>", StringComparison.Ordinal) < html.IndexOf($"<td>{okRec}</td>", StringComparison.Ordinal));
-        Assert.Contains($"onclick=\"retrySubmit({badRec})\"", html);
-        Assert.DoesNotContain($"onclick=\"retrySubmit({okRec})\"", html);
-        Assert.Contains("Buyer NTN &lt;invalid&gt; &amp; &quot;wrong&quot;", html);            // escaped
-        Assert.Contains("<span class=\"badge badge-danger\">Failed</span>", html);
-        Assert.Contains("class=\"nav-item active\"", html);
-
-        string failed = await (await c.GetAsync("/fbr/?status=failed")).Content.ReadAsStringAsync();
-        Assert.Contains("<option value=\"failed\" selected=\"selected\">Failed</option>", failed);
-        Assert.Contains($"<td>{badRec}</td>", failed);
-        Assert.DoesNotContain($"<td>{okRec}</td>", failed);
-        string none = await (await c.GetAsync("/fbr/?status=processing")).Content.ReadAsStringAsync();
-        Assert.Contains("No FBR submissions yet. Submit an invoice from the sales invoice page.", none);
+        FakeFbr.Then(FakeFbr.Json(405, ""));                                         // the gateway wants POST
+        FakeFbr.Then(FakeFbr.Json(200, """{"statuscode":"00","REGISTRATION_NO":"7788990","REGISTRATION_TYPE":"Registered"}"""));
+        FakeFbr.Then(FakeFbr.Json(200, """{"status code":"01","status":"In-Active"}"""));
+        var r = await c.PostFormAsync($"/fbr/buyers/{customer}/check", [], "/fbr/");
+        Assert.Contains("Registered, In-Active", await r.Content.ReadAsStringAsync());
+        Assert.Equal(["GET", "POST", "GET"], FakeFbr.Calls.Select(x => x.Method));
+        Assert.Contains("{\"Registration_No\":\"7788990\"}", FakeFbr.Calls[1].Body);
+        await using var db2 = FbrData.Db();
+        Assert.Equal("Registered, In-Active", (await db2.Set<FbrBuyerProfile>().SingleAsync(b => b.CustomerId == customer)).FbrStatus);
     }
 
     [ReferenceFact]
-    public async Task Send_sends_the_payload_with_the_token_and_keeps_the_record()
-    {
-        await FbrData.ConfigureAsync(token: "tok-abc", environment: "live");
-        try
-        {
-            int id = await FbrData.SimpleInvoiceAsync("send");
-            await using var host = await HostAsync();
-            var c = host.ClientFor(FbrData.OwnerB, FbrData.CompanyB);
-            FakeFbr.Reset(FakeFbr.Json(200, """{"fbrInvoiceNumber": "7000007DI1", "submissionId": "SUB-1"}"""));
-            var r = await c.PostFormAsync($"/fbr/submit/{id}", [], "/fbr/");
-            string body = await r.Content.ReadAsStringAsync();
-            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
-            var call = Assert.Single(FakeFbr.Calls);
-            Assert.Equal("https://di.fbr.gov.pk/di/api/sales/send", call.Url);
-            Assert.Equal("Bearer tok-abc", call.Authorization);
-            Assert.Equal("application/json", call.ContentType);
-            Assert.StartsWith("{\"fbrInvoice\": {\"sellerNTN\": \"1234567-8\"", call.Body);
-            var rec = (await FbrData.RecordsAsync(id)).Single();
-            Assert.Equal(("success", "7000007DI1", "SUB-1", 1, "S"), (rec.Status, rec.FbrInvoiceNumber, rec.FbrSubmissionId, rec.AttemptCount, rec.InvoiceType));
-            Assert.Equal($"{{\"fbr_invoice_number\":\"7000007DI1\",\"message\":\"Invoice submitted to FBR successfully.\",\"ok\":true,\"record_id\":{rec.Id}}}\n", body);
-
-            // The record's JSON, as the dashboard's JSON button shows it.
-            var json = await (await c.GetAsync($"/fbr/record/{rec.Id}")).Content.ReadAsStringAsync();
-            Assert.Contains("\"request_json\":\"{\\n  \\\"fbrInvoice\\\": {\\n", json);
-            Assert.Contains("\"submitted_by\":\"", json);
-            // An unapproved invoice and a missing one are refused without calling FBR.
-            FakeFbr.Reset();
-            await FbrData.SetAsync(id, i => i.VoucherStatus = "unapproved");
-            await FbrData.DeleteRecordsAsync(id);
-            var draft = await c.PostFormAsync($"/fbr/submit/{id}", [], "/fbr/");
-            Assert.Contains("Only approved invoices can be submitted to FBR", await draft.Content.ReadAsStringAsync());
-            Assert.Equal(HttpStatusCode.NotFound, (await c.PostFormAsync("/fbr/submit/987654321", [], "/fbr/")).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/fbr/record/987654321")).StatusCode);
-            Assert.Empty(FakeFbr.Calls);
-        }
-        finally
-        {
-            await FbrData.ConfigureAsync();
-        }
-    }
-
-    [ReferenceFact]
-    public async Task A_network_failure_or_a_timeout_is_recorded_as_a_failed_attempt()
+    public async Task Credit_notes_made_on_iris_are_recorded_against_returns()
     {
         await FbrData.ConfigureAsync();
-        int id = await FbrData.SimpleInvoiceAsync("net");
+        int id = await FbrData.SimpleInvoiceAsync("cn");
         await using var host = await HostAsync();
         var c = host.ClientFor(FbrData.OwnerB, FbrData.CompanyB);
-        FakeFbr.Reset(new FakeFbr.Reply(0, "", Fail: true));
-        var r = await c.PostFormAsync($"/fbr/submit/{id}", [], "/fbr/");
-        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
-        var rec = (await FbrData.RecordsAsync(id)).Single();
-        Assert.Equal("failed", rec.Status);
-        Assert.StartsWith("HTTPSConnectionPool(host='sandbox.fbr.gov.pk', port=443): Max retries exceeded with url: /di/api/sales/send", rec.ErrorMessage);
-        Assert.Contains(rec.ErrorMessage!, await r.Content.ReadAsStringAsync());
-    }
-
-    [ReferenceFact]
-    public async Task Settings_are_for_admins_and_saved_per_company()
-    {
-        await using var host = await HostAsync();
-        var admin = host.ClientFor(FbrData.OwnerB, FbrData.CompanyB);
-        await FbrData.ConfigureAsync();
-        string page = await (await admin.GetAsync("/fbr/settings/")).Content.ReadAsStringAsync();
-        Assert.Contains("<option value=\"sandbox\" selected=\"selected\">Sandbox (Testing)</option>", page);
-        Assert.Contains("<input type=\"checkbox\" name=\"is_active\" checked=\"checked\">", page);
-        Assert.Contains("value=\"1234567-8\"", page);
-        Assert.Contains("id=\"testConnectionBtn\"", page);
-        Assert.Contains("href=\"/fbr/settings/\" class=\"nav-item active\"", page);
-
-        var r = await admin.PostFormAsync("/fbr/settings/", [new("environment", "live"), new("access_token", "new-token"), new("seller_ntn", "999")], "/fbr/settings/");
-        Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
-        Assert.Equal("/fbr/settings/", r.Headers.Location!.OriginalString);
+        FakeFbr.Reset(FakeFbr.Accepted("7000007DI" + Random.Shared.NextInt64(1_000_000_000_000, 9_999_999_999_999)));
+        Assert.Equal(HttpStatusCode.OK, (await c.PostFormAsync($"/fbr/submit/{id}", [], "/fbr/")).StatusCode);
+        int ret;
+        string number = "CN-" + Guid.NewGuid().ToString("N")[..8];
         await using (var db = FbrData.Db())
         {
-            var cfg = await db.Set<FbrConfig>().OrderBy(x => x.Id).SingleAsync();
-            Assert.Equal(("live", "new-token", "999", false, ""), (cfg.Environment, cfg.AccessToken, cfg.SellerNtn, cfg.IsActive, cfg.SellerName));
+            var inv = await db.Set<InvInvoice>().SingleAsync(i => i.Id == id);
+            var row = new InvSalesReturn { ReturnNumber = number, OriginalInvoiceId = id, CustomerId = inv.CustomerId, Status = "approved", ReturnDate = DateTime.Today, CreatedAt = DateTime.UtcNow, EditVersion = 0 };
+            db.Add(row);
+            await db.SaveChangesAsync();
+            ret = row.Id;
         }
-        FakeFbr.Reset(new FakeFbr.Reply(200, "OK", "text/plain"));
-        var tc = await admin.PostFormAsync("/fbr/settings/test-connection", [], "/fbr/settings/");
-        Assert.Equal("{\"message\":\"Connection successful: OK\",\"ok\":true}\n", await tc.Content.ReadAsStringAsync());
-        Assert.Equal("https://di.fbr.gov.pk/di/api/heartbeat", Assert.Single(FakeFbr.Calls).Url);
-        await FbrData.ConfigureAsync();
+        Assert.Contains(number, await (await c.GetAsync("/fbr/credit-notes/")).Content.ReadAsStringAsync());
+        await c.PostFormAsync($"/fbr/credit-notes/{ret}", [new("iris_number", "IRIS-77"), new("iris_date", "2026-05-20")], "/fbr/");
+        Assert.Contains("IRIS-77", await (await c.GetAsync("/fbr/credit-notes/")).Content.ReadAsStringAsync());
+        Assert.Contains("credit note recorded", await (await c.GetAsync("/fbr/log/")).Content.ReadAsStringAsync());
+        await using var db2 = FbrData.Db();
+        await db2.Set<InvSalesReturn>().Where(x => x.Id == ret).ExecuteDeleteAsync();
     }
 
-    /// <summary>
-    /// A member who is not an admin, with the module and only the view right
-    /// on the dashboard: may look, may not Send (approve), and the settings
-    /// are an admin's (flash + hub, and "Admin only" for the test).
-    /// </summary>
+    /// <summary>The view right alone: look, but not select, check, upload, remove or record a cancellation; settings are an admin's.</summary>
     [ReferenceFact]
-    public async Task A_member_without_rights_or_admin_is_refused_in_pythons_words()
+    public async Task A_member_with_the_view_right_only_may_look()
     {
         int uid = FbrData.EmployeeInB, cid = FbrData.CompanyB;
         string? flags;
@@ -188,29 +184,25 @@ public class FbrPageTests
             int id = await FbrData.SimpleInvoiceAsync("rights");
             await using var host = await HostAsync();
             var c = host.ClientFor(uid, cid);
-            Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/fbr/")).StatusCode);
-            string dash = await (await c.GetAsync("/fbr/")).Content.ReadAsStringAsync();
-            Assert.DoesNotContain("href=\"/fbr/settings/\" class=\"nav-item", dash);     // Settings link is for admins
-
+            foreach (string p in Pages.Where(p => p != "/fbr/settings/"))
+                Assert.Equal(HttpStatusCode.OK, (await c.GetAsync(p)).StatusCode);
+            string list = await (await c.GetAsync("/fbr/invoices/")).Content.ReadAsStringAsync();
+            Assert.DoesNotContain("id=\"uploadTicked\"", list);
+            Assert.DoesNotContain("href=\"/fbr/settings/\" class=\"nav-item", list);
             FakeFbr.Reset();
-            var send = await c.PostFormAsync($"/fbr/submit/{id}", [], "/fbr/");
-            Assert.Equal(HttpStatusCode.Redirect, send.StatusCode);
-            var token = await c.TokenFromAsync("/fbr/");
-            var req = new HttpRequestMessage(HttpMethod.Post, $"/fbr/submit/{id}");
-            req.Headers.Add("X-CSRF-Token", token);
-            req.Headers.Add("X-Requested-With", "XMLHttpRequest");
-            var json = await c.SendAsync(req);
-            Assert.Equal(HttpStatusCode.Forbidden, json.StatusCode);
-            Assert.Contains("You don't have 'approve' rights for this section.", await json.Content.ReadAsStringAsync());
+            string token = await c.TokenFromAsync("/fbr/");
+            foreach (string url in new[] { $"/fbr/submit/{id}", $"/fbr/validate/{id}", "/fbr/select/", "/fbr/invoices/1/upload", "/fbr/invoices/1/validate", "/fbr/invoices/remove", "/fbr/invoices/offline",
+                         "/fbr/invoices/1/cancelled", "/fbr/invoices/1/settle", "/fbr/invoices/1/reset", "/fbr/invoices/1/edit", "/fbr/items/", "/fbr/buyers/1", "/fbr/credit-notes/1" })
+            {
+                var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = new FormUrlEncodedContent([]) };
+                req.Headers.Add("X-CSRF-Token", token);
+                req.Headers.Add("X-Requested-With", "XMLHttpRequest");
+                Assert.Equal(HttpStatusCode.Forbidden, (await c.SendAsync(req)).StatusCode);
+            }
             Assert.Empty(FakeFbr.Calls);
-
-            var settings = await c.GetAsync("/fbr/settings/");
-            Assert.Equal(HttpStatusCode.Redirect, settings.StatusCode);
-            Assert.Equal("/dashboard/", settings.Headers.Location!.OriginalString);
-            Assert.Contains("Only administrators can access FBR settings.", await (await c.GetAsync("/fbr/")).Content.ReadAsStringAsync());
-            var test = await c.PostFormAsync("/fbr/settings/test-connection", [], "/fbr/");
-            Assert.Equal(HttpStatusCode.Forbidden, test.StatusCode);
-            Assert.Equal("{\"error\":\"Admin only\",\"ok\":false}\n", await test.Content.ReadAsStringAsync());
+            Assert.Null(await FbrData.DocAsync(id));
+            Assert.Equal("/dashboard/", (await c.GetAsync("/fbr/settings/")).Headers.Location!.OriginalString);
+            Assert.Equal(HttpStatusCode.Forbidden, (await c.PostFormAsync("/fbr/settings/test-connection", [], "/fbr/")).StatusCode);
         }
         finally
         {
@@ -223,73 +215,12 @@ public class FbrPageTests
         }
     }
 
-    /// <summary>tests/e2e/test_fbr_retry.py: Retry sends the invoice as it is now, and never a reported or unapproved one.</summary>
-    [ReferenceFact]
-    public async Task Retry_sends_the_invoice_as_it_is_now_and_only_while_it_may_be_reported()
-    {
-        await FbrData.ConfigureAsync();
-        int id = await FbrData.SimpleInvoiceAsync("retry-now");
-        await using var host = await HostAsync();
-        var c = host.ClientFor(FbrData.OwnerB, FbrData.CompanyB);
-        FakeFbr.Reset(FakeFbr.Json(500, """{"error": "down"}"""));
-        var first = await c.PostFormAsync($"/fbr/submit/{id}", [], "/fbr/");
-        Assert.Equal(HttpStatusCode.BadRequest, first.StatusCode);
-        Assert.Contains("\"error\":\"down\"", await first.Content.ReadAsStringAsync());
-        int rec = (await FbrData.RecordsAsync(id)).Single().Id;
-
-        // Corrected since: unapproved is refused, then the new figures are what FBR gets.
-        await FbrData.SetAsync(id, i => i.VoucherStatus = "unapproved");
-        FakeFbr.Reset(FakeFbr.Json(200, """{"fbrInvoiceNumber": "FBR-1", "submissionId": "S1"}"""));
-        var draft = await c.PostFormAsync($"/fbr/retry/{rec}", [], "/fbr/");
-        Assert.Contains("Only approved invoices can be submitted to FBR", await draft.Content.ReadAsStringAsync());
-        Assert.Empty(FakeFbr.Calls);
-        await FbrData.SetAsync(id, i => { i.VoucherStatus = "approved"; i.Subtotal = 4321.5m; });
-        var ok = await c.PostFormAsync($"/fbr/retry/{rec}", [], "/fbr/");
-        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
-        Assert.Contains("\"totalSaleValue\": 4311.5", Assert.Single(FakeFbr.Calls).Body);   // 4,321.50 less the 10.00 discount
-        var row = (await FbrData.RecordsAsync(id)).Single();
-        Assert.Equal(("success", 2, "FBR-1", ""), (row.Status, row.AttemptCount, row.FbrInvoiceNumber, row.ErrorMessage));
-        Assert.Contains("\"totalSaleValue\": 4311.5", row.RequestJson);
-
-        // Reported: a second retry is refused without calling FBR.
-        FakeFbr.Reset();
-        var again = await c.PostFormAsync($"/fbr/retry/{rec}", [], "/fbr/");
-        Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
-        Assert.Contains("already submitted successfully", await again.Content.ReadAsStringAsync());
-        Assert.Empty(FakeFbr.Calls);
-    }
-
-    /// <summary>Razor encodes @expr everywhere, scripts included: the pages' scripts must come out as written.</summary>
-    [ReferenceFact]
-    public async Task The_page_scripts_are_not_html_encoded()
-    {
-        await FbrData.ConfigureAsync();
-        int id = await FbrData.SimpleInvoiceAsync("script");
-        await using var host = await HostAsync();
-        var c = host.ClientFor(FbrData.OwnerB, FbrData.CompanyB);
-        FakeFbr.Reset(FakeFbr.Json(400, """{"error": "it's <bad> & \"worse\""}"""));
-        await c.PostFormAsync($"/fbr/submit/{id}", [], "/fbr/");
-        foreach (string url in new[] { "/fbr/", "/fbr/settings/" })
-        {
-            string html = await (await c.GetAsync(url)).Content.ReadAsStringAsync();
-            var scripts = System.Text.RegularExpressions.Regex.Matches(html, "<script>(.*?)</script>", System.Text.RegularExpressions.RegexOptions.Singleline);
-            Assert.NotEmpty(scripts);
-            foreach (System.Text.RegularExpressions.Match m in scripts)
-            {
-                Assert.DoesNotContain("&quot;", m.Groups[1].Value);
-                Assert.DoesNotContain("&amp;", m.Groups[1].Value);
-                Assert.DoesNotContain("&#x", m.Groups[1].Value);
-            }
-            Assert.Contains(url == "/fbr/" ? "fetch('/fbr/retry/0'.replace('0', recordId), { method: 'POST' })" : "fetch('/fbr/settings/test-connection', { method: 'POST' })", html);
-        }
-    }
-
     [ReferenceFact]
     public async Task Without_the_module_the_pages_are_refused()
     {
         await using var host = await HostAsync();
         var c = host.ClientFor(FbrData.Restricted, FbrData.CompanyB);
-        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/fbr/")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/fbr/settings/")).StatusCode);
+        foreach (string p in Pages)
+            Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync(p)).StatusCode);
     }
 }

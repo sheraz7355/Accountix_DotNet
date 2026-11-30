@@ -157,7 +157,7 @@ public static class InvoiceTemplates
 /// (shared/invoice_print.py): the form's print and the bulk register print
 /// call the same functions, so the two can never diverge.
 /// </summary>
-public sealed class InvoicePrint(AccountixDbContext db, DocSettings settings)
+public sealed class InvoicePrint(AccountixDbContext db, DocSettings settings, IEnumerable<IInvoicePrintBlock>? blocks = null)
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -252,11 +252,36 @@ public sealed class InvoicePrint(AccountixDbContext db, DocSettings settings)
         new("party_tax_id", !string.IsNullOrEmpty(taxId) ? E(taxId) : ""),
     ];
 
+    /// <summary>The sales print with what other modules add to it (FBR's logo, QR code and number).</summary>
+    public async Task<string> SalesAsync(InvInvoice invoice, CancellationToken ct, IReadOnlyList<InvInvoiceItem>? items = null,
+                                         IReadOnlyDictionary<int, InvProduct>? products = null, IReadOnlyList<AdditionalCharge>? charges = null,
+                                         InvoiceTemplate? template = null, bool templateGiven = false, CompanyInfo? company = null,
+                                         string? numberFormat = null)
+    {
+        string html = await SalesBodyAsync(invoice, ct, items, products, charges, template, templateGiven, company, numberFormat);
+        foreach (var block in blocks ?? [])
+        {
+            string extra = await block.HtmlAsync(invoice.Id, ct);
+            if (extra.Length == 0) continue;
+            // Inside the sheet, so it takes the sheet's margins and width.
+            int end = html.TrimEnd().EndsWith("</div>", StringComparison.Ordinal) ? html.LastIndexOf("</div>", StringComparison.Ordinal) : html.Length;
+            html = html.Insert(end, extra);
+        }
+        return html;
+    }
+
+    /// <summary>Before printing many: what the added blocks need, in one go.</summary>
+    public async Task PrepareBlocksAsync(IReadOnlyCollection<int> invoiceIds, CancellationToken ct)
+    {
+        foreach (var block in blocks ?? [])
+            await block.PrepareAsync(invoiceIds, ct);
+    }
+
     /// <summary>
     /// render_sales_print_html: the full print for one sales invoice. Loads the items, products and
     /// charges itself unless the bulk caller hands them in (all three, already loaded).
     /// </summary>
-    public async Task<string> SalesAsync(InvInvoice invoice, CancellationToken ct, IReadOnlyList<InvInvoiceItem>? items = null,
+    private async Task<string> SalesBodyAsync(InvInvoice invoice, CancellationToken ct, IReadOnlyList<InvInvoiceItem>? items = null,
                                          IReadOnlyDictionary<int, InvProduct>? products = null, IReadOnlyList<AdditionalCharge>? charges = null,
                                          InvoiceTemplate? template = null, bool templateGiven = false, CompanyInfo? company = null,
                                          string? numberFormat = null)

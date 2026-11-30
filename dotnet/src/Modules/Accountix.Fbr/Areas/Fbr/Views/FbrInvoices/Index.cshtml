@@ -1,0 +1,78 @@
+@model FbrInvoicesController.ListModel
+@{
+    ViewData["Title"] = "FBR Invoices";
+    ViewData["Heading"] = "Invoices for FBR";
+    var a = Context.Access()!;
+    bool canCheck = a.Can(FbrWeb.Section, Rights.Edit), canUpload = a.Can(FbrWeb.Section, Rights.Approve), canRemove = a.Can(FbrWeb.Section, Rights.Delete);
+    bool any = canCheck || canUpload || canRemove;
+    ViewData["Env"] = FbrConfigs.IsSandbox(Model.Config) ? "sandbox test" : "live";
+    string Tab(string s) => $"/fbr/invoices/?status={s}&q={Uri.EscapeDataString(Model.Q)}&from={Model.From}&to={Model.To}";
+}
+@section Head { <partial name="_FbrHead" /> }
+@if (!Model.Configured) { <div class="fbr-issue">FBR is not set up yet: invoices can be prepared, but not validated or uploaded. @if (a.IsAdmin) { <a href="/fbr/settings/">Open settings</a> }</div> }
+<nav class="fbr-tabs" aria-label="Status">
+  <a href="@Tab("")" class="@(Model.Status == "" ? "on" : "")">All @Model.Counts.Values.Sum()</a>
+  @foreach (string s in FbrStatus.All)
+  {
+    <a href="@Tab(s)" class="@(Model.Status == s ? "on" : "")">@FbrWeb.Label(s) @Model.Counts.GetValueOrDefault(s)</a>
+  }
+  <a href="@Tab("offline")" class="@(Model.Status == "offline" ? "on" : "")">Offline @Model.Offline</a>
+</nav>
+<form method="get" action="/fbr/invoices/" class="fbr-filter">
+  <input type="hidden" name="status" value="@Model.Status">
+  <div class="form-group grow"><label for="q">Invoice, customer or FBR number</label><input id="q" name="q" class="form-control" value="@Model.Q"></div>
+  <div class="form-group"><label for="from">From</label><input id="from" type="date" name="from" class="form-control" value="@Model.From"></div>
+  <div class="form-group"><label for="to">To</label><input id="to" type="date" name="to" class="form-control" value="@Model.To"></div>
+  <button class="btn btn-outline">Search</button>
+</form>
+<div class="fbr-bar">
+  @if (canUpload) { <button type="button" class="btn btn-primary" id="uploadTicked" data-ticked disabled onclick="fbrAskUpload()">Upload to FBR</button> }
+  @if (canCheck) { <button type="button" class="btn btn-accent" id="validateTicked" data-ticked disabled onclick="fbrRun('validate','Validating with FBR')">Validate</button> }
+  @if (canCheck) { <button type="button" class="btn btn-outline" id="offlineTicked" data-ticked disabled data-open="offlineModal" data-ids="">Issued offline</button> }
+  @if (canRemove) { <button type="button" class="btn btn-outline" id="removeTicked" data-ticked disabled data-open="removeModal" data-ids="">Remove from list</button> }
+  <span class="fbr-note grow" data-ticked-count aria-live="polite"></span>
+  <a class="btn btn-outline" href="/fbr/select/">Select invoices</a>
+</div>
+@if (Model.Rows.Count == 0) { <div class="card"><div class="fbr-empty">No invoice here. <a href="/fbr/select/">Select invoices</a> to bring them in.</div></div> }
+else
+{
+<div class="table-wrap"><table>
+  <thead><tr><th>@if (any) { <input type="checkbox" class="fbr-check fbr-all" aria-label="Tick all on this page"> }</th><th>Invoice</th><th>Invoice date</th><th>Customer</th><th>Status</th><th>FBR invoice number</th><th>FBR date</th><th class="fbr-num">Total</th></tr></thead>
+  <tbody>
+  @foreach (var d in Model.Rows)
+  {
+    bool open = FbrStatus.Open.Contains(d.Status);
+    <tr>
+      <td>@if (any && open) { <input type="checkbox" class="fbr-check fbr-row" value="@d.Id" data-name="@d.InvoiceNumber" aria-label="Tick @d.InvoiceNumber"> }</td>
+      <td><a href="/fbr/invoices/@d.Id">@d.InvoiceNumber</a>@if (d.InvoiceType == FbrLists.DebitNote) { <span class="badge badge-info">Debit note</span> }</td>
+      <td class="fbr-code">@d.InvoiceDate?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</td>
+      <td>@d.CustomerName</td>
+      <td><span class="badge badge-@FbrWeb.Badge(d.Status)">@FbrWeb.Label(d.Status)</span>
+        @if (d.Environment == "sandbox" && !open) { <span class="badge badge-default">Sandbox</span> }
+        @if (d.OfflineAt != null) { <span class="badge badge-warning">Offline</span> }
+        @if (!string.IsNullOrEmpty(d.LastError)) { <div class="fbr-err">@d.LastError</div> }</td>
+      <td class="fbr-code">@d.FbrInvoiceNumber</td>
+      <td class="fbr-code">@d.FbrDate?.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture)</td>
+      <td class="fbr-num">@Html.Amount(d.TotalAmount)</td>
+    </tr>
+  }
+  </tbody></table></div>
+}
+<partial name="_FbrPager" model="Model.Pager" />
+<partial name="_FbrRun" />
+<div class="modal-overlay" id="offlineModal" hidden><div class="modal-content">
+  <div class="modal-header"><h3>Issued offline</h3><button type="button" class="modal-close" aria-label="Close">&times;</button></div>
+  <p class="fbr-note">For invoices given to the buyer while the internet, the power or FBR was down. FBR gets the offline date; upload within 24 hours of restoration (rule 150XC). The mark is printed on the invoice.</p>
+  <form method="post" action="/fbr/invoices/offline">
+    <input type="hidden" name="on" value="yes">
+    <div class="form-group"><label for="offAt">Issued offline at</label><input id="offAt" type="datetime-local" name="at" class="form-control" required max="@Model.Now.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture)" value="@Model.Now.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture)"></div>
+    <div class="form-group"><label for="offWhy">Why FBR could not be reached</label><input id="offWhy" name="reason" class="form-control" maxlength="300" required></div>
+    <div class="fbr-bar" style="margin:0"><button class="btn btn-primary" id="offlineYes">Mark as offline</button><button type="button" class="btn btn-outline" data-close>Back</button></div>
+  </form>
+</div></div>
+<div class="modal-overlay" id="removeModal" hidden><div class="modal-content">
+  <div class="modal-header"><h3>Remove from the FBR list</h3><button type="button" class="modal-close" aria-label="Close">&times;</button></div>
+  <p>The ticked invoices leave the FBR list. The sales invoices themselves stay as they are.</p>
+  <form method="post" action="/fbr/invoices/remove"><div class="fbr-bar" style="margin:12px 0 0"><button class="btn btn-danger">Remove</button><button type="button" class="btn btn-outline" data-close>Keep</button></div></form>
+</div></div>
+@section Scripts { <script src="/static/js/fbr.js"></script> }

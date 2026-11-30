@@ -5,6 +5,8 @@ public sealed class SalesInvoiceFormModel
 {
     /// <summary>The saved invoice (Customer, SalesOrder, ApprovedByNavigation loaded), or null for a new one.</summary>
     public InvInvoice? Invoice { get; init; }
+    /// <summary>Why FBR Digital Invoicing keeps the invoice locked, or null.</summary>
+    public string? FbrLocked { get; init; }
     /// <summary>invoice_items, already serialised as Python's |tojson writes it (htmlsafe), or null when empty.</summary>
     public string? InvoiceItemsJson { get; init; }
     /// <summary>invoice_charges as |tojson, or null when empty.</summary>

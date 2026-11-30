@@ -60,8 +60,20 @@
       </div>
       <div class="form-group">
         <label>HS Code</label>
-        <input type="text" name="hs_code" class="form-control focus-ring" value="@Model.Or("hs_code")" placeholder="e.g. 8541.4000">
-        <small style="display:block;margin-top:4px;color:var(--muted);">Harmonised System tariff code — sent to FBR Digital Invoicing.</small>
+        <input type="text" name="hs_code" id="hsCode" list="hsList" autocomplete="off" class="form-control focus-ring" value="@Model.Or("hs_code")" placeholder="e.g. 8541.4000">
+        <datalist id="hsList">@foreach (var h in Model.HsCodeList) { <option value="@h.Code" data-uom="@h.Uom">@h.Description</option> }</datalist>
+        <small style="display:block;margin-top:4px;color:var(--muted);">Harmonised System tariff code — sent to FBR Digital Invoicing. <a href="/inventory/hs-codes/">HS Codes</a></small>
+      </div>
+      <div class="form-group">
+        <label>HS Unit (FBR)</label>
+        <input type="text" name="hs_unit" id="hsUnit" list="hsUoms" autocomplete="off" maxlength="100" class="form-control focus-ring" value="@Model.HsUnit" placeholder="From the HS code">
+        <datalist id="hsUoms">@foreach (string u in Model.Uoms) { <option value="@u"></option> }</datalist>
+        <small style="display:block;margin-top:4px;color:var(--muted);">Used on FBR invoices only. Your own invoices use Unit.</small>
+      </div>
+      <div class="form-group" id="hsFactorBox">
+        <label id="hsFactorLabel">Conversion</label>
+        <input type="text" inputmode="decimal" name="hs_factor" id="hsFactor" class="form-control focus-ring" value="@Model.HsFactor">
+        <small style="display:block;margin-top:4px;color:var(--muted);" id="hsFactorNote"></small>
       </div>
       <div class="form-group">
         <label>Unit Weight</label>
@@ -143,6 +155,33 @@
 </div>
 
 <script>
+// ---- HS code: its unit, and how the product's unit converts to it ----
+(function () {
+  var code = document.getElementById('hsCode'), uom = document.getElementById('hsUnit'), factor = document.getElementById('hsFactor');
+  var unit = document.querySelector('select[name=unit]'), label = document.getElementById('hsFactorLabel'), note = document.getElementById('hsFactorNote');
+  var asked = 0;
+  function show() {
+    var u = unit.value, h = uom.value.trim(), n = ++asked;
+    label.textContent = 'Conversion'; note.textContent = ''; factor.hidden = true;
+    if (!u || !h) { note.textContent = 'Choose the HS unit first.'; return; }
+    fetch('/inventory/hs-codes/convert?unit=' + encodeURIComponent(u) + '&uom=' + encodeURIComponent(h), { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (n !== asked) return;
+        label.textContent = '1 ' + u + ' = ? ' + h;
+        factor.hidden = !!d.factor;
+        note.textContent = d.factor ? '1 ' + u + ' = ' + d.factor + ' ' + h + ' (automatic)' : 'Needed for FBR invoices.';
+      }).catch(function () { factor.hidden = false; });
+  }
+  code.addEventListener('input', function () {
+    var v = code.value.trim();
+    var o = [].slice.call(document.querySelectorAll('#hsList option')).filter(function (x) { return x.value === v; })[0];
+    if (o && o.dataset.uom && o.dataset.uom !== uom.value) { uom.value = o.dataset.uom; factor.value = ''; show(); }
+  });
+  uom.addEventListener('change', function () { factor.value = ''; show(); });
+  unit.addEventListener('change', function () { factor.value = ''; show(); });
+  show();
+})();
 var CHECK_URL = '/inventory/products/check';
 var UNIT_CHECK_URL = '/inventory/units/check';
 var UNIT_CREATE_URL = '/inventory/units/quick-create';

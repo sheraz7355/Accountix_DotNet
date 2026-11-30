@@ -1,0 +1,48 @@
+@model FbrMasterController.BuyersModel
+@{
+    ViewData["Title"] = "FBR Buyers";
+    ViewData["Heading"] = "Buyers for FBR";
+    bool can = Context.Access()!.Can(FbrWeb.Section, Rights.Edit);
+}
+@section Head { <partial name="_FbrHead" /> }
+<p class="fbr-note">FBR needs each buyer's registration type and province. Fields left empty use the customer's own record.</p>
+<form method="get" action="/fbr/buyers/" class="fbr-filter">
+  <div class="form-group grow"><label for="q">Customer or number</label><input id="q" name="q" class="form-control" value="@Model.Q"></div>
+  <div class="form-group"><label for="missing">Show</label><select id="missing" name="missing" class="form-control"><option value="">All customers</option><option value="1" selected="@Model.Missing">Details missing</option></select></div>
+  <button class="btn btn-outline">Search</button>
+</form>
+<div id="buyerResult" hidden></div>
+@if (Model.Rows.Count == 0) { <div class="card"><div class="fbr-empty">No customer found.</div></div> }
+else
+{
+<div class="table-wrap"><table>
+  <thead><tr><th>Customer</th><th>NTN / CNIC</th><th>Type</th><th>Province</th><th>FBR says</th><th></th></tr></thead>
+  <tbody>
+  @foreach (var r in Model.Rows)
+  {
+    var b = r.Profile;
+    string reg = string.IsNullOrWhiteSpace(b?.RegNo) ? r.TaxId ?? "" : b.RegNo;
+    string values = JsonSerializer.Serialize(new { title = r.Name, reg_no = b?.RegNo, reg_type = b?.RegistrationType, province = b?.Province, business_name = b?.BusinessName, address = b?.Address });
+    <tr>
+      <td>@r.Name</td>
+      <td class="fbr-code">@reg @if (reg != "" && FbrLists.RegNo(reg) == null) { <span class="badge badge-danger">Not valid</span> }</td>
+      <td>@(b?.RegistrationType ?? "Not chosen")</td><td>@(b?.Province ?? "Not chosen")</td>
+      <td>@b?.FbrStatus @if (b?.CheckedAt is { } at) { <span class="fbr-note">(@at.ToString("dd MMM yyyy", CultureInfo.InvariantCulture))</span> }</td>
+      <td>@if (can) { <span style="white-space:nowrap"><button type="button" class="btn btn-outline btn-sm" data-open="buyerModal" data-action="/fbr/buyers/@r.Id" data-values="@values">Edit</button> <button type="button" class="btn btn-outline btn-sm" onclick="fbrCall(this,'/fbr/buyers/@r.Id/check','buyerResult')">Check with FBR</button></span> }</td>
+    </tr>
+  }
+  </tbody></table></div>
+}
+<partial name="_FbrPager" model="Model.Pager" />
+<div class="modal-overlay" id="buyerModal" hidden><div class="modal-content">
+  <div class="modal-header"><h3 data-title>Buyer</h3><button type="button" class="modal-close" aria-label="Close">&times;</button></div>
+  <form method="post">
+    <div class="form-group"><label>Registration type</label><select name="reg_type" class="form-control"><option value="">Not chosen</option><option>Registered</option><option>Unregistered</option></select></div>
+    <div class="form-group"><label>NTN or CNIC</label><input name="reg_no" class="form-control" maxlength="30" placeholder="As on the customer's record"></div>
+    <div class="form-group"><label>Province</label><select name="province" class="form-control"><option value="">Not chosen</option>@foreach (string p in Model.Provinces) { <option>@p</option> }</select></div>
+    <div class="form-group"><label>Business name</label><input name="business_name" class="form-control" maxlength="200" placeholder="As on the customer's record"></div>
+    <div class="form-group"><label>Address</label><input name="address" class="form-control" maxlength="500" placeholder="As on the customer's record"></div>
+    <div class="fbr-bar" style="margin:0"><button class="btn btn-primary">Save</button><button type="button" class="btn btn-outline" data-close>Back</button></div>
+  </form>
+</div></div>
+@section Scripts { <script src="/static/js/fbr.js"></script> }

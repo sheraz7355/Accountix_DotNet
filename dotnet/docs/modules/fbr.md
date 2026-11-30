@@ -1,160 +1,116 @@
-# FBR Digital Invoicing: status
+# FBR Digital Invoicing
 
-**Ported**: all 8 routes of `fbr_app` (blueprints `fbr_dashboard`, `fbr_settings`), the FBR client
-(`fbr_client.py`), the payload mapper (`fbr_mapper.py`) with the part of `shared/invoice_totals.py` it uses
-(`charge_pools_from_rows`, `sales_totals`), both templates and `NAV["fbr"]`.
+Rebuilt on PRAL's **DI API v1.12** (30 Nov 2026). The module ported from Python used hosts, a payload and answers that
+do not exist at FBR; its parity tests and golden fixtures went with it (git history has them).
 
-Nothing was handed over from Fixed Assets: `grep -ri fbr src/Modules/Accountix.FixedAssets` (and its tests)
-finds no file, so there was nothing to copy.
+## How it works
 
-| Route (Python endpoint) | Method | Right (rights_guard) | Status |
-|---|---|---|---|
-| `/fbr/` (`fbr_dashboard.dashboard`) — submissions list, `?status=` filter, "not configured" state | GET | fbr_dashboard view | ✅ |
-| `/fbr/submit/<invoice_id>` (`submit_invoice`) — Send to FBR (invoice page button) | POST | fbr_dashboard approve | ✅ |
-| `/fbr/validate/<invoice_id>` (`validate_invoice`) — Validate (invoice page button) | POST | fbr_dashboard edit | ✅ |
-| `/fbr/retry/<record_id>` (`retry_submission`) | POST | fbr_dashboard approve | ✅ |
-| `/fbr/record/<record_id>` (`view_record`) — the JSON modal | GET | fbr_dashboard view | ✅ |
-| `/fbr/status/<invoice_id>` (`check_status`) | GET | fbr_dashboard view | ✅ |
-| `/fbr/settings/` (`fbr_settings.index`) — admin only | GET / POST | fbr_settings view / edit | ✅ |
-| `/fbr/settings/test-connection` (`test_connection`) — admin only | POST | fbr_settings edit | ✅ |
+1. **Select Invoices** (`/fbr/select/`): approved sales invoices not in the FBR list. Ticked ones are added to the list.
+   Nothing is sent.
+2. **FBR Invoices** (`/fbr/invoices/`): the chosen invoices. Tick and Validate, Upload, or Remove. Ticked invoices go
+   one after the other with a progress bar; stopping leaves the rest untouched.
+3. **Uploaded = locked.** Save, Unapprove and Delete of the sales invoice are refused (`FbrLock` in Core, asked by
+   Invoicing under the invoice's row lock).
+4. **Cancelled on IRIS**: after cancelling on the IRIS portal the user types the FBR number and the reason; after 72 hours
+   the Commissioner's approval reference too (STGO 01 of 2026). The invoice can then be unapproved, edited or deleted.
+   The document and its history stay (the invoice link becomes null on delete). Approved again, it can be selected anew.
 
-Every JSON answer is Flask's `jsonify` byte for byte (sorted keys, compact, `ensure_ascii`, closing newline), so the
-invoice page (Invoicing) and the dashboard script read the same keys: `ok`, `error`, `message`, `record_id`,
-`fbr_invoice_number`, `data`. Refusal texts are Python's.
+The DI API has no cancel or status call: **the recorded cancellation is the user's statement, not checked with FBR.**
 
-## Files
-
-- `FbrModule.cs`: services, the named `HttpClient` "fbr" (IHttpClientFactory, 30 s timeout), sidebar (Dashboard;
-  Settings gated to admins; both hidden without the view right; "doc" icon as `icons.html` falls back to).
-- `Controllers/FbrDashboardController.cs`, `Controllers/FbrSettingsController.cs`.
-- `Services/FbrMapper.cs`: `build_fbr_invoice` + `sales_totals`. `Build(...)` is pure (rows in, payload out).
-- `Services/FbrClient.cs`: heartbeat / validate / send / status, `_body` (empty → `{}`, non-JSON gateway page →
-  `{"error": "FBR answered 502: …"}`), network failures → `(False, 0, {"error": …})`, never an exception.
-- `Services/FbrSubmissions.cs`: `record_submission` / `retry_submission`.
-- `Services/FbrConfigs.cs`: `FBRConfig.get()` (first row by id; created under `serialize("first-use", "fbr_config", company)`
-  only when settings are saved), `base_url()`.
-- `Services/Py.cs`: Python's values for byte parity — `round(x, n)` on the exact binary value (half-even), float
-  `repr`, `json.dumps` (indent / separators / sort_keys / ensure_ascii), `json.loads` (int vs float, key order),
-  `repr()`/`str()` of what it returns, `float(Decimal)`.
-- Views: `Areas/Fbr/Views/FbrDashboard/Dashboard.cshtml`, `Areas/Fbr/Views/FbrSettings/Index.cshtml` (markup, ids,
-  classes and scripts as the Jinja templates; scripts contain no Razor expressions).
-
-## How it matches Python
-
-- **Payload**: Python computes on floats and `json.dumps` prints `0` and `0.0` differently, so the mapper carries
-  Python ints and floats apart (`x or 0` gives the int 0, a Money column a float), rounds with Python's algorithm and
-  prints Python's float repr. Item and charge rows are read without ORDER BY, the same query Python runs, so they come
-  back in the same order.
-- **Records**: on INSERT, SQLAlchemy leaves out a `None` whose column has a default, so FBR's `null` becomes `""` in a
-  new record but `NULL` on a retry's UPDATE. Ported as such. `response_json` is pretty-printed for a dict, kept raw
-  for anything else on the first attempt and always JSON-dumped on a retry (as Python).
-- **Locks**: Send and Retry lock the invoice `FOR NO KEY UPDATE` (`DbLocks.LockAsync`, Python's
-  `scoped_get_404(..., for_update=True)`, `key_share=True`) **through the call to FBR**, then re-check "already
-  reported" and "approved" under the lock; Retry re-reads its record after the lock (Python's `refresh`). Same lock as
-  Python's, so the two apps queue behind each other.
-- **Never cancelled by the browser**: the FBR call and the record save use `CancellationToken.None`. Once FBR has the
-  invoice the answer must be kept even if the person closed the tab.
-
-## Deliberate differences
-
-- Network errors: the message has requests' shape (`HTTPSConnectionPool(host='…', port=443): Read timed out. (read
-  timeout=30)` / `…: Max retries exceeded with url: … (Caused by <.NET message>)`); the cause text is .NET's.
-- Timeout: 30 s for the whole call (requests: 30 s connect and 30 s per read).
-- GET calls (heartbeat, status) send no `Content-Type` header (requests sent `application/json` on a bodyless GET).
-- Where Python crashed (a 500 with no record), .NET keeps going: an FBR answer that is a JSON list on success (Python:
-  `list.get` AttributeError) records the attempt with empty numbers; a dict or list in `error`/`message` is stored as
-  its repr (psycopg2 could not adapt it).
-- A missing invoice/record answers a bare 404 (Python rendered its 404 page).
-- `FBRConfig.get()` on read paths returns an unsaved default row (Python flushed one and rolled it back: same result).
-
-## What other modules need to know
-
-- **Invoicing** (invoice page): the "Validate FBR" / "Send to FBR" buttons POST to `/fbr/validate/<id>` and
-  `/fbr/submit/<id>` with `fetch` (the shell adds the antiforgery header). The "reported to FBR cannot be unapproved"
-  check stays in Invoicing: `fbr_invoice_records` row with `status = 'success'` for the invoice.
-- No contract added to Core; nothing needed from other modules.
-
-## Tests (`tests/Accountix.Fbr.Tests`, 38, `ACCOUNTIX_TEST_DB=fbr`; no Python needed)
-
-FBR is never reached: `FakeFbrModule` (test assembly) replaces the named client's handler with `FakeFbr`, which logs
-every request and answers as told. Every test builds its own data through .NET (EF inserts mirroring what the
-invoice form writes, `FbrData`; product SKUs, FBR's `itemCode`, are derived from the unique invoice number).
-
-**Golden fixtures** (`Golden/*.json`, compared by `Golden.Match`; the Python that produced each is in
-`Golden/capture/*.py`). On 29 Oct 2026, before the Python app was retired, each scenario was played through the Python
-app on exactly the data the .NET test builds, and Python's answer, normalised by the same C# function the test applies
-to .NET's answer, was written to the fixture; .NET's answer equalled it in every case (the submission scenario was
-captured twice, identically). With
-`ACCOUNTIX_GOLDEN_PERTURB=1` every golden test fails (checked; a hand-edited `taxCharged` in a fixture copy fails too).
-
-| Fixture | Test | What it pins |
+| Status | Meaning | Sales invoice |
 |---|---|---|
-| `MapperPayloads.json` | `MapperParityTests.Payloads_equal_pythons_byte_for_byte` | Six crafted invoices (combined / per-line tax, further tax, withholding, billed / absorbed / expense / zero / negative / unknown-treatment charges, fractional quantities, 2.675-style ties, empty lines, no product, NULL HS code, DN / CN numbers, non-ASCII text, and a NULL payment status → Python's error text): `request_json` (indent 2) **and** the wire body, byte for byte. Normalised: the run's tag → `TAG` |
-| `MapperFullYear.json` | `MapperParityTests.Every_invoice_of_a_full_year_maps_as_in_python` ([PerfFact], read only) | All 2,760 Samba sales invoices on the speed-test DB: a 64-bit SHA-256 fingerprint of Python's two strings per invoice id |
-| `SubmissionScenario.json` | `SubmissionParityTests.Send_retry_validate_and_status_match_python` | The 17-step scenario (Send failing with a JSON error, Retry against an HTML 502 and an answer without `error`, Retry succeeding, Send/Retry on a reported invoice, Status, the record's JSON, Validate ×3, a payload that cannot be built, a draft, success with a numeric number and `null` id, an empty answer, status without a record): every HTTP status and JSON body, every request sent to FBR (URL, body, token) and every `fbr_invoice_records` row. Normalised: tag → `TAG`, invoice ids → roles, record ids → `rec_<role>`, owner_b's id/name → `owner_b`, times → digit pattern |
-| `SettingsScenario.json` | `SubmissionParityTests.Settings_and_test_connection_match_python` | Settings saved twice + test connection (working / broken FBR): statuses, redirects, answers, heartbeat requests, the settings row |
-| `CPythonRoundRepr.json` | `PyTests.Round_and_repr_match_cpython_on_many_values` | `repr(x)`, `repr(round(x, 2))`, `repr(round(x, 0))` from CPython for 20,014 doubles (the inputs' IEEE bits are in the fixture) |
-| `CPythonAnswerRoundTrips.json` | `PyTests.Answers_read_and_written_back_match_cpython` | `json.loads` → `json.dumps(indent=2)` / `repr` / sorted compact dumps of five FBR-like answers |
+| ready / valid / invalid | in the list, not at FBR | free |
+| uploading | the call is running | locked |
+| unconfirmed ("Check on IRIS") | no readable answer: FBR may have it | locked until settled |
+| uploaded | FBR gave a number | locked |
+| cancelled | cancellation on IRIS recorded | free |
 
-Also (plain .NET): `PyTests` fixed cases (2.675, 0.125, 1e16, 1e-05, -0.0, 5e-324, dumps escaping); **Pages**
-(`FbrPageTests`): not-configured state + Send refused; list newest first, Retry only on failed rows, escaping, status
-filter, empty state; Send uses the live/sandbox URL and token and keeps the record; network failure recorded; Retry
-sends the invoice as it is now and refuses drafts and reported invoices; settings saved (admin), test connection;
-non-admin with view-only rights: may look, Send refused ('approve', flash or JSON 403), settings → "Only
-administrators can access FBR settings." + `/dashboard/`, test → 403 "Admin only"; no module → 403; scripts are not
-HTML-encoded.
+## Dates
 
-**Dropped (29 Oct, Python retired):** the race between the Python app and this one pressing Send together (cross-app,
-no longer possible; the same-app six-at-once races stay); the live Python timing of `/fbr/` (its numbers stay in the
-Speed table as history); `A_missing_payment_status_fails_as_in_python` (folded into `MapperPayloads`, role
-`no_payment_status`).
+FBR's invoice is made by the upload, not by the sales invoice: it is sent with the company's date of the upload
+(`fbr_documents.fbr_date` keeps date and time; FBR's own time stamp is `fbr_dated`, printed under the invoice). The sales invoice
+keeps its date in the books. The API takes a date only. Closings, the CSV, the tax period on the FBR print, debit notes' 180 days
+and the dashboard's month go by `fbr_date`. A sales invoice of another month gives a warning: its tax then falls in different
+months in the books and at FBR. Owner's decision, 30 Nov 2026; an ordinary invoice has no FBR date until it is uploaded.
 
-- **320 px**: checked in a browser (Chrome, 320×700, port 5314, FBR-only host): dashboard and settings have no
-  sideways scroll (`scrollWidth` 320), the table scrolls inside `.table-wrap`, the JSON modal fits (8–312 px), no
-  console errors. Nothing was sent to FBR from the browser.
+**Issued offline** (rule 150XC) is an option for real outages: on the invoice, or for ticked ones, with the moment (company time, not
+in the future, not before the sales invoice's date) and a reason. Such an invoice is sent with its offline date, prints "ISSUED IN
+OFFLINE MODE" before and after the upload, and has its own list tab, closing column and CSV columns. The mark is fixed once FBR has the
+invoice. DI API v1.12 has **no offline field**: FBR sees only the earlier invoice date against its own time stamp. Should PRAL publish
+one, it goes into `FbrPayload`.
 
-Result of the last full run (29 Oct, `ACCOUNTIX_PYTHON` unset, on a fresh `Accountix.RefDb --only fbr` copy and on a
-used one): **38 passed, 0 failed, 0 skipped**.
+Without a connection an upload is tried once more; then the remaining ticked invoices are left as they were.
 
-## Many users
+## Sending (`Services/FbrDocuments.cs`)
 
-| Race | Result |
+- Lock order: sales invoice, then document (Invoicing's order).
+- Upload commits `uploading` **before** the call and holds no lock during it. The result is written whatever the browser does.
+- Answers are read by content (`FbrVerdict`): a refusal is also HTTP 200, and an item refusal has header code "00".
+- Never reached FBR (DNS, connect, TLS): back to ready. Timeout, broken connection, 5xx, unreadable answer: **unconfirmed**,
+  never sent again until someone looked on IRIS. `uploading` for over 2 minutes (process died) can be settled the same way.
+- Every call is one row in `fbr_invoice_records` (request, answer, HTTP status, SHA-256). Nothing deletes them.
+- Sandbox uploads lock too, and can be reset.
+
+## Payload (`Services/FbrPayload.cs`)
+
+- Decimal. Each line's tax base is its net value plus its share of taxable charges (Invoicing's LineTaxBases rules), footed to
+  the invoice's own base; tax is base × rate. A difference from the books over 1.00 is an error, a smaller one a warning.
+- `salesTaxWithheldAtSource` is 0 unless set on the line: the app's withholding is income tax.
+- Buyer details: `fbr_buyer_profiles`; item details: `fbr_product_profiles`; per-line overrides: `fbr_document_lines` (dropped
+  when the line's product changes).
+- Checks before sending mirror FBR's error codes (registration numbers, province, HS form, UOM, SRO, 3rd Schedule, withheld tax,
+  self-invoicing, debit note reference / reason / 180 days).
+- **Units**: the books and the company's own invoices use the product's unit (`inv_products.unit`, e.g. KG). FBR gets the
+  product's HS code, that code's unit and the **converted** quantity (`FbrUnits.Factor`): KG / MT / Gram and Dozen / pieces
+  by themselves, anything else from the conversion entered on the product ("1 KG = 0.125 Square Metre"). Without one the
+  upload is refused; a quantity is never just relabelled. A conversion counts only for the two units it was entered for.
+- `scenarioId` goes to the sandbox only; chosen from sale type and buyer unless set.
+
+## HS codes
+
+`/inventory/hs-codes/` (Inventory > HS Codes, next to Units, rights of `products`): code, description, FBR unit. A code used by
+products cannot be deleted, only switched off. The product form picks the code, which fills the HS unit; another unit can be
+given for one product. FBR > Items does the same for many products at once. The code is kept once, on the product
+(`inv_products.hs_code`). Excel import and the batch editor set the code; its unit comes from the list.
+
+## Pages and rights (section `fbr_dashboard`)
+
+| Page | Right |
 |---|---|
-| Six people press Send on one invoice at once (`Race.RunAsync(6)`, FBR answering after 400 ms) | FBR called **once**, one success record, five answers 400 "Invoice already submitted successfully to FBR", no 5xx |
-| Three Retries of a failed record and three Sends at once | FBR called **once**, one success record, no 5xx |
+| Dashboard, all lists, detail, print, reports, CSV, log, lookups | view |
+| Select | create |
+| Validate, edit FBR details, mark issued offline, buyers, items, credit notes | edit |
+| Upload, settle | approve |
+| Remove, record cancellation, reset sandbox upload | delete |
+| Settings, test connection, fetch lists | admin + `fbr_settings` |
 
-Until 29 Oct a race between the Python app (3 threads) and .NET (3 requests) also passed (FBR called once across both
-apps); it was dropped when the Python app was retired.
+Credit Notes lists approved sales returns of uploaded invoices; the API takes none, so their IRIS numbers are recorded.
+Reports: day / week / month closings by date at FBR. Tokens are encrypted with the Data Protection keys; losing the keys
+means entering them again. A pre-0019 plain token still works and is encrypted on the next save.
 
-## Speed
+## Print
 
-Python's times were measured on 29 Oct 2026 before the Python app was retired; they are kept as history (the tests
-now assert the .NET budgets only).
+`IInvoicePrintBlock` adds the Digital Invoicing logo, QR code (version 2, 25×25, level M, `FbrQr.cs`) and FBR number under the
+company's own invoice template, in bulk prints too (one query). `/fbr/invoices/{id}/print` is the full tax invoice from what
+was sent. QR size is a setting: 1 inch (API specification) by default; rule 150R(13) says 7 mm.
 
-| Page | .NET | Python | Budget |
-|---|---|---|---|
-| `/fbr/` with 3,000 submissions (fbr copy) | 41–55 ms, 8 queries | 250–258 ms | 800 ms / ≤ 40 queries |
-| `/fbr/?status=failed` (1,000 rows) | 19–22 ms, 8 queries | — | 800 ms |
-| `/fbr/settings/` | 6 ms, 7 queries | — | 800 ms |
-| `/fbr/status/<id>` | 7 ms, 8 queries | — | 800 ms |
-| `/fbr/`, `/fbr/settings/` on the full-year DB (no FBR settings there) | 6–8 ms, 7 queries | — | 800 ms |
-| Payload of Samba's invoice with the most lines | 4.6 ms (5 queries) | — | — |
+## Schema
 
-The list is one query (invoice number and submitter joined); Python's template loaded `r.invoice` and `r.submitter`
-per row. Query counts do not grow with rows (asserted ≤ 12).
+Migration `0021_fbr_upload_date`: `fbr_date`.
+Migration `0020_hs_codes`: the list (seeded with the codes products use, units to be filled in) and the conversion columns.
+Migration `0019_fbr_digital_invoicing`. Successful submissions of the old screen become `uploaded` documents, so they stay locked.
 
-### Proposed indexes (for the coordinator's Alembic revision)
+## Not verified / not done
 
-```sql
--- "already reported?" on every Send/Retry, and Invoicing's unapprove guard
-CREATE INDEX ix_fbr_invoice_records_invoice_status ON fbr_invoice_records (inv_invoice_id, status);
--- the payload's lines and charges (also every invoice page)
-CREATE INDEX ix_inv_invoice_items_invoice_id ON inv_invoice_items (invoice_id);
-CREATE INDEX ix_additional_charges_doc ON additional_charges (doc_type, doc_id);
-```
+- No call was made to the real gateway or sandbox: needs the company's token and a whitelisted IP.
+- Debit note `reason` / `reasonRemarks` field names: error codes 0027/0028 ask for them, the specification's sample omits them.
+- Whether FBR accepts reporting a supply under the upload's date when it was made in an earlier month (tax period).
+- The automatic unit conversions and the unit names are this app's; FBR's list (Settings, fetch lists) is the authority.
+- The buyer checks (`statl`, `Get_Reg_Type`): the specification says GET with a body; POST is tried when refused.
+- SRO 1666(I)/2026 (FED fields): official text not obtained. Digital signature: no mechanism in the API, none implemented.
 
-Today these filter the company's rows through `company_id` (the only index). Fine at today's sizes (payload 4.6 ms).
+## Tests
 
-## What remains
-
-Nothing in `fbr_app`. Out of scope here: the invoice page buttons themselves (Invoicing).
+`tests/Accountix.Fbr.Tests` (`ACCOUNTIX_TEST_DB=fbr`): payload, answers, workflow, rights, six-at-once races, speed.
+`tests/Accountix.Invoicing.Tests/FbrLockTests.cs`: the lock through Invoicing, upload vs unapprove race, payload vs posted tax.
+`tests/Accountix.E2E/Modules/FbrTests.cs`: the flow in the browser; `FakeFbrHandler` stands in for FBR in every browser test.

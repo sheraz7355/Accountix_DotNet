@@ -359,6 +359,17 @@
       "increment": 1,
       "max": 2147483647,
       "min": 1,
+      "name": "fbr_buyer_profiles_id_seq",
+      "owned_by": "fbr_buyer_profiles.id",
+      "start": 1,
+      "type": "integer"
+    },
+    {
+      "cache": 1,
+      "cycle": false,
+      "increment": 1,
+      "max": 2147483647,
+      "min": 1,
       "name": "fbr_config_id_seq",
       "owned_by": "fbr_config.id",
       "start": 1,
@@ -370,8 +381,74 @@
       "increment": 1,
       "max": 2147483647,
       "min": 1,
+      "name": "fbr_credit_notes_id_seq",
+      "owned_by": "fbr_credit_notes.id",
+      "start": 1,
+      "type": "integer"
+    },
+    {
+      "cache": 1,
+      "cycle": false,
+      "increment": 1,
+      "max": 2147483647,
+      "min": 1,
+      "name": "fbr_document_lines_id_seq",
+      "owned_by": "fbr_document_lines.id",
+      "start": 1,
+      "type": "integer"
+    },
+    {
+      "cache": 1,
+      "cycle": false,
+      "increment": 1,
+      "max": 2147483647,
+      "min": 1,
+      "name": "fbr_documents_id_seq",
+      "owned_by": "fbr_documents.id",
+      "start": 1,
+      "type": "integer"
+    },
+    {
+      "cache": 1,
+      "cycle": false,
+      "increment": 1,
+      "max": 2147483647,
+      "min": 1,
+      "name": "fbr_events_id_seq",
+      "owned_by": "fbr_events.id",
+      "start": 1,
+      "type": "integer"
+    },
+    {
+      "cache": 1,
+      "cycle": false,
+      "increment": 1,
+      "max": 2147483647,
+      "min": 1,
       "name": "fbr_invoice_records_id_seq",
       "owned_by": "fbr_invoice_records.id",
+      "start": 1,
+      "type": "integer"
+    },
+    {
+      "cache": 1,
+      "cycle": false,
+      "increment": 1,
+      "max": 2147483647,
+      "min": 1,
+      "name": "fbr_product_profiles_id_seq",
+      "owned_by": "fbr_product_profiles.id",
+      "start": 1,
+      "type": "integer"
+    },
+    {
+      "cache": 1,
+      "cycle": false,
+      "increment": 1,
+      "max": 2147483647,
+      "min": 1,
+      "name": "fbr_reference_id_seq",
+      "owned_by": "fbr_reference.id",
       "start": 1,
       "type": "integer"
     },
@@ -427,6 +504,17 @@
       "min": 1,
       "name": "global_limits_id_seq",
       "owned_by": "global_limits.id",
+      "start": 1,
+      "type": "integer"
+    },
+    {
+      "cache": 1,
+      "cycle": false,
+      "increment": 1,
+      "max": 2147483647,
+      "min": 1,
+      "name": "hs_codes_id_seq",
+      "owned_by": "hs_codes.id",
       "start": 1,
       "type": "integer"
     },
@@ -6102,6 +6190,151 @@
         }
       ]
     },
+    "fbr_buyer_profiles": {
+      "columns": [
+        {
+          "collation": null,
+          "default": "nextval(\u0027fbr_buyer_profiles_id_seq\u0027::regclass)",
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "position": 1,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "company_id",
+          "not_null": false,
+          "position": 2,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "customer_id",
+          "not_null": true,
+          "position": 3,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "reg_no",
+          "not_null": false,
+          "position": 4,
+          "type": "character varying(30)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "registration_type",
+          "not_null": false,
+          "position": 5,
+          "type": "character varying(20)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "province",
+          "not_null": false,
+          "position": 6,
+          "type": "character varying(60)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "business_name",
+          "not_null": false,
+          "position": 7,
+          "type": "character varying(200)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "address",
+          "not_null": false,
+          "position": 8,
+          "type": "text"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "fbr_status",
+          "not_null": false,
+          "position": 9,
+          "type": "character varying(40)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "checked_at",
+          "not_null": false,
+          "position": 10,
+          "type": "timestamp without time zone"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "updated_at",
+          "not_null": false,
+          "position": 11,
+          "type": "timestamp without time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "definition": "FOREIGN KEY (company_id) REFERENCES companies(id)",
+          "name": "fbr_buyer_profiles_company_id_fkey",
+          "type": "f"
+        },
+        {
+          "definition": "FOREIGN KEY (customer_id) REFERENCES inv_customers(id) ON DELETE CASCADE",
+          "name": "fbr_buyer_profiles_customer_id_fkey",
+          "type": "f"
+        },
+        {
+          "definition": "PRIMARY KEY (id)",
+          "name": "fbr_buyer_profiles_pkey",
+          "type": "p"
+        }
+      ],
+      "indexes": [
+        {
+          "definition": "CREATE UNIQUE INDEX fbr_buyer_profiles_pkey ON public.fbr_buyer_profiles USING btree (id)",
+          "name": "fbr_buyer_profiles_pkey"
+        },
+        {
+          "definition": "CREATE INDEX ix_fbr_buyer_profiles_company_id ON public.fbr_buyer_profiles USING btree (company_id)",
+          "name": "ix_fbr_buyer_profiles_company_id"
+        },
+        {
+          "definition": "CREATE UNIQUE INDEX uq_fbr_buyer_profiles_customer ON public.fbr_buyer_profiles USING btree (customer_id)",
+          "name": "uq_fbr_buyer_profiles_customer"
+        }
+      ]
+    },
     "fbr_config": {
       "columns": [
         {
@@ -6263,6 +6496,76 @@
           "not_null": false,
           "position": 16,
           "type": "timestamp without time zone"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "seller_province",
+          "not_null": false,
+          "position": 17,
+          "type": "character varying(60)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "sandbox_token",
+          "not_null": false,
+          "position": 18,
+          "type": "text"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "live_token",
+          "not_null": false,
+          "position": 19,
+          "type": "text"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "default_sale_type",
+          "not_null": false,
+          "position": 20,
+          "type": "character varying(120)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "default_scenario",
+          "not_null": false,
+          "position": 21,
+          "type": "character varying(10)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "software_reg_no",
+          "not_null": false,
+          "position": 22,
+          "type": "character varying(100)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "qr_size_mm",
+          "not_null": false,
+          "position": 23,
+          "type": "numeric(5,1)"
         }
       ],
       "constraints": [
@@ -6280,6 +6583,864 @@
         {
           "definition": "CREATE INDEX ix_fbr_config_company_id ON public.fbr_config USING btree (company_id)",
           "name": "ix_fbr_config_company_id"
+        }
+      ]
+    },
+    "fbr_credit_notes": {
+      "columns": [
+        {
+          "collation": null,
+          "default": "nextval(\u0027fbr_credit_notes_id_seq\u0027::regclass)",
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "position": 1,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "company_id",
+          "not_null": false,
+          "position": 2,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "sales_return_id",
+          "not_null": true,
+          "position": 3,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "iris_number",
+          "not_null": true,
+          "position": 4,
+          "type": "character varying(60)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "iris_date",
+          "not_null": false,
+          "position": 5,
+          "type": "date"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "remarks",
+          "not_null": false,
+          "position": 6,
+          "type": "text"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "recorded_by",
+          "not_null": false,
+          "position": 7,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "created_at",
+          "not_null": false,
+          "position": 8,
+          "type": "timestamp without time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "definition": "FOREIGN KEY (company_id) REFERENCES companies(id)",
+          "name": "fbr_credit_notes_company_id_fkey",
+          "type": "f"
+        },
+        {
+          "definition": "PRIMARY KEY (id)",
+          "name": "fbr_credit_notes_pkey",
+          "type": "p"
+        },
+        {
+          "definition": "FOREIGN KEY (recorded_by) REFERENCES users(id)",
+          "name": "fbr_credit_notes_recorded_by_fkey",
+          "type": "f"
+        },
+        {
+          "definition": "FOREIGN KEY (sales_return_id) REFERENCES inv_sales_returns(id) ON DELETE CASCADE",
+          "name": "fbr_credit_notes_sales_return_id_fkey",
+          "type": "f"
+        }
+      ],
+      "indexes": [
+        {
+          "definition": "CREATE UNIQUE INDEX fbr_credit_notes_pkey ON public.fbr_credit_notes USING btree (id)",
+          "name": "fbr_credit_notes_pkey"
+        },
+        {
+          "definition": "CREATE INDEX ix_fbr_credit_notes_company_id ON public.fbr_credit_notes USING btree (company_id)",
+          "name": "ix_fbr_credit_notes_company_id"
+        },
+        {
+          "definition": "CREATE UNIQUE INDEX uq_fbr_credit_notes_return ON public.fbr_credit_notes USING btree (sales_return_id)",
+          "name": "uq_fbr_credit_notes_return"
+        }
+      ]
+    },
+    "fbr_document_lines": {
+      "columns": [
+        {
+          "collation": null,
+          "default": "nextval(\u0027fbr_document_lines_id_seq\u0027::regclass)",
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "position": 1,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "company_id",
+          "not_null": false,
+          "position": 2,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "document_id",
+          "not_null": true,
+          "position": 3,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "line_no",
+          "not_null": true,
+          "position": 4,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "product_id",
+          "not_null": false,
+          "position": 5,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "hs_code",
+          "not_null": false,
+          "position": 6,
+          "type": "character varying(20)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "description",
+          "not_null": false,
+          "position": 7,
+          "type": "text"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "rate",
+          "not_null": false,
+          "position": 8,
+          "type": "character varying(100)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "uom",
+          "not_null": false,
+          "position": 9,
+          "type": "character varying(100)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "quantity",
+          "not_null": false,
+          "position": 10,
+          "type": "numeric(18,4)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "retail_value",
+          "not_null": false,
+          "position": 11,
+          "type": "numeric(18,2)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "st_withheld",
+          "not_null": false,
+          "position": 12,
+          "type": "numeric(18,2)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "extra_tax",
+          "not_null": false,
+          "position": 13,
+          "type": "numeric(18,2)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "fed",
+          "not_null": false,
+          "position": 14,
+          "type": "numeric(18,2)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "sro_schedule",
+          "not_null": false,
+          "position": 15,
+          "type": "character varying(200)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "sro_item",
+          "not_null": false,
+          "position": 16,
+          "type": "character varying(50)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "sale_type",
+          "not_null": false,
+          "position": 17,
+          "type": "character varying(120)"
+        }
+      ],
+      "constraints": [
+        {
+          "definition": "FOREIGN KEY (company_id) REFERENCES companies(id)",
+          "name": "fbr_document_lines_company_id_fkey",
+          "type": "f"
+        },
+        {
+          "definition": "FOREIGN KEY (document_id) REFERENCES fbr_documents(id) ON DELETE CASCADE",
+          "name": "fbr_document_lines_document_id_fkey",
+          "type": "f"
+        },
+        {
+          "definition": "PRIMARY KEY (id)",
+          "name": "fbr_document_lines_pkey",
+          "type": "p"
+        }
+      ],
+      "indexes": [
+        {
+          "definition": "CREATE UNIQUE INDEX fbr_document_lines_pkey ON public.fbr_document_lines USING btree (id)",
+          "name": "fbr_document_lines_pkey"
+        },
+        {
+          "definition": "CREATE INDEX ix_fbr_document_lines_company_id ON public.fbr_document_lines USING btree (company_id)",
+          "name": "ix_fbr_document_lines_company_id"
+        },
+        {
+          "definition": "CREATE UNIQUE INDEX uq_fbr_document_lines ON public.fbr_document_lines USING btree (document_id, line_no)",
+          "name": "uq_fbr_document_lines"
+        }
+      ]
+    },
+    "fbr_documents": {
+      "columns": [
+        {
+          "collation": null,
+          "default": "nextval(\u0027fbr_documents_id_seq\u0027::regclass)",
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "position": 1,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "company_id",
+          "not_null": false,
+          "position": 2,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "inv_invoice_id",
+          "not_null": false,
+          "position": 3,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "invoice_number",
+          "not_null": true,
+          "position": 4,
+          "type": "character varying(50)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "customer_name",
+          "not_null": false,
+          "position": 5,
+          "type": "character varying(200)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "invoice_date",
+          "not_null": false,
+          "position": 6,
+          "type": "timestamp without time zone"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "total_amount",
+          "not_null": false,
+          "position": 7,
+          "type": "numeric(18,2)"
+        },
+        {
+          "collation": null,
+          "default": "\u0027ready\u0027::character varying",
+          "generated": null,
+          "identity": null,
+          "name": "status",
+          "not_null": true,
+          "position": 8,
+          "type": "character varying(20)"
+        },
+        {
+          "collation": null,
+          "default": "\u0027Sale Invoice\u0027::character varying",
+          "generated": null,
+          "identity": null,
+          "name": "invoice_type",
+          "not_null": true,
+          "position": 9,
+          "type": "character varying(20)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "ref_invoice_no",
+          "not_null": false,
+          "position": 10,
+          "type": "character varying(40)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "reason",
+          "not_null": false,
+          "position": 11,
+          "type": "character varying(100)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "reason_remarks",
+          "not_null": false,
+          "position": 12,
+          "type": "text"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "scenario_id",
+          "not_null": false,
+          "position": 13,
+          "type": "character varying(10)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "environment",
+          "not_null": false,
+          "position": 14,
+          "type": "character varying(20)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "fbr_invoice_number",
+          "not_null": false,
+          "position": 15,
+          "type": "character varying(100)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "fbr_dated",
+          "not_null": false,
+          "position": 16,
+          "type": "character varying(40)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "request_json",
+          "not_null": false,
+          "position": 17,
+          "type": "text"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "value_excl_tax",
+          "not_null": false,
+          "position": 18,
+          "type": "numeric(18,2)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "sales_tax",
+          "not_null": false,
+          "position": 19,
+          "type": "numeric(18,2)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "further_tax",
+          "not_null": false,
+          "position": 20,
+          "type": "numeric(18,2)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "last_error",
+          "not_null": false,
+          "position": 21,
+          "type": "text"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "issues_json",
+          "not_null": false,
+          "position": 22,
+          "type": "text"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "validated_at",
+          "not_null": false,
+          "position": 23,
+          "type": "timestamp without time zone"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "upload_started_at",
+          "not_null": false,
+          "position": 24,
+          "type": "timestamp without time zone"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "uploaded_at",
+          "not_null": false,
+          "position": 25,
+          "type": "timestamp without time zone"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "uploaded_by",
+          "not_null": false,
+          "position": 26,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "cancelled_at",
+          "not_null": false,
+          "position": 27,
+          "type": "timestamp without time zone"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "cancelled_by",
+          "not_null": false,
+          "position": 28,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "cancel_reason",
+          "not_null": false,
+          "position": 29,
+          "type": "text"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "cancel_approval_ref",
+          "not_null": false,
+          "position": 30,
+          "type": "character varying(100)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "offline_at",
+          "not_null": false,
+          "position": 31,
+          "type": "timestamp without time zone"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "offline_reason",
+          "not_null": false,
+          "position": 32,
+          "type": "text"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "selected_by",
+          "not_null": false,
+          "position": 33,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "created_at",
+          "not_null": false,
+          "position": 34,
+          "type": "timestamp without time zone"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "fbr_date",
+          "not_null": false,
+          "position": 35,
+          "type": "timestamp without time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "definition": "FOREIGN KEY (cancelled_by) REFERENCES users(id)",
+          "name": "fbr_documents_cancelled_by_fkey",
+          "type": "f"
+        },
+        {
+          "definition": "FOREIGN KEY (company_id) REFERENCES companies(id)",
+          "name": "fbr_documents_company_id_fkey",
+          "type": "f"
+        },
+        {
+          "definition": "FOREIGN KEY (inv_invoice_id) REFERENCES inv_invoices(id) ON DELETE SET NULL",
+          "name": "fbr_documents_inv_invoice_id_fkey",
+          "type": "f"
+        },
+        {
+          "definition": "PRIMARY KEY (id)",
+          "name": "fbr_documents_pkey",
+          "type": "p"
+        },
+        {
+          "definition": "FOREIGN KEY (selected_by) REFERENCES users(id)",
+          "name": "fbr_documents_selected_by_fkey",
+          "type": "f"
+        },
+        {
+          "definition": "FOREIGN KEY (uploaded_by) REFERENCES users(id)",
+          "name": "fbr_documents_uploaded_by_fkey",
+          "type": "f"
+        }
+      ],
+      "indexes": [
+        {
+          "definition": "CREATE UNIQUE INDEX fbr_documents_pkey ON public.fbr_documents USING btree (id)",
+          "name": "fbr_documents_pkey"
+        },
+        {
+          "definition": "CREATE INDEX ix_fbr_documents_company_status ON public.fbr_documents USING btree (company_id, status, id)",
+          "name": "ix_fbr_documents_company_status"
+        },
+        {
+          "definition": "CREATE INDEX ix_fbr_documents_fbr_date ON public.fbr_documents USING btree (company_id, fbr_date)",
+          "name": "ix_fbr_documents_fbr_date"
+        },
+        {
+          "definition": "CREATE INDEX ix_fbr_documents_invoice ON public.fbr_documents USING btree (inv_invoice_id)",
+          "name": "ix_fbr_documents_invoice"
+        },
+        {
+          "definition": "CREATE UNIQUE INDEX uq_fbr_documents_open ON public.fbr_documents USING btree (inv_invoice_id) WHERE ((status)::text \u003C\u003E \u0027cancelled\u0027::text)",
+          "name": "uq_fbr_documents_open"
+        }
+      ]
+    },
+    "fbr_events": {
+      "columns": [
+        {
+          "collation": null,
+          "default": "nextval(\u0027fbr_events_id_seq\u0027::regclass)",
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "position": 1,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "company_id",
+          "not_null": false,
+          "position": 2,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "document_id",
+          "not_null": false,
+          "position": 3,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "inv_invoice_id",
+          "not_null": false,
+          "position": 4,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "invoice_number",
+          "not_null": false,
+          "position": 5,
+          "type": "character varying(50)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "action",
+          "not_null": true,
+          "position": 6,
+          "type": "character varying(40)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "detail",
+          "not_null": false,
+          "position": 7,
+          "type": "text"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "user_id",
+          "not_null": false,
+          "position": 8,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "created_at",
+          "not_null": true,
+          "position": 9,
+          "type": "timestamp without time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "definition": "FOREIGN KEY (company_id) REFERENCES companies(id)",
+          "name": "fbr_events_company_id_fkey",
+          "type": "f"
+        },
+        {
+          "definition": "PRIMARY KEY (id)",
+          "name": "fbr_events_pkey",
+          "type": "p"
+        },
+        {
+          "definition": "FOREIGN KEY (user_id) REFERENCES users(id)",
+          "name": "fbr_events_user_id_fkey",
+          "type": "f"
+        }
+      ],
+      "indexes": [
+        {
+          "definition": "CREATE UNIQUE INDEX fbr_events_pkey ON public.fbr_events USING btree (id)",
+          "name": "fbr_events_pkey"
+        },
+        {
+          "definition": "CREATE INDEX ix_fbr_events_company ON public.fbr_events USING btree (company_id, id)",
+          "name": "ix_fbr_events_company"
+        },
+        {
+          "definition": "CREATE INDEX ix_fbr_events_document ON public.fbr_events USING btree (document_id, id)",
+          "name": "ix_fbr_events_document"
         }
       ]
     },
@@ -6311,7 +7472,7 @@
           "generated": null,
           "identity": null,
           "name": "inv_invoice_id",
-          "not_null": true,
+          "not_null": false,
           "position": 3,
           "type": "integer"
         },
@@ -6424,11 +7585,71 @@
           "not_null": false,
           "position": 14,
           "type": "timestamp without time zone"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "document_id",
+          "not_null": false,
+          "position": 15,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "invoice_number",
+          "not_null": false,
+          "position": 16,
+          "type": "character varying(50)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "environment",
+          "not_null": false,
+          "position": 17,
+          "type": "character varying(20)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "http_status",
+          "not_null": false,
+          "position": 18,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "kind",
+          "not_null": false,
+          "position": 19,
+          "type": "character varying(10)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "request_sha256",
+          "not_null": false,
+          "position": 20,
+          "type": "character varying(64)"
         }
       ],
       "constraints": [
         {
-          "definition": "FOREIGN KEY (inv_invoice_id) REFERENCES inv_invoices(id)",
+          "definition": "FOREIGN KEY (inv_invoice_id) REFERENCES inv_invoices(id) ON DELETE SET NULL",
           "name": "fbr_invoice_records_inv_invoice_id_fkey",
           "type": "f"
         },
@@ -6453,8 +7674,263 @@
           "name": "ix_fbr_invoice_records_company_id"
         },
         {
+          "definition": "CREATE INDEX ix_fbr_invoice_records_document ON public.fbr_invoice_records USING btree (document_id, id)",
+          "name": "ix_fbr_invoice_records_document"
+        },
+        {
           "definition": "CREATE INDEX ix_fbr_invoice_records_invoice_status ON public.fbr_invoice_records USING btree (inv_invoice_id, status)",
           "name": "ix_fbr_invoice_records_invoice_status"
+        }
+      ]
+    },
+    "fbr_product_profiles": {
+      "columns": [
+        {
+          "collation": null,
+          "default": "nextval(\u0027fbr_product_profiles_id_seq\u0027::regclass)",
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "position": 1,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "company_id",
+          "not_null": false,
+          "position": 2,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "product_id",
+          "not_null": true,
+          "position": 3,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "uom",
+          "not_null": false,
+          "position": 4,
+          "type": "character varying(100)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "sale_type",
+          "not_null": false,
+          "position": 5,
+          "type": "character varying(120)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "rate",
+          "not_null": false,
+          "position": 6,
+          "type": "character varying(100)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "sro_schedule",
+          "not_null": false,
+          "position": 7,
+          "type": "character varying(200)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "sro_item",
+          "not_null": false,
+          "position": 8,
+          "type": "character varying(50)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "retail_price",
+          "not_null": false,
+          "position": 9,
+          "type": "numeric(18,4)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "updated_at",
+          "not_null": false,
+          "position": 10,
+          "type": "timestamp without time zone"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "uom_factor",
+          "not_null": false,
+          "position": 11,
+          "type": "numeric(18,8)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "factor_from",
+          "not_null": false,
+          "position": 12,
+          "type": "character varying(20)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "factor_to",
+          "not_null": false,
+          "position": 13,
+          "type": "character varying(100)"
+        }
+      ],
+      "constraints": [
+        {
+          "definition": "FOREIGN KEY (company_id) REFERENCES companies(id)",
+          "name": "fbr_product_profiles_company_id_fkey",
+          "type": "f"
+        },
+        {
+          "definition": "PRIMARY KEY (id)",
+          "name": "fbr_product_profiles_pkey",
+          "type": "p"
+        },
+        {
+          "definition": "FOREIGN KEY (product_id) REFERENCES inv_products(id) ON DELETE CASCADE",
+          "name": "fbr_product_profiles_product_id_fkey",
+          "type": "f"
+        }
+      ],
+      "indexes": [
+        {
+          "definition": "CREATE UNIQUE INDEX fbr_product_profiles_pkey ON public.fbr_product_profiles USING btree (id)",
+          "name": "fbr_product_profiles_pkey"
+        },
+        {
+          "definition": "CREATE INDEX ix_fbr_product_profiles_company_id ON public.fbr_product_profiles USING btree (company_id)",
+          "name": "ix_fbr_product_profiles_company_id"
+        },
+        {
+          "definition": "CREATE UNIQUE INDEX uq_fbr_product_profiles_product ON public.fbr_product_profiles USING btree (product_id)",
+          "name": "uq_fbr_product_profiles_product"
+        }
+      ]
+    },
+    "fbr_reference": {
+      "columns": [
+        {
+          "collation": null,
+          "default": "nextval(\u0027fbr_reference_id_seq\u0027::regclass)",
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "position": 1,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "company_id",
+          "not_null": false,
+          "position": 2,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "kind",
+          "not_null": true,
+          "position": 3,
+          "type": "character varying(30)"
+        },
+        {
+          "collation": null,
+          "default": "\u0027\u0027::character varying",
+          "generated": null,
+          "identity": null,
+          "name": "lookup",
+          "not_null": true,
+          "position": 4,
+          "type": "character varying(200)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "data_json",
+          "not_null": true,
+          "position": 5,
+          "type": "text"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "fetched_at",
+          "not_null": true,
+          "position": 6,
+          "type": "timestamp without time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "definition": "FOREIGN KEY (company_id) REFERENCES companies(id)",
+          "name": "fbr_reference_company_id_fkey",
+          "type": "f"
+        },
+        {
+          "definition": "PRIMARY KEY (id)",
+          "name": "fbr_reference_pkey",
+          "type": "p"
+        }
+      ],
+      "indexes": [
+        {
+          "definition": "CREATE UNIQUE INDEX fbr_reference_pkey ON public.fbr_reference USING btree (id)",
+          "name": "fbr_reference_pkey"
+        },
+        {
+          "definition": "CREATE UNIQUE INDEX uq_fbr_reference ON public.fbr_reference USING btree (company_id, kind, lookup)",
+          "name": "uq_fbr_reference"
         }
       ]
     },
@@ -7126,6 +8602,112 @@
         {
           "definition": "CREATE UNIQUE INDEX global_limits_pkey ON public.global_limits USING btree (id)",
           "name": "global_limits_pkey"
+        }
+      ]
+    },
+    "hs_codes": {
+      "columns": [
+        {
+          "collation": null,
+          "default": "nextval(\u0027hs_codes_id_seq\u0027::regclass)",
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "position": 1,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "company_id",
+          "not_null": false,
+          "position": 2,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "code",
+          "not_null": true,
+          "position": 3,
+          "type": "character varying(20)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "description",
+          "not_null": false,
+          "position": 4,
+          "type": "character varying(300)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "uom",
+          "not_null": false,
+          "position": 5,
+          "type": "character varying(100)"
+        },
+        {
+          "collation": null,
+          "default": "true",
+          "generated": null,
+          "identity": null,
+          "name": "is_active",
+          "not_null": true,
+          "position": 6,
+          "type": "boolean"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "created_at",
+          "not_null": false,
+          "position": 7,
+          "type": "timestamp without time zone"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "updated_at",
+          "not_null": false,
+          "position": 8,
+          "type": "timestamp without time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "definition": "FOREIGN KEY (company_id) REFERENCES companies(id)",
+          "name": "hs_codes_company_id_fkey",
+          "type": "f"
+        },
+        {
+          "definition": "PRIMARY KEY (id)",
+          "name": "hs_codes_pkey",
+          "type": "p"
+        }
+      ],
+      "indexes": [
+        {
+          "definition": "CREATE UNIQUE INDEX hs_codes_pkey ON public.hs_codes USING btree (id)",
+          "name": "hs_codes_pkey"
+        },
+        {
+          "definition": "CREATE UNIQUE INDEX uq_hs_codes_company_code ON public.hs_codes USING btree (company_id, code)",
+          "name": "uq_hs_codes_company_code"
         }
       ]
     },

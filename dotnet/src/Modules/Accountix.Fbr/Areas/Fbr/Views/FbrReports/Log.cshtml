@@ -1,0 +1,22 @@
+@model FbrReportsController.LogModel
+@inject CompanyClock Clock
+@{
+    ViewData["Title"] = "FBR Activity Log";
+    ViewData["Heading"] = "FBR activity log";
+}
+@section Head { <partial name="_FbrHead" /> }
+<form method="get" action="/fbr/log/" class="fbr-filter">
+  <div class="form-group grow"><label for="q">Invoice or action</label><input id="q" name="q" class="form-control" value="@Model.Q"></div><button class="btn btn-outline">Search</button>
+</form>
+@if (Model.Rows.Count == 0) { <div class="card"><div class="fbr-empty">Nothing has been logged.</div></div> }
+else
+{
+<div class="table-wrap"><table><thead><tr><th>When</th><th>Invoice</th><th>What</th><th>Detail</th><th>Who</th></tr></thead><tbody>
+  @foreach (var e in Model.Rows)
+  {
+    <tr><td class="fbr-code">@TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(e.At, DateTimeKind.Utc), Clock.Zone).ToString("dd MMM yyyy, HH:mm:ss", CultureInfo.InvariantCulture)</td>
+      <td>@if (e.DocumentId != null && e.Action != "removed") { <a href="/fbr/invoices/@e.DocumentId">@e.InvoiceNumber</a> } else { @e.InvoiceNumber }</td><td>@e.Action</td><td style="white-space:normal;overflow-wrap:anywhere;min-width:180px">@e.Detail</td><td>@e.By</td></tr>
+  }
+</tbody></table></div>
+}
+<partial name="_FbrPager" model="Model.Pager" />

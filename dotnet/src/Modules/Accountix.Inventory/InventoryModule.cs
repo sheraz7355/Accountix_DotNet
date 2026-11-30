@@ -38,6 +38,7 @@ public sealed class InventoryModule : IAccountixModule
                 new("Products", "/inventory/products/") { ActivePrefixes = ["/inventory/products"], Right = ("products", Rights.View) },
                 new("Categories", "/inventory/categories/") { ActivePrefixes = ["/inventory/categories"], Right = ("categories", Rights.View) },
                 new("Units", "/inventory/units/") { ActivePrefixes = ["/inventory/units"], Right = ("products", Rights.View) },
+                new("HS Codes", "/inventory/hs-codes/") { ActivePrefixes = ["/inventory/hs-codes"], Right = ("products", Rights.View) },
                 new("Stock Movements", "/inventory/stock/") { ActivePrefixes = ["/inventory/stock"], Right = ("stock", Rights.View) },
             ]),
             new("Vouchers", "&#128196;",

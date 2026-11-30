@@ -6,6 +6,7 @@ using Accountix.Web.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Accountix.E2E.Harness;
@@ -66,6 +67,8 @@ public sealed class AppServer : IAsyncDisposable
         builder.Configuration["SECRET_KEY"] = Reference.SecretKey;
         builder.Configuration["ConnectionStrings:Accountix"] = connectionString;
         AccountixApp.ConfigureServices(builder, assemblies);
+        // FBR is played here: no browser test may reach the real gateway.
+        builder.Services.AddHttpClient("fbr").ConfigurePrimaryHttpMessageHandler(() => new FakeFbrHandler());
         builder.Logging.ClearProviders();
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
 

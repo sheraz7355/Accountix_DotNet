@@ -1,0 +1,53 @@
+/* FBR Digital Invoicing pages. */
+.fbr-filter{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:14px}
+.fbr-filter .form-group{margin:0;flex:0 1 170px;min-width:0}
+.fbr-filter .form-group.grow{flex:1 1 220px}
+.fbr-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.fbr-bar .fbr-note{margin:0}
+.fbr-bar .grow{flex:1 1 auto}
+.fbr-tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:2px}
+.fbr-tabs a{white-space:nowrap;padding:6px 12px;border:1px solid var(--v2-line);border-radius:999px;font-size:12.5px;color:var(--v2-body);background:var(--v2-surface);text-decoration:none}
+.fbr-tabs a.on{background:var(--v2-accent-soft);color:var(--v2-accent-ink);border-color:var(--v2-accent);font-weight:600}
+.fbr-num{text-align:right;white-space:nowrap}
+.fbr-code{font-variant-numeric:tabular-nums;white-space:nowrap}
+.fbr-err{color:var(--v2-neg);font-size:12px;max-width:340px;white-space:normal;overflow-wrap:anywhere}
+.fbr-note{margin:0 0 10px;font-size:12.5px;color:var(--v2-muted);line-height:1.5;overflow-wrap:anywhere}
+.fbr-issue{padding:8px 12px;border-radius:8px;margin-bottom:6px;font-size:13px;overflow-wrap:anywhere;background:var(--v2-warn-bg);color:var(--v2-warn)}
+.fbr-issue.error{background:var(--v2-neg-bg);color:var(--v2-neg)}
+.fbr-issue.ok{background:var(--v2-pos-bg);color:var(--v2-pos)}
+.fbr-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px 20px}
+.fbr-facts dt{font-size:11.5px;color:var(--v2-muted)}
+.fbr-facts dd{margin:2px 0 0;font-size:13.5px;color:var(--v2-ink);overflow-wrap:anywhere}
+.fbr-line{border:1px solid var(--v2-line);border-radius:10px;padding:12px;margin-bottom:10px}
+.fbr-line-h{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:space-between;font-size:13px;margin-bottom:8px;color:var(--v2-ink)}
+.fbr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.fbr-grid .form-group{margin:0;min-width:0}
+.fbr-grid .wide{grid-column:1/-1}
+.fbr-pre{max-height:360px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var(--v2-sunk);border-radius:8px;padding:12px;margin:0}
+.fbr-progress{height:8px;border-radius:99px;background:var(--v2-sunk);overflow:hidden}
+.fbr-progress i{display:block;height:100%;width:0;background:var(--v2-accent);transition:width .2s}
+.fbr-pager{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:12px;font-size:12.5px;color:var(--v2-muted)}
+.fbr-check{width:18px;height:18px}
+.fbr-empty{padding:28px 16px;text-align:center;color:var(--v2-muted);font-size:13.5px}
+.fbr-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.fbr-cards a{display:block;padding:14px;border:1px solid var(--v2-line);border-radius:12px;background:var(--v2-surface);text-decoration:none;min-width:0}
+.fbr-cards span{display:block;font-size:12px;color:var(--v2-muted)}
+.fbr-cards b{display:block;font-size:21px;color:var(--v2-ink);margin-top:4px;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media(max-width:640px){
+  .fbr-filter .form-group{flex:1 1 100%}
+  .fbr-bar .btn{flex:1 1 auto}
+}
+@media print{
+  .fbr-bar.no-print,.fbr-pager.no-print{display:none!important}
+  .fbr-sheet{border:0!important;padding:0!important;max-width:none!important}
+  .fbr-sheet .table-wrap{overflow:visible!important;border:0!important}
+  .fbr-sheet table{font-size:8px}
+}
+.fbr-sheet{background:#fff;color:#0f172a;border:1px solid var(--v2-line);border-radius:10px;padding:20px;max-width:277mm;margin:0 auto}
+.fbr-sheet h2{font-size:17px;margin:0 0 4px;text-align:center}
+.fbr-sheet .parties{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:12px 0;font-size:12px;line-height:1.55}
+.fbr-sheet .table-wrap,.fbr-sheet table,.fbr-sheet th,.fbr-sheet td{background:#fff!important;color:#0f172a!important}
+.fbr-sheet table{width:100%;min-width:0!important;border-collapse:collapse;font-size:10px}
+.fbr-sheet th,.fbr-sheet td{border:1px solid #cbd5e1!important;padding:4px!important;text-align:left;vertical-align:top;white-space:normal;letter-spacing:0!important;text-transform:none!important}
+.fbr-sheet .n{text-align:right;white-space:nowrap}

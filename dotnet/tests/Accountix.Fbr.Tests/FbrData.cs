@@ -33,6 +33,10 @@ public static class FbrData
         }
         c.Environment = environment;
         c.AccessToken = token;
+        c.SandboxToken = c.LiveToken = null;
+        c.SellerProvince = "Punjab";
+        c.DefaultSaleType = c.DefaultScenario = c.SoftwareRegNo = null;
+        c.QrSizeMm = null;
         c.SellerNtn = "1234567-8";
         c.SellerStrn = "32-77-8761-234-55";
         c.SellerCnic = "3520212345671";
@@ -69,15 +73,17 @@ public static class FbrData
         decimal? subtotal = null, decimal? totalDiscount = null, decimal? totalTax = null,
         bool furtherTax = false, decimal? furtherPct = 4m, bool wht = false, decimal? whtPct = 1m,
         decimal? delivery = 0m, decimal? installation = 0m, string? paymentStatus = "unpaid",
-        DateTime? date = null, string customerName = "FBR Buyer", string? taxId = "NTN-778899")
+        DateTime? date = null, string customerName = "FBR Buyer", string? taxId = "7788990-1", bool buyerReady = true)
     {
         await using var db = Db();
         var customer = new InvCustomer
         {
-            Name = customerName, TaxId = taxId, Address = "Shop 4, Hall Road — Lahore", Phone = "042-111", Email = "buyer@ref.test",
+            Name = customerName + " " + number, TaxId = taxId, Address = "Shop 4, Hall Road — Lahore", Phone = "042-111", Email = "buyer@ref.test",
         };
         db.Add(customer);
         await db.SaveChangesAsync();
+        if (buyerReady)
+            db.Add(new FbrBuyerProfile { CustomerId = customer.Id, RegistrationType = "Registered", Province = "Sindh" });
         decimal sub = subtotal ?? lines.Sum(l => (l.Qty ?? 0) * (l.Price ?? 0));
         var inv = new InvInvoice
         {
@@ -108,7 +114,7 @@ public static class FbrData
                 var p = new InvProduct
                 {
                     // The SKU is FBR's itemCode: built from the (unique) invoice number so payloads are reproducible.
-                    Sku = $"FBR-{number}-{++n}", Name = $"Solar part {n}", HsCode = l.HsCode,
+                    Sku = $"FBR-{number}-{++n}", Name = $"Solar part {n}", HsCode = l.HsCode, Unit = l.Unit,
                     Weight = 2.5m, CurrentStock = 0, CreatedAt = DateTime.UtcNow,
                 };
                 db.Add(p);
@@ -143,12 +149,26 @@ public static class FbrData
     /// <summary>A plain approved invoice for the Send / Retry tests.</summary>
     public static Task<int> SimpleInvoiceAsync(string tag) =>
         InvoiceAsync($"SI-FBR-{tag}-{Guid.NewGuid().ToString("N")[..5]}",
-            [new(2m, 1500m, TaxPct: 18m), new(1m, 333.33m, DiscAmount: 10m, TaxPct: 18m)]);
+            [new(2m, 1500m, TaxPct: 18m), new(1m, 333.33m, DiscAmount: 10m, TaxPct: 18m)], totalTax: 598.20m);
 
     public static async Task<List<FbrInvoiceRecord>> RecordsAsync(int invoiceId)
     {
         await using var db = Db();
         return await db.Set<FbrInvoiceRecord>().AsNoTracking().Where(r => r.InvInvoiceId == invoiceId).OrderBy(r => r.Id).ToListAsync();
+    }
+
+    /// <summary>The invoice's latest document.</summary>
+    public static async Task<FbrDocument?> DocAsync(int invoiceId)
+    {
+        await using var db = Db();
+        return await db.Set<FbrDocument>().AsNoTracking().Where(d => d.InvInvoiceId == invoiceId).OrderByDescending(d => d.Id).FirstOrDefaultAsync();
+    }
+
+    public static async Task ChangeDocAsync(int id, Action<FbrDocument> change)
+    {
+        await using var db = Db();
+        change(await db.Set<FbrDocument>().SingleAsync(d => d.Id == id));
+        await db.SaveChangesAsync();
     }
 
     public static async Task DeleteRecordsAsync(int invoiceId)

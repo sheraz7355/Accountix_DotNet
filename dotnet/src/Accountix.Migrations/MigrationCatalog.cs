@@ -55,6 +55,9 @@ public static class MigrationCatalog
         new AccessPerCompany(),
         new SqlMigration("0017_dotnet_data_protection", "The Data Protection key ring table"),
         new SqlMigration("0018_report_indexes", "Indexes for the big pages and per-request lookups"),
+        new SqlMigration("0019_fbr_digital_invoicing", "FBR Digital Invoicing: the invoice queue, buyer and item details, activity log"),
+        new SqlMigration("0020_hs_codes", "HS codes with their units, and the conversion from a product's own unit"),
+        new SqlMigration("0021_fbr_upload_date", "The date an invoice was sent to FBR with"),
     ];
 
     /// <summary>The text of an embedded file (Sql/x.sql → "Sql.x.sql").</summary>

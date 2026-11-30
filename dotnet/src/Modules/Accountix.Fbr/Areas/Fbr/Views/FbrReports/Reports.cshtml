@@ -1,0 +1,31 @@
+@model FbrReportsController.ReportModel
+@{
+    ViewData["Title"] = "FBR Reports";
+    ViewData["Heading"] = "FBR closings";
+    string D(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    string Name(FbrReportsController.Closing r) => Model.By == "month" ? r.From.ToString("MMMM yyyy", CultureInfo.InvariantCulture)
+        : Model.By == "week" ? r.From.ToString("dd MMM", CultureInfo.InvariantCulture) + " to " + r.To.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) : r.From.ToString("ddd dd MMM yyyy", CultureInfo.InvariantCulture);
+}
+@section Head { <partial name="_FbrHead" /> }
+<form method="get" action="/fbr/reports/" class="fbr-filter">
+  <div class="form-group"><label for="by">Closing by</label><select id="by" name="by" class="form-control"><option value="day">Day</option><option value="week" selected="@(Model.By == "week")">Week</option><option value="month" selected="@(Model.By == "month")">Month</option></select></div>
+  <div class="form-group"><label for="from">From</label><input id="from" type="date" name="from" class="form-control" value="@D(Model.From)"></div>
+  <div class="form-group"><label for="to">To</label><input id="to" type="date" name="to" class="form-control" value="@D(Model.To)"></div>
+  <div class="form-group"><label for="environment">Environment</label><select id="environment" name="environment" class="form-control"><option value="live">Live</option><option value="sandbox" selected="@(Model.Environment == "sandbox")">Sandbox</option></select></div>
+  <button class="btn btn-primary">Show</button>
+  <a class="btn btn-outline" href="/fbr/reports/invoices.csv?from=@D(Model.From)&to=@D(Model.To)&environment=@Model.Environment">Download CSV</a>
+</form>
+@if (Model.Waiting + Model.NotSelected > 0) { <div class="fbr-issue">In this period @Model.Waiting listed invoice(s) are not uploaded and @Model.NotSelected approved invoice(s) are not in the FBR list.</div> }
+@if (Model.Rows.Count == 0) { <div class="card"><div class="fbr-empty">Nothing was uploaded for these dates.</div></div> }
+else
+{
+<div class="table-wrap"><table>
+  <thead><tr><th>Period</th><th class="fbr-num">Invoices</th><th class="fbr-num">Debit notes</th><th class="fbr-num">Issued offline</th><th class="fbr-num">Value excl. tax</th><th class="fbr-num">Sales tax</th><th class="fbr-num">Further tax</th><th class="fbr-num">Cancelled</th><th>First FBR number</th><th>Last FBR number</th></tr></thead>
+  <tbody>
+  @foreach (var r in Model.Rows)
+  {
+    <tr><td>@Name(r)</td><td class="fbr-num">@(r.Uploaded - r.DebitNotes)</td><td class="fbr-num">@r.DebitNotes</td><td class="fbr-num">@r.Offline</td><td class="fbr-num">@Html.Amount(r.Value)</td><td class="fbr-num">@Html.Amount(r.Tax)</td><td class="fbr-num">@Html.Amount(r.Further)</td><td class="fbr-num">@r.Cancelled</td><td class="fbr-code">@r.First</td><td class="fbr-code">@r.Last</td></tr>
+  }
+    <tr><td><b>Total</b></td><td class="fbr-num"><b>@Model.Rows.Sum(r => r.Uploaded - r.DebitNotes)</b></td><td class="fbr-num">@Model.Rows.Sum(r => r.DebitNotes)</td><td class="fbr-num">@Model.Rows.Sum(r => r.Offline)</td><td class="fbr-num"><b>@Html.Amount(Model.Rows.Sum(r => r.Value))</b></td><td class="fbr-num"><b>@Html.Amount(Model.Rows.Sum(r => r.Tax))</b></td><td class="fbr-num"><b>@Html.Amount(Model.Rows.Sum(r => r.Further))</b></td><td class="fbr-num">@Model.Rows.Sum(r => r.Cancelled)</td><td></td><td></td></tr>
+  </tbody></table></div>
+}

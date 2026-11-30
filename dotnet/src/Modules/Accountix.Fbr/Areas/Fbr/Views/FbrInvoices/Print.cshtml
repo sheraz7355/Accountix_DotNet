@@ -1,0 +1,30 @@
+@model (FbrDocument Doc, FbrInvoice Invoice, FbrConfig Config)
+@{
+    var (d, p, c) = Model;
+    ViewData["Title"] = "FBR invoice " + d.InvoiceNumber;
+    ViewData["Heading"] = "FBR invoice " + d.InvoiceNumber;
+    string M(decimal? v) => (v ?? 0).ToString("N2", CultureInfo.InvariantCulture);
+}
+@section Head { <partial name="_FbrHead" /><style>@@page { size: A4 landscape; margin: 10mm }</style> }
+<div class="fbr-bar no-print"><button type="button" class="btn btn-primary" onclick="window.print()">Print</button><a class="btn btn-outline" href="/fbr/invoices/@d.Id">Back</a></div>
+<div class="fbr-sheet">
+  @if (d.Status == FbrStatus.Cancelled) { <h2 style="color:#b91c1c">CANCELLED</h2> }
+  <h2>@(p.InvoiceType == FbrLists.DebitNote ? "Debit Note" : "Sales Tax Invoice")</h2>
+  <div class="parties">
+    <div><b>Seller</b><br>@p.SellerBusinessName<br>@p.SellerAddress<br>@p.SellerProvince<br>NTN / CNIC: @p.SellerNtnCnic @if (!string.IsNullOrEmpty(c.SellerStrn)) { <br><text>STRN: @c.SellerStrn</text> }</div>
+    <div><b>Buyer</b><br>@p.BuyerBusinessName<br>@p.BuyerAddress<br>@p.BuyerProvince<br>NTN / CNIC: @(p.BuyerNtnCnic == "" ? "None" : p.BuyerNtnCnic) (@p.BuyerRegistrationType)</div>
+    <div><b>Document</b><br>Invoice: @d.InvoiceNumber<br>Date: @p.InvoiceDate@(d.FbrDate is { TimeOfDay.Ticks: > 0 } at ? at.ToString(" HH:mm", CultureInfo.InvariantCulture) : "")<br>Tax period: @((d.FbrDate ?? d.InvoiceDate)?.ToString("MMMM yyyy", CultureInfo.InvariantCulture))
+      @if (p.InvoiceRefNo != "") { <br><text>Reference: @p.InvoiceRefNo</text> }</div>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>HS code</th><th>Description</th><th>UoM</th><th class="n">Qty</th><th class="n">Value excl. ST</th><th>Rate</th><th class="n">Sales tax</th><th class="n">ST withheld</th><th class="n">Extra tax</th><th class="n">Further tax</th><th class="n">FED</th><th class="n">Discount</th><th>SRO / serial</th><th class="n">Total</th></tr></thead>
+    <tbody>
+    @for (int i = 0; i < p.Items.Count; i++)
+    {
+      var x = p.Items[i];
+      <tr><td>@(i + 1)</td><td>@x.HsCode</td><td>@x.ProductDescription</td><td>@x.Uom</td><td class="n">@x.Quantity.ToString("0.####", CultureInfo.InvariantCulture)</td><td class="n">@M(x.ValueExclSt)</td><td>@x.Rate</td><td class="n">@M(x.SalesTax)</td><td class="n">@M(x.StWithheld)</td><td class="n">@M(x.ExtraTax)</td><td class="n">@M(x.FurtherTax)</td><td class="n">@M(x.Fed)</td><td class="n">@M(x.Discount)</td><td>@x.SroSchedule @x.SroItem</td><td class="n">@M(x.TotalValues)</td></tr>
+    }
+      <tr><td colspan="5"><b>Total</b></td><td class="n"><b>@M(p.Items.Sum(x => x.ValueExclSt))</b></td><td></td><td class="n"><b>@M(p.Items.Sum(x => x.SalesTax))</b></td><td class="n">@M(p.Items.Sum(x => x.StWithheld))</td><td class="n">@M(p.Items.Sum(x => x.ExtraTax ?? 0))</td><td class="n"><b>@M(p.Items.Sum(x => x.FurtherTax))</b></td><td class="n">@M(p.Items.Sum(x => x.Fed))</td><td class="n">@M(p.Items.Sum(x => x.Discount))</td><td></td><td class="n"><b>@M(p.Items.Sum(x => x.TotalValues))</b></td></tr>
+    </tbody></table></div>
+  @Html.Raw(FbrPrint.Block(d.FbrInvoiceNumber!, d.FbrDated, d.Environment, c, d.OfflineAt))
+</div>

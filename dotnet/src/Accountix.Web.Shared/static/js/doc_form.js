@@ -142,11 +142,11 @@
     } else {
       var mm = [mi('New ' + noun, { id: 'newBtn', href: DOC.newUrl, hint: 'Alt+N' }),
         mi('Back to list', { act: 'back', cls: 'only-sm', hint: 'Alt+C' })];
-      if (DOC.fbr) mm.push(mi('Validate with FBR', { id: 'validateFbrBtn' }));
-      if (DOC.canApprove) { mm.push('<hr>'); mm.push(mi('Unapprove', { id: 'unapproveBtn', cls: 'danger', hint: 'reverses the posting' })); }
+      if (DOC.fbr && !DOC.fbrLocked) mm.push(mi('Validate with FBR', { id: 'validateFbrBtn' }));
+      if (DOC.canApprove && !DOC.fbrLocked) { mm.push('<hr>'); mm.push(mi('Unapprove', { id: 'unapproveBtn', cls: 'danger', hint: 'reverses the posting' })); }
       h.push(menu(mm));
       h.push(link('btn-o hide-sm', 'cancelBtn', 'Back to list', DOC.listUrl, 'Back to the list (Alt+C)'));
-      if (DOC.fbr) h.push(btn('btn-o', 'submitFbrBtn', 'Send to FBR'));
+      if (DOC.fbr && !DOC.fbrLocked) h.push(btn('btn-o', 'submitFbrBtn', 'Send to FBR'));
       h.push(btn('btn-s', 'printBtn', 'Print', 'Print (Ctrl+P)'));
     }
     bar.innerHTML = h.join('');

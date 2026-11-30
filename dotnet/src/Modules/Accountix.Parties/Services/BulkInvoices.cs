@@ -88,6 +88,8 @@ public sealed class BulkInvoices(AccountixDbContext db, InvoiceRegister register
         var template = await print.TemplateForAsync(kind, ct);
         var company = await db.Set<CompanyInfo>().AsNoTracking().OrderBy(c => c.Id).FirstOrDefaultAsync(ct) ?? new CompanyInfo();
         var pre = await PrefetchAsync(kind, invoices, purchaseCharges: false, ct);
+        if (kind == "sales")
+            await print.PrepareBlocksAsync(invoices.Select(IdOf).ToList(), ct);
         for (int i = 0; i < invoices.Count; i++)
         {
             string html = invoices[i] switch

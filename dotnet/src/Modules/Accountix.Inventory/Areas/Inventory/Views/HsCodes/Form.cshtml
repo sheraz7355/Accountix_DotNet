@@ -1,0 +1,34 @@
+@model Accountix.Inventory.Controllers.HsCodeFormModel
+@{
+    string mode = Model.Id is null ? "New" : "Edit";
+    ViewData["Title"] = $"{mode} HS Code";
+    ViewData["Heading"] = $"{mode} HS Code";
+}
+<div class="card" style="max-width:600px;">
+  <form method="POST" class="form fbr-scope">
+    <div class="form-group">
+      <label for="hsCode">HS code *</label>
+      <input name="code" id="hsCode" class="form-control focus-ring fbr-hs" list="dlhs" maxlength="20" required pattern="[0-9]{4}\.[0-9]{4}" title="0000.0000" placeholder="0000.0000" value="@Model.Code" readonly="@(Model.Id is not null)" autocomplete="off">
+      <datalist id="dlhs"></datalist>
+    </div>
+    <div class="form-group">
+      <label for="hsDesc">Description</label>
+      <input name="description" id="hsDesc" class="form-control focus-ring" maxlength="300" value="@Model.Description">
+    </div>
+    <div class="form-group">
+      <label for="hsUom">FBR unit *</label>
+      <input name="uom" id="hsUom" class="form-control focus-ring fbr-uom" list="dluom" maxlength="100" required value="@Model.Uom" autocomplete="off">
+      <datalist id="dluom">@foreach (string u in Model.Uoms) { <option value="@u"></option> }</datalist>
+      <small style="display:block;margin-top:4px;color:var(--muted);">The unit FBR counts this HS code in. Products keep their own unit.</small>
+    </div>
+    @if (Model.Id is not null)
+    {
+    <div class="form-group"><label><input type="checkbox" name="is_active" checked="@Model.IsActive"> Active</label></div>
+    }
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">@(Model.Id is null ? "Create" : "Update")</button>
+      <a href="/inventory/hs-codes/" class="btn btn-outline">Cancel</a>
+    </div>
+  </form>
+</div>
+@section Scripts { @if (Model.Fbr) { <script src="/static/js/fbr.js"></script> } }
