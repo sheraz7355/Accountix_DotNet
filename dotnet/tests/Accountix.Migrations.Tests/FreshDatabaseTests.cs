@@ -16,7 +16,7 @@ public class FreshDatabaseTests
         var report = await db.Migrator().MigrateAsync();
 
         Assert.Equal("empty database", report.StartedFrom);
-        // The baseline, then whatever .NET migrations came after 0018 (none yet).
+        // The baseline, then whatever .NET migrations came after 0018.
         Assert.Equal(new[] { "baseline (0018_report_indexes)" }
             .Concat(MigrationCatalog.Forward.Select(m => m.Id).Where(id => !MigrationCatalog.AlembicChain.Contains(id))), report.Applied);
         // Tables, columns (type, default, nullability, order), constraints, indexes,

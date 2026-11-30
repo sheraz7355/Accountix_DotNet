@@ -104,6 +104,7 @@ public sealed class SalesInvoicesController(
             OrderSourced = items.Any(i => i["source_order_id"] is int x && x != 0),
             PartyMode = DocSettings.PartyMode(rs, "sales"),
             RenderedTemplate = rendered,
+            FbrLocked = invoice is null ? null : await FbrLock.ReasonAsync(db, invoice.Id, ct),
             ProjectLabels = await settings.ActiveLabelsAsync(ct),
             DefaultLabel = await settings.DefaultInvoiceLabelAsync(ct),
             ShowSourceGate = inventory.SalesFlow == "with_so",
@@ -276,6 +277,8 @@ public sealed class SalesInvoicesController(
             inv = found;
             if (inv.VoucherStatus == "approved")
                 return new(null, Fail("Cannot modify approved invoice", 400));
+            if (await FbrLock.ReasonAsync(db, inv.Id, ct) is { } atFbr)
+                return new(null, Fail("Cannot save: " + atFbr, 400));
             string? stale = await versions.StaleAsync("inv_invoices", inv.Id, inv.CompanyId, inv.EditVersion, data.Get("edit_version"),
                 $"Invoice {inv.InvoiceNumber}", v => inv.EditVersion = v, ct);
             if (stale is not null)
@@ -631,13 +634,9 @@ public sealed class SalesInvoicesController(
         if (returns.Count > 0)
             return Fail("Cannot unapprove: approved sales return(s) " + string.Join(", ", returns) +
                         " credit this invoice. Unapprove them first.", 400);
-        // Reported to FBR: the correction is a sales return (credit note).
-        var reported = await db.Set<FbrInvoiceRecord>().AsNoTracking()
-            .Where(r => r.InvInvoiceId == inv.Id && r.Status == "success").OrderBy(r => r.Id).FirstOrDefaultAsync(ct);
-        if (reported is not null)
-            return Fail("Cannot unapprove: this invoice was reported to FBR" +
-                        (!string.IsNullOrEmpty(reported.FbrInvoiceNumber) ? " as " + reported.FbrInvoiceNumber : "") +
-                        ". Correct it with a sales return (credit note).", 400);
+        // At FBR, or possibly at FBR: nothing changes until the cancellation on IRIS is recorded.
+        if (await FbrLock.ReasonAsync(db, inv.Id, ct) is { } atFbr)
+            return Fail("Cannot unapprove: " + atFbr, 400);
         try
         {
             await ledger.ReverseAsync("SI", inv.Id, Access.User.Id, ct);
@@ -650,6 +649,7 @@ public sealed class SalesInvoicesController(
         var itemRows = await db.Set<InvInvoiceItem>().AsNoTracking().Where(i => i.InvoiceId == inv.Id).OrderBy(i => i.Id).ToListAsync(ct);
         await orders.ApplyWritebackAsync(OrderLinkage.Sales,
             itemRows.Select(i => new Billing(i.SourceOrderItemId, Py.F(i.Quantity))).ToList(), -1, ct);
+        await FbrLock.UnapprovedAsync(db, inv.Id, ct);
         inv.VoucherStatus = "unapproved";
         inv.PaymentStatus = "unpaid";
         inv.ApprovedBy = null;
@@ -677,8 +677,11 @@ public sealed class SalesInvoicesController(
         if (inv is null) return NotFound();
         if (inv.VoucherStatus == "approved")
             return Fail("Cannot delete an approved invoice. Unapprove it first.", 400);
+        if (await FbrLock.ReasonAsync(db, inv.Id, ct) is { } atFbr)
+            return Fail("Cannot delete: " + atFbr, 400);
         try
         {
+            await FbrLock.DeletedAsync(db, inv.Id, ct);
             await db.Set<InvInvoiceItem>().Where(i => i.InvoiceId == inv.Id).ExecuteDeleteAsync(ct);
             await tracking.DropAllocationsAsync(TrackingSync.SalesDoc, inv.Id, ct);
             db.Remove(inv);

@@ -1,0 +1,55 @@
+@model Accountix.Inventory.Controllers.HsCodeListModel
+@{
+    ViewData["Title"] = "HS Codes";
+    ViewData["Heading"] = "HS Codes";
+}
+<div class="page-header">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="/inventory/hs-codes/create" class="btn btn-primary" id="newHs">+ New HS Code</a>
+    <form method="get" action="/inventory/hs-codes/" style="display:flex;gap:6px;flex-wrap:wrap;max-width:100%;">
+      <input name="q" value="@Model.Q" class="form-control" style="width:180px;max-width:100%;" placeholder="Code or description" aria-label="Search HS codes">
+      <button class="btn btn-outline btn-sm">Search</button>
+    </form>
+  </div>
+</div>
+<p style="color:var(--muted);font-size:13px;margin:0 0 12px;">Each HS code with the unit FBR counts it in. Your own invoices keep the product's unit (Units); FBR invoices use these.</p>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table">
+      <thead><tr><th>HS code</th><th>Description</th><th>FBR unit</th><th>Products</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+        @foreach (var h in Model.Rows)
+        {
+        <tr class="@(h.IsActive ? "" : "inactive-row")">
+          <td><strong>@h.Code</strong></td>
+          <td>@(string.IsNullOrEmpty(h.Description) ? "-" : h.Description)</td>
+          <td>@if (string.IsNullOrEmpty(h.Uom)) { <span class="badge badge-danger">Not chosen</span> } else { @h.Uom }</td>
+          <td>@h.Products</td>
+          <td><span class="badge @(h.IsActive ? "badge-success" : "badge-secondary")">@(h.IsActive ? "Active" : "Inactive")</span></td>
+          <td class="actions">
+            <a href="/inventory/hs-codes/edit/@h.Id" class="btn btn-sm btn-outline">Edit</a>
+            @if (h.Products == 0)
+            {
+            <form method="POST" action="/inventory/hs-codes/delete/@h.Id" style="display:inline" onsubmit="return confirm('Delete this HS code?')">
+              <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+            </form>
+            }
+          </td>
+        </tr>
+        }
+        @if (Model.Rows.Count == 0)
+        {
+        <tr><td colspan="6" class="empty">No HS codes. Click <strong>+ New HS Code</strong> to add one.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+@if (Model.Pages > 1)
+{
+<p style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+  @if (Model.Page > 1) { <a class="btn btn-sm btn-outline" href="/inventory/hs-codes/?q=@Uri.EscapeDataString(Model.Q)&page=@(Model.Page - 1)">Previous</a> }
+  <span>@Model.Count in total, page @Model.Page of @Model.Pages</span>
+  @if (Model.Page < Model.Pages) { <a class="btn btn-sm btn-outline" href="/inventory/hs-codes/?q=@Uri.EscapeDataString(Model.Q)&page=@(Model.Page + 1)">Next</a> }
+</p>
+}

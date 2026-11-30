@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Modules\Accountix.Invoicing\Accountix.Invoicing.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Accountix.Fbr\Accountix.Fbr.csproj" />
     <ProjectReference Include="..\..\src\Modules\Accountix.Accounting\Accountix.Accounting.csproj" />
     <ProjectReference Include="..\..\src\Modules\Accountix.Inventory\Accountix.Inventory.csproj" />
     <ProjectReference Include="..\Accountix.TestSupport\Accountix.TestSupport.csproj" />

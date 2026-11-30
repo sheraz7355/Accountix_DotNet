@@ -46,17 +46,44 @@ public class RunnerTests
     {
         // As the reference databases at 0018: Alembic did everything, there is no record yet.
         await using var db = await TempDb.From0015Async();
-        await db.Migrator().MigrateAsync();
+        await db.Migrator(UpgradeTests.To0018).MigrateAsync();
         await db.ExecAsync("DROP TABLE schema_migrations");
         var schema = await Pg.SchemaAsync(db.Name);
         var data = await Pg.DigestsAsync(db.Name);
 
-        var report = await db.Migrator().MigrateAsync();
+        var report = await db.Migrator(UpgradeTests.To0018).MigrateAsync();
         Assert.Equal("Alembic 0018_report_indexes", report.StartedFrom);
         Assert.True(report.NothingDone);
         Assert.Equal(false, await db.ScalarAsync("SELECT to_regclass('schema_migrations') IS NOT NULL"));
         AssertSchema.Same(schema, await Pg.SchemaAsync(db.Name), "adopted at head");
         Assert.True(JsonNode.DeepEquals(data, await Pg.DigestsAsync(db.Name)));
+    }
+
+    [PostgresFact]
+    public async Task Fbr_0019_keeps_invoices_the_old_screen_reported_locked()
+    {
+        // A Python-built database at 0018, with one refused and two accepted submissions of one invoice.
+        await using var db = await TempDb.From0015Async();
+        await db.Migrator(UpgradeTests.To0018).MigrateAsync();
+        await db.ExecAsync("DROP TABLE schema_migrations");
+        await db.ExecAsync("""
+            INSERT INTO inv_invoices (company_id, invoice_number, voucher_number, customer_id, invoice_date, voucher_status, payment_status, total_amount)
+            SELECT c.company_id, 'OLD-FBR', 'OLD-FBR', c.id, DATE '2026-01-05', 'approved', 'unpaid', 118 FROM inv_customers c ORDER BY c.id LIMIT 1
+            """);
+        await db.ExecAsync("""
+            INSERT INTO fbr_invoice_records (company_id, inv_invoice_id, status, fbr_invoice_number, created_at)
+            SELECT i.company_id, i.id, v.s, v.n, now() FROM inv_invoices i, (VALUES ('failed', NULL), ('success', 'OLD-1'), ('success', 'OLD-1')) v(s, n)
+            WHERE i.invoice_number = 'OLD-FBR'
+            """);
+
+        await db.ExecAsync("UPDATE inv_products SET hs_code = '8541.4000' WHERE id = (SELECT min(id) FROM inv_products)");
+
+        var report = await db.Migrator().MigrateAsync();
+        Assert.Equal(1L, await db.ScalarAsync("SELECT count(*) FROM hs_codes WHERE code = '8541.4000' AND uom IS NULL"));
+        Assert.Equal("Alembic 0018_report_indexes", report.StartedFrom);
+        Assert.Equal(["0019_fbr_digital_invoicing", "0020_hs_codes", "0021_fbr_upload_date"], report.Applied);
+        Assert.Equal("uploaded OLD-1 2026-01-05", await db.ScalarAsync("SELECT string_agg(status || ' ' || fbr_invoice_number || ' ' || fbr_date::date, ',') FROM fbr_documents"));
+        Assert.True((await db.Migrator().MigrateAsync()).NothingDone);
     }
 
     [PostgresFact]

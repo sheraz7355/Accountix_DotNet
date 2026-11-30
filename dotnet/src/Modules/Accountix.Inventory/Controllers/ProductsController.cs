@@ -12,6 +12,11 @@ public sealed record UnitOption(string Name, string Abbreviation);
 /// <summary>The product form (products/form_inv.html): the product, or what was typed when it was refused.</summary>
 public sealed class ProductFormModel
 {
+    public IReadOnlyList<HsCode> HsCodeList { get; init; } = [];
+    public IReadOnlyList<string> Uoms { get; init; } = [];
+    public string HsUnit { get; init; } = "";
+    public string HsFactor { get; init; } = "";
+
     public InvProduct? Product { get; init; }
     public Row? Draft { get; init; }
     public IReadOnlyList<InvCategory> Categories { get; init; } = [];
@@ -76,7 +81,7 @@ public sealed class ProductsController(AccountixDbContext db, ILedger ledger, IP
 
     private static readonly string[] FormFields =
         ["sku", "name", "description", "category_id", "unit_price", "cost_price", "reorder_level", "current_stock", "unit",
-         "hs_code", "weight", "opening_date"];
+         "hs_code", "weight", "opening_date", "hs_unit", "hs_factor"];
 
     private int UserId => HttpContext.Access()!.User.Id;
 
@@ -114,8 +119,13 @@ public sealed class ProductsController(AccountixDbContext db, ILedger ledger, IP
     private async Task<IActionResult> FormPageAsync(InvProduct? product, Row? draft, bool costLocked, CancellationToken ct)
     {
         var categories = await db.Set<InvCategory>().AsNoTracking().Where(c => c.IsActive == true).OrderBy(c => c.Id).ToListAsync(ct);
+        var codes = await db.Set<HsCode>().AsNoTracking().Where(h => h.IsActive).OrderBy(h => h.Code).ToListAsync(ct);
+        var profile = product is null ? null : await db.Set<FbrProductProfile>().AsNoTracking().FirstOrDefaultAsync(p => p.ProductId == product.Id, ct);
         return View("Form", new ProductFormModel
         {
+            HsCodeList = codes, Uoms = await HsCodesController.UomsAsync(db, ct),
+            HsUnit = draft?.Cell("hs_unit") ?? profile?.Uom ?? codes.FirstOrDefault(h => h.Code == product?.HsCode)?.Uom ?? "",
+            HsFactor = draft?.Cell("hs_factor") ?? profile?.UomFactor?.ToString("0.########", CultureInfo.InvariantCulture) ?? "",
             Product = product, Draft = draft, Categories = categories, Units = await UnitsForAsync(product, ct),
             CostLocked = costLocked,
         });
@@ -129,6 +139,20 @@ public sealed class ProductsController(AccountixDbContext db, ILedger ledger, IP
         return raw;
     }
 
+    /// <summary>The HS unit and conversion typed on the form; null: refused, with the reason in errors.</summary>
+    private static (string? Unit, decimal? Factor) HsFields(Row raw, List<string> errors)
+    {
+        string unit = MasterData.SingleLine(raw.Get("hs_unit")), text = MasterData.SingleLine(raw.Get("hs_factor")).Replace(",", "");
+        if (unit.Length > 100) errors.Add("HS unit is too long.");
+        decimal? factor = null;
+        if (text.Length > 0)
+        {
+            if (decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal f) && f is >= 0.00000001m and < 1_000_000_000m) factor = f;
+            else errors.Add("The conversion to the HS unit must be a number more than zero.");
+        }
+        return (unit.Length > 0 ? unit : null, factor);
+    }
+
     [HttpGet("create")]
     [Right("products", Rights.Create)]
     public Task<IActionResult> Create(CancellationToken ct) => FormPageAsync(null, null, false, ct);
@@ -140,6 +164,7 @@ public sealed class ProductsController(AccountixDbContext db, ILedger ledger, IP
         var raw = RawForm();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var (values, errors) = await MasterData.CleanProductAsync(db, raw, await MasterData.UnitChoicesAsync(db, null, ct), ct: ct);
+        var (hsUnit, hsFactor) = HsFields(raw, errors);
         DateTime? when = null;
         if (errors.Count == 0 && values["current_stock"] is decimal q0 && q0 > 0)
         {
@@ -165,6 +190,8 @@ public sealed class ProductsController(AccountixDbContext db, ILedger ledger, IP
         var prod = MasterData.NewProduct(values, clock.UtcNow);
         db.Add(prod);
         await db.SaveChangesAsync(ct);
+        if (Request.Form.ContainsKey("hs_unit"))
+            await HsCodes.SetUnitAsync(db, prod, hsUnit, hsFactor, clock.UtcNow, ct);
         await ledger.EntityAccountAsync("product", prod.Id, $"{prod.Name} ({prod.Sku})", ct);
         // Opening stock is a real receipt: a cost layer at the opening cost and Dr Inventory /
         // Cr Opening Balance Equity on the opening date.
@@ -204,6 +231,7 @@ public sealed class ProductsController(AccountixDbContext db, ILedger ledger, IP
             raw["cost_price"] = prod.CostPrice is decimal cp && cp != 0 ? (double)cp : 0;   // prod.cost_price or 0
         var (values, errors) = await MasterData.CleanProductAsync(db, raw, await MasterData.UnitChoicesAsync(db, prod.Unit, ct),
                                                                   excludeId: prod.Id, opening: false, ct: ct);
+        var (hsUnit, hsFactor) = HsFields(raw, errors);
         if (errors.Count > 0)
         {
             await tx.RollbackAsync(ct);
@@ -217,6 +245,8 @@ public sealed class ProductsController(AccountixDbContext db, ILedger ledger, IP
         if (db.Entry(prod).State == EntityState.Modified)
             prod.UpdatedAt = clock.UtcNow;          // onupdate=datetime.utcnow
         await db.SaveChangesAsync(ct);
+        if (Request.Form.ContainsKey("hs_unit"))
+            await HsCodes.SetUnitAsync(db, prod, hsUnit, hsFactor, clock.UtcNow, ct);
         await tx.CommitAsync(ct);
         this.Flash("Product updated", "success");
         return Redirect(ListUrl);

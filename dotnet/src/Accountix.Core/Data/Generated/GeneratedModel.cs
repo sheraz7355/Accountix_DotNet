@@ -1385,7 +1385,7 @@ public static class GeneratedModel
 
             entity.HasOne(d => d.InvInvoice).WithMany(p => p.FbrInvoiceRecords)
                 .HasForeignKey(d => d.InvInvoiceId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
+                .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("fbr_invoice_records_inv_invoice_id_fkey");
 
             entity.HasOne(d => d.SubmittedByNavigation).WithMany(p => p.FbrInvoiceRecords)

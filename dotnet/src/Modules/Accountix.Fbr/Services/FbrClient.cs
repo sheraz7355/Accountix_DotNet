@@ -3,141 +3,71 @@ using System.Text;
 
 namespace Accountix.Fbr.Services;
 
-/// <summary>What one call to FBR gave: requests' (r.ok, r.status_code, _body(r)); status 0 when nothing came back.</summary>
-public sealed record FbrAnswer(bool Ok, int StatusCode, object? Data);
+/// <summary>What one call gave. Status 0: nothing came back; NotSent then says the request never reached FBR.</summary>
+public sealed record FbrAnswer(int Status, string Body, string? Error = null, bool NotSent = false);
 
 /// <summary>
-/// HTTP to FBR's Digital Invoicing API (fbr_app/services/fbr_client.py):
-/// sandbox or production by the company's settings, Bearer token, 30 s
-/// timeout. Network failures come back as <c>(False, 0, {"error": …})</c>
-/// and an answer that is not JSON (a gateway's HTML error page) as
-/// <c>{"error": "FBR answered 502: …"}</c>, never as an exception.
-///
-/// Uses the named HttpClient <see cref="HttpClientName"/>; tests replace its
-/// handler, so they never reach the real FBR.
+/// PRAL's Digital Invoicing gateway (DI API v1.12). Sandbox and production share the host; posting differs by the
+/// _sb suffix and the token. Network failures come back as an answer, never as an exception.
+/// Uses the named HttpClient; tests replace its handler, so they never reach FBR.
 /// </summary>
-public sealed class FbrClient(IHttpClientFactory factory)
+public sealed class FbrClient(IHttpClientFactory factory, FbrConfigs configs)
 {
     public const string HttpClientName = "fbr";
+    public const string Gateway = "https://gw.fbr.gov.pk";
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
-    /// <summary>heartbeat(): (r.ok, r.text), or (False, the error).</summary>
-    public async Task<(bool Ok, string Message)> HeartbeatAsync(FbrConfig config)
+    public Task<FbrAnswer> PostInvoiceAsync(FbrConfig c, string json) =>
+        SendAsync(c, HttpMethod.Post, "/di_data/v1/di/postinvoicedata" + (FbrConfigs.IsSandbox(c) ? "_sb" : ""), json);
+
+    public Task<FbrAnswer> ValidateInvoiceAsync(FbrConfig c, string json) =>
+        SendAsync(c, HttpMethod.Post, "/di_data/v1/di/validateinvoicedata" + (FbrConfigs.IsSandbox(c) ? "_sb" : ""), json);
+
+    public Task<FbrAnswer> GetAsync(FbrConfig c, string path) => SendAsync(c, HttpMethod.Get, path, null);
+
+    /// <summary>The buyer checks: the specification says GET with a JSON body; a gateway that refuses that is asked by POST.</summary>
+    public async Task<FbrAnswer> LookupAsync(FbrConfig c, string path, string json)
     {
-        var url = Url(config, "/heartbeat");
+        var a = await SendAsync(c, HttpMethod.Get, path, json);
+        return a.Status is 400 or 404 or 405 or 411 or 415 or 500 or 501 ? await SendAsync(c, HttpMethod.Post, path, json) : a;
+    }
+
+    private async Task<FbrAnswer> SendAsync(FbrConfig c, HttpMethod method, string path, string? json)
+    {
+        string? token = configs.Token(c);
+        if (token is null)
+            return new FbrAnswer(0, "", "No access token for this environment. Enter it again in FBR settings.", NotSent: true);
         try
         {
-            using var r = await SendAsync(config, HttpMethod.Get, url, null);
-            return ((int)r.StatusCode < 400, await TextAsync(r));
+            var client = factory.CreateClient(HttpClientName);
+            using var request = new HttpRequestMessage(method, Gateway + path);
+            if (!request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token))
+                return new FbrAnswer(0, "", "The access token contains characters that cannot be sent.", NotSent: true);
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            if (json is not null)
+            {
+                request.Content = new ByteArrayContent(Encoding.UTF8.GetBytes(json));
+                request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+            }
+            // Never tied to the browser's request: once FBR has the invoice, its answer must be kept.
+            using var r = await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+            string body = await r.Content.ReadAsStringAsync();
+            return new FbrAnswer((int)r.StatusCode, body.TrimStart('﻿'));
         }
-        catch (Exception e) when (IsRequestFailure(e))
+        catch (HttpRequestException e)
         {
-            return (false, Describe(e, url));
+            // Only failures that happen before a byte of the request is sent are safe to send again.
+            bool notSent = e.HttpRequestError is HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError
+                or HttpRequestError.SecureConnectionError or HttpRequestError.ProxyTunnelError;
+            return new FbrAnswer(0, "", notSent ? "FBR could not be reached: " + e.Message : "The connection to FBR broke: " + e.Message, notSent);
         }
-    }
-
-    public Task<FbrAnswer> ValidateAsync(FbrConfig config, PyDict payload) => PostAsync(config, "/sales/validate", payload);
-
-    public Task<FbrAnswer> SubmitAsync(FbrConfig config, PyDict payload) => PostAsync(config, "/sales/send", payload);
-
-    public async Task<FbrAnswer> StatusAsync(FbrConfig config, string fbrInvoiceNumber)
-    {
-        var url = Url(config, $"/sales/{fbrInvoiceNumber}");
-        try
+        catch (OperationCanceledException)
         {
-            using var r = await SendAsync(config, HttpMethod.Get, url, null);
-            return new FbrAnswer((int)r.StatusCode < 400, (int)r.StatusCode, await BodyAsync(r));
+            return new FbrAnswer(0, "", $"FBR did not answer within {(int)Timeout.TotalSeconds} seconds.");
         }
-        catch (Exception e) when (IsRequestFailure(e))
+        catch (Exception e) when (e is InvalidOperationException or IOException)
         {
-            return new FbrAnswer(false, 0, new PyDict { ["error"] = Describe(e, url) });
-        }
-    }
-
-    /// <summary>The request body requests sends for json=payload: json.dumps(payload) (", " and ": ").</summary>
-    public static string WireBody(PyDict payload) => Py.Dumps(payload);
-
-    private async Task<FbrAnswer> PostAsync(FbrConfig config, string path, PyDict payload)
-    {
-        var url = Url(config, path);
-        try
-        {
-            using var r = await SendAsync(config, HttpMethod.Post, url, WireBody(payload));
-            return new FbrAnswer((int)r.StatusCode < 400, (int)r.StatusCode, await BodyAsync(r));
-        }
-        catch (Exception e) when (IsRequestFailure(e))
-        {
-            return new FbrAnswer(false, 0, new PyDict { ["error"] = Describe(e, url) });
-        }
-    }
-
-    private static Uri Url(FbrConfig config, string path) => new(FbrConfigs.BaseUrl(config) + path);
-
-    private async Task<HttpResponseMessage> SendAsync(FbrConfig config, HttpMethod method, Uri url, string? json)
-    {
-        var client = factory.CreateClient(HttpClientName);
-        client.Timeout = Timeout;
-        var request = new HttpRequestMessage(method, url);
-        // Never tied to the browser's request: once FBR has the invoice, the
-        // answer must be recorded even if the person closed the page.
-        if (!request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {config.AccessToken}"))
-            throw new HttpRequestException("Invalid Authorization header value");
-        if (json is not null)
-        {
-            request.Content = new ByteArrayContent(Encoding.UTF8.GetBytes(json));
-            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        }
-        return await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
-    }
-
-    private static bool IsRequestFailure(Exception e) =>
-        e is HttpRequestException or TaskCanceledException or TimeoutException or InvalidOperationException
-            or FormatException or IOException;
-
-    /// <summary>str(e) of the requests exception, in its shape: host, port, what failed.</summary>
-    private static string Describe(Exception e, Uri url)
-    {
-        string pool = $"HTTPSConnectionPool(host='{url.Host}', port={url.Port})";
-        if (e is TaskCanceledException or TimeoutException)
-            return $"{pool}: Read timed out. (read timeout={(int)Timeout.TotalSeconds})";
-        string cause = e.InnerException?.Message is { Length: > 0 } inner ? inner : e.Message;
-        return $"{pool}: Max retries exceeded with url: {url.PathAndQuery} (Caused by {cause})";
-    }
-
-    /// <summary>r.text: the charset in Content-Type, ISO-8859-1 for text/* without one, else UTF-8.</summary>
-    private static async Task<string> TextAsync(HttpResponseMessage r)
-    {
-        byte[] bytes = await r.Content.ReadAsByteArrayAsync();
-        var ct = r.Content.Headers.ContentType;
-        Encoding enc = Encoding.UTF8;
-        if (ct?.CharSet is { Length: > 0 } cs)
-        {
-            try { enc = Encoding.GetEncoding(cs.Trim('\'', '"')); }
-            catch (ArgumentException) { enc = Encoding.UTF8; }
-        }
-        else if (ct?.MediaType?.Contains("text", StringComparison.Ordinal) == true)
-            enc = Encoding.Latin1;
-        string text = enc.GetString(bytes);
-        return text.Length > 0 && text[0] == '﻿' ? text[1..] : text;
-    }
-
-    /// <summary>_body(r): {} for an empty answer, the parsed JSON, or {"error": "FBR answered N: …"}.</summary>
-    private static async Task<object?> BodyAsync(HttpResponseMessage r)
-    {
-        string text = await TextAsync(r);
-        if (text.Length == 0)
-            return new PyDict();
-        try
-        {
-            // r.json() without a declared encoding reads the bytes as utf-8-sig (a BOM is skipped);
-            // with one it parses r.text, where a BOM is not JSON.
-            bool declared = r.Content.Headers.ContentType?.CharSet is { Length: > 0 }
-                            || r.Content.Headers.ContentType?.MediaType is { } mt && (mt.Contains("text") || mt.Contains("application/json"));
-            return Py.Loads(!declared && text[0] == '\uFEFF' ? text[1..] : text);
-        }
-        catch (FormatException)
-        {
-            return new PyDict { ["error"] = $"FBR answered {(int)r.StatusCode}: {Py.Slice(text, 300)}" };
+            return new FbrAnswer(0, "", "The call to FBR failed: " + e.Message);
         }
     }
 }

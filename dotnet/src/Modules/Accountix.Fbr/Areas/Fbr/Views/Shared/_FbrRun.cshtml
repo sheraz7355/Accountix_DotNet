@@ -1,0 +1,24 @@
+<div class="modal-overlay" id="fbrRun" hidden>
+  <div class="modal-content">
+    <div class="modal-header"><h3 data-title>Working</h3></div>
+    <div class="fbr-progress"><i></i></div>
+    <p class="fbr-note" data-done aria-live="polite"></p>
+    <div data-log></div>
+    <div class="fbr-bar" style="margin:12px 0 0">
+      <button type="button" class="btn btn-outline" data-stop onclick="fbrStop(this)">Stop after this one</button>
+      <button type="button" class="btn btn-primary" data-finish hidden onclick="location.reload()">Done</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="fbrAsk" hidden>
+  <div class="modal-content">
+    <div class="modal-header"><h3>Upload to FBR</h3><button type="button" class="modal-close" aria-label="Close">&times;</button></div>
+    <p>Upload <b data-n>1 invoice</b> to FBR (@(ViewData["Env"] as string))?</p>
+    <p class="fbr-note">FBR gets today's date and the time of the upload (an offline invoice: its offline date); your own invoice keeps its date.</p>
+    <p class="fbr-note">An uploaded invoice cannot be edited, unapproved or deleted here until it is cancelled on the IRIS portal and the cancellation is recorded.</p>
+    <div class="fbr-bar" style="margin:12px 0 0">
+      <button type="button" class="btn btn-primary" id="fbrAskYes" onclick="fbrClose(this);(window.fbrUploadNow||function(){fbrRun('upload','Uploading to FBR')})()">Upload</button>
+      <button type="button" class="btn btn-outline" data-close>Not now</button>
+    </div>
+  </div>
+</div>

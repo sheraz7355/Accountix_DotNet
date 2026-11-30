@@ -1,0 +1,54 @@
+@model FbrMasterController.ItemsModel
+@{
+    ViewData["Title"] = "FBR Items";
+    ViewData["Heading"] = "Items for FBR";
+    bool can = Context.Access()!.Can(FbrWeb.Section, Rights.Edit);
+}
+@section Head { <partial name="_FbrHead" /> }
+<p class="fbr-note">How each item is reported. Your own invoices keep the item's unit; FBR gets the HS code, its unit and the converted quantity. HS codes and their units are kept in <a href="/inventory/hs-codes/">HS Codes</a>.</p>
+<form method="get" action="/fbr/items/" class="fbr-filter">
+  <div class="form-group grow"><label for="q">Item, SKU or HS code</label><input id="q" name="q" class="form-control" value="@Model.Q"></div>
+  <div class="form-group"><label for="missing">Show</label><select id="missing" name="missing" class="form-control"><option value="">All items</option><option value="1" selected="@Model.Missing">HS code missing</option></select></div>
+  <button class="btn btn-outline">Search</button>
+</form>
+@if (can) { <div class="fbr-bar"><button type="button" class="btn btn-accent" data-ticked disabled data-open="itemModal" data-ids="" data-values='{"title":"Ticked items: only filled fields change","hs":"","uom":"","factor":"","sale_type":"","rate":"","sro":"","sro_item":"","retail":""}'>Set for ticked</button><span class="fbr-note" data-ticked-count></span></div> }
+@if (Model.Rows.Count == 0) { <div class="card"><div class="fbr-empty">No item found.</div></div> }
+else
+{
+<div class="table-wrap"><table>
+  <thead><tr><th>@if (can) { <input type="checkbox" class="fbr-check fbr-all" aria-label="Tick all on this page"> }</th><th>Item</th><th>SKU</th><th>Unit</th><th>HS code</th><th>FBR unit</th><th>Sale type</th><th>Rate</th><th>SRO / serial</th><th></th></tr></thead>
+  <tbody>
+  @foreach (var r in Model.Rows)
+  {
+    var f = r.Profile;
+    string hs = r.Hs ?? "";
+    string? uom = r.Uom;
+    string Dec(decimal? v) => v?.ToString("0.########", CultureInfo.InvariantCulture) ?? "";
+    string values = JsonSerializer.Serialize(new { title = r.Name, hs, uom = f?.Uom, factor = Dec(f?.UomFactor), sale_type = f?.SaleType, rate = f?.Rate, sro = f?.SroSchedule, sro_item = f?.SroItem, retail = f?.RetailPrice?.ToString("0.####", CultureInfo.InvariantCulture) });
+    <tr>
+      <td>@if (can) { <input type="checkbox" class="fbr-check fbr-row" value="@r.Id" aria-label="Tick @r.Name"> }</td>
+      <td>@r.Name</td><td>@r.Sku</td>
+      <td>@r.Unit</td>
+      <td class="fbr-code">@if (hs == "") { <span class="badge badge-danger">Missing</span> } else { @hs }</td>
+      <td>@if (uom is null) { <span class="badge badge-danger">Not chosen</span> } else { @uom if (r.Factor is null) { <span class="badge badge-danger">Conversion missing</span> } else if (r.Factor != 1) { <div class="fbr-note">1 @r.Unit = @Dec(r.Factor)</div> } }</td><td>@(f?.SaleType ?? "Usual")</td><td>@(f?.Rate ?? "From invoice")</td><td>@f?.SroSchedule @f?.SroItem</td>
+      <td>@if (can) { <button type="button" class="btn btn-outline btn-sm" data-open="itemModal" data-ids="@r.Id" data-values="@values">Edit</button> }</td>
+    </tr>
+  }
+  </tbody></table></div>
+}
+<partial name="_FbrPager" model="Model.Pager" />
+<div class="modal-overlay" id="itemModal" hidden><div class="modal-content">
+  <div class="modal-header"><h3 data-title>Item</h3><button type="button" class="modal-close" aria-label="Close">&times;</button></div>
+  <form method="post" action="/fbr/items/" class="fbr-scope">
+    <div class="form-group"><label>HS code</label><input name="hs" class="form-control fbr-hs" list="dlhs" maxlength="20" placeholder="0000.0000" autocomplete="off"><datalist id="dlhs"></datalist></div>
+    <div class="form-group"><label>Sale type</label><select name="sale_type" class="form-control fbr-type"><option value="">Usual sale type</option>@foreach (string t in Model.SaleTypes) { <option>@t</option> }</select></div>
+    <div class="form-group"><label>FBR's unit of measure</label><input name="uom" class="form-control fbr-uom" list="dluom" maxlength="100" placeholder="The HS code's unit" autocomplete="off"><datalist id="dluom">@foreach (string u in Model.Uoms) { <option value="@u"></option> }</datalist></div>
+    <div class="form-group"><label>One of the item's unit is how many FBR units</label><input name="factor" class="form-control" inputmode="decimal" placeholder="Automatic when known"></div>
+    <div class="form-group"><label>Rate</label><input name="rate" class="form-control fbr-rate" list="dlrate" maxlength="100" placeholder="From the invoice" autocomplete="off"><datalist id="dlrate"></datalist></div>
+    <div class="form-group"><label>SRO / schedule</label><input name="sro" class="form-control fbr-sro" list="dlsro" maxlength="200" autocomplete="off"><datalist id="dlsro"></datalist></div>
+    <div class="form-group"><label>SRO item serial</label><input name="sro_item" class="form-control fbr-sroitem" list="dlsi" maxlength="50" autocomplete="off"><datalist id="dlsi"></datalist></div>
+    <div class="form-group"><label>Retail or notified price of one of the item's unit</label><input name="retail" class="form-control" inputmode="decimal"></div>
+    <div class="fbr-bar" style="margin:0"><button class="btn btn-primary">Save</button><button type="button" class="btn btn-outline" data-close>Back</button></div>
+  </form>
+</div></div>
+@section Scripts { <script src="/static/js/fbr.js"></script> }

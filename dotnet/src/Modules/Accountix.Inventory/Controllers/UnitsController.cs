@@ -134,6 +134,7 @@ public sealed class UnitsController(AccountixDbContext db, CompanyClock clock) :
         {
             // Products record their unit by abbreviation: renaming "Kg" to "kg" used to leave every
             // product on the old spelling. Row by row, so each product's change is in the audit log.
+            await db.Set<FbrProductProfile>().Where(p => p.FactorFrom == old).ExecuteUpdateAsync(s => s.SetProperty(p => p.FactorFrom, unit.Abbreviation), ct);
             foreach (var product in await db.Set<InvProduct>().Where(p => p.Unit == old).ToListAsync(ct))
             {
                 product.Unit = unit.Abbreviation;

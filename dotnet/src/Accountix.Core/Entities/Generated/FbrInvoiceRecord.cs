@@ -9,7 +9,7 @@ public partial class FbrInvoiceRecord
 
     public int? CompanyId { get; set; }
 
-    public int InvInvoiceId { get; set; }
+    public int? InvInvoiceId { get; set; }
 
     public string? FbrInvoiceNumber { get; set; }
 
@@ -33,7 +33,7 @@ public partial class FbrInvoiceRecord
 
     public DateTime? CreatedAt { get; set; }
 
-    public virtual InvInvoice InvInvoice { get; set; } = null!;
+    public virtual InvInvoice? InvInvoice { get; set; }
 
     public virtual User? SubmittedByNavigation { get; set; }
 }

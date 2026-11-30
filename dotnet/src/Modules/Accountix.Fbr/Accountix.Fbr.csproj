@@ -18,6 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- FBR Digital Invoicing System logo, from PRAL's DI API specification v1.12, section 6. -->
+    <EmbeddedResource Include="Resources\di_logo.jpg" LogicalName="di_logo.jpg" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Accountix.Fbr.Tests" />
   </ItemGroup>
 

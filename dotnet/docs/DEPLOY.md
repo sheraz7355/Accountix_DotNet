@@ -331,6 +331,8 @@ there is no "deploy Python first" step any more.
   - **0016** sessions table, module switches written out per membership, console companies handed
     to their admin, emails lower-cased: `AccessPerCompany.cs`, set-based SQL;
   - **0017** key ring table and **0018** indexes: `Sql/*.sql`.
+  - **0019** FBR Digital Invoicing (`docs/modules/fbr.md`): new tables and columns; invoices the old FBR screen reported stay locked. .NET only, so `alembic_version` stays at 0018.
+  - **0020** HS codes with their FBR units, seeded from the products' codes. **0021** the date an invoice was sent to FBR with.
   - New changes are appended here as 0019, 0020… Each must be additive and harmless when re-run.
     To add one: write `Sql/0019_<what>.sql` (guarded: `IF NOT EXISTS`, `to_regclass`, only rows
     still in the old shape), add `new SqlMigration("0019_<what>", "…")` at the end of `Forward`,
@@ -385,15 +387,15 @@ there is no "deploy Python first" step any more.
    `tools/db_migrate.py upgrade` once, which goes straight to 0018.
 2. Make a Neon **branch** of production (pg_dump 16 cannot dump Neon's Postgres 18), then on the
    branch: `MIGRATIONS_DATABASE_URL=<branch direct URL> dotnet Accountix.Web.dll migrate --status`
-   (expected: `0016_access_per_company, 0017_dotnet_data_protection, 0018_report_indexes`),
+   (expected: `0016_access_per_company, 0017_dotnet_data_protection, 0018_report_indexes, 0019_fbr_digital_invoicing, 0020_hs_codes, 0021_fbr_upload_date`),
    `migrate`, then `migrate --check` ("The schema is the one this build expects.").
    Read every `Warning:` line: 0016 names any two accounts whose addresses differ only in letter
    case; those stay as they are, and the unique index on lower(email) is not created until they are fixed.
 3. Run `data_checks.sql` and Books Integrity on the branch, then repeat step 2 on production (direct
    endpoint) at a quiet hour. `MigrateOnStart` would do the same at the first start; running it by
    hand first means the output is read before any instance starts.
-4. Afterwards: `alembic_version` = `0018_report_indexes`, `schema_migrations` has 18 rows
-   (0001–0015 `alembic`, 0016–0018 `dotnet`).
+4. Afterwards: `alembic_version` = `0018_report_indexes`, `schema_migrations` has 21 rows
+   (0001–0015 `alembic`, 0016–0021 `dotnet`).
 5. 0016 starts server-side sessions: everyone signs in once more after it.
 6. Retire the Vercel Python deployment at the same time. Its 20 Oct code knows Alembic only up to
    0015: on Neon at 0018 its boot logs "Can't locate revision" and carries on, without migrating.

@@ -1,125 +1,48 @@
-@model FbrConfig
+@model FbrSettingsController.SettingsModel
 @{
-    // fbr_app/templates/fbr/settings.html
     ViewData["Title"] = "FBR Settings";
-    ViewData["Heading"] = "FBR Digital Invoicing — Configuration";
-    var config = Model;
+    ViewData["Heading"] = "FBR Digital Invoicing settings";
+    var c = Model.Config;
+    bool sb = FbrConfigs.HasToken(c, true), live = FbrConfigs.HasToken(c, false);
 }
-<div class="card">
-  <div class="card-header">FBR API Configuration</div>
-  <div class="card-body">
-    <form method="POST">
-      <div class="form-row">
-        <div class="form-group">
-          <label>Environment</label>
-          <select name="environment" class="form-control">
-            <option value="sandbox" selected="@(config.Environment == "sandbox")">Sandbox (Testing)</option>
-            <option value="live" selected="@(config.Environment == "live")">Live (Production)</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Active</label>
-          <label class="checkbox-label" style="display:flex;align-items:center;gap:8px;margin-top:6px;">
-            <input type="checkbox" name="is_active" checked="@(config.IsActive == true)">
-            <span style="font-size:13px;font-weight:400;">Enable FBR Digital Invoicing</span>
-          </label>
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label>Access Token</label>
-        <textarea name="access_token" class="form-control form-textarea" rows="3" placeholder="Paste your FBR API access token here">@config.AccessToken</textarea>
-      </div>
-
-      <hr style="border:none;border-top:1px solid var(--line);margin:16px 0;">
-
-      <h3 style="font-size:14px;font-weight:700;color:var(--ink);margin-bottom:12px;">&nbsp;Seller Profile</h3>
-
-      <div class="form-row">
-        <div class="form-group">
-          <label>Seller NTN</label>
-          <input type="text" name="seller_ntn" class="form-control" value="@config.SellerNtn" placeholder="National Tax Number">
-        </div>
-        <div class="form-group">
-          <label>Seller STRN</label>
-          <input type="text" name="seller_strn" class="form-control" value="@config.SellerStrn" placeholder="Sales Tax Registration Number">
-        </div>
-      </div>
-
-      <div class="form-row">
-        <div class="form-group">
-          <label>Seller CNIC</label>
-          <input type="text" name="seller_cnic" class="form-control" value="@config.SellerCnic" placeholder="CNIC (without dashes)">
-        </div>
-        <div class="form-group">
-          <label>Seller Name</label>
-          <input type="text" name="seller_name" class="form-control" value="@config.SellerName" placeholder="Owner / Responsible person name">
-        </div>
-      </div>
-
-      <div class="form-row">
-        <div class="form-group">
-          <label>Business Name</label>
-          <input type="text" name="seller_business_name" class="form-control" value="@config.SellerBusinessName" placeholder="Registered business name">
-        </div>
-        <div class="form-group">
-          <label>Phone</label>
-          <input type="text" name="seller_phone" class="form-control" value="@config.SellerPhone" placeholder="e.g. 0300-1234567">
-        </div>
-      </div>
-
-      <div class="form-row">
-        <div class="form-group">
-          <label>Email</label>
-          <input type="email" name="seller_email" class="form-control" value="@config.SellerEmail" placeholder="seller@example.com">
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label>Address</label>
-        <textarea name="seller_address" class="form-control form-textarea" rows="2" placeholder="Business address">@config.SellerAddress</textarea>
-      </div>
-
-      <div style="display:flex;gap:10px;margin-top:16px;">
-        <button type="submit" class="btn btn-primary">Save Configuration</button>
-        <button type="button" class="btn btn-accent" id="testConnectionBtn">Test Connection</button>
-      </div>
-    </form>
+@section Head { <partial name="_FbrHead" /> }
+<form method="post" action="/fbr/settings/" autocomplete="off">
+<div class="card"><div class="card-header">Connection</div><div class="card-body">
+  <div class="fbr-grid">
+    <div class="form-group"><label>Environment</label><select name="environment" class="form-control"><option value="sandbox" selected="@FbrConfigs.IsSandbox(c)">Sandbox (tests)</option><option value="live" selected="@(!FbrConfigs.IsSandbox(c))">Live (production)</option></select></div>
+    <div class="form-group"><label>Digital invoicing</label><label style="display:flex;gap:8px;align-items:center;text-transform:none"><input type="checkbox" class="fbr-check" name="is_active" checked="@(c.IsActive == true)"> Switched on</label></div>
   </div>
-</div>
-
-<div id="testResult" style="display:none;margin-top:12px;" class="card">
-  <div class="card-body" id="testResultBody"></div>
-</div>
-
-@section Scripts {
-<script>
-document.getElementById('testConnectionBtn').addEventListener('click', async function() {
-  var btn = this;
-  btn.disabled = true;
-  btn.textContent = 'Testing...';
-  var resultDiv = document.getElementById('testResult');
-  var resultBody = document.getElementById('testResultBody');
-  resultDiv.style.display = 'none';
-
-  try {
-    var r = await fetch('/fbr/settings/test-connection', { method: 'POST' });
-    var data = await r.json();
-    resultDiv.style.display = 'block';
-    if (data.ok) {
-      resultBody.innerHTML = '<span style="color:var(--green);font-weight:600;">&#10003; ' + data.message + '</span>';
-      resultDiv.style.borderColor = 'var(--green)';
-    } else {
-      resultBody.innerHTML = '<span style="color:var(--red);font-weight:600;">&#10005; ' + data.message + '</span>';
-      resultDiv.style.borderColor = 'var(--red)';
-    }
-  } catch (e) {
-    resultDiv.style.display = 'block';
-    resultBody.innerHTML = '<span style="color:var(--red);font-weight:600;">&#10005; Connection error</span>';
-    resultDiv.style.borderColor = 'var(--red)';
-  }
-  btn.disabled = false;
-  btn.textContent = 'Test Connection';
-});
-</script>
-}
+  <p class="fbr-note">Get the tokens from IRIS (Digital Invoicing, API integration) after FBR whitelists this server's IP address. They are stored encrypted and not shown again.</p>
+  <div class="fbr-grid">
+    <div class="form-group"><label>Sandbox token (@(sb ? "saved" : "none"))</label><input type="password" name="sandbox_token" class="form-control" maxlength="4000" autocomplete="new-password" placeholder="@(sb ? "Leave empty to keep it" : "Paste the token")">@if (sb) { <label style="text-transform:none"><input type="checkbox" name="clear_sandbox"> Remove it</label> }</div>
+    <div class="form-group"><label>Live token (@(live ? "saved" : "none"))</label><input type="password" name="live_token" class="form-control" maxlength="4000" autocomplete="new-password" placeholder="@(live ? "Leave empty to keep it" : "Paste the token")">@if (live) { <label style="text-transform:none"><input type="checkbox" name="clear_live"> Remove it</label> }</div>
+  </div>
+</div></div>
+<div class="card"><div class="card-header">Seller, as registered with FBR</div><div class="card-body"><div class="fbr-grid">
+  <div class="form-group"><label>NTN</label><input name="seller_ntn" class="form-control" maxlength="50" value="@c.SellerNtn" placeholder="1234567-8"></div>
+  <div class="form-group"><label>CNIC (individuals)</label><input name="seller_cnic" class="form-control" maxlength="20" value="@c.SellerCnic"></div>
+  <div class="form-group"><label>STRN</label><input name="seller_strn" class="form-control" maxlength="50" value="@c.SellerStrn"></div>
+  <div class="form-group"><label>Business name</label><input name="seller_business_name" class="form-control" maxlength="200" value="@c.SellerBusinessName"></div>
+  <div class="form-group"><label>Owner / contact name</label><input name="seller_name" class="form-control" maxlength="200" value="@c.SellerName"></div>
+  <div class="form-group"><label>Province</label><select name="seller_province" class="form-control"><option value="">Choose</option>@foreach (string p in Model.Provinces) { <option selected="@(p.Equals(c.SellerProvince, StringComparison.OrdinalIgnoreCase))">@p</option> }</select></div>
+  <div class="form-group"><label>Phone</label><input name="seller_phone" class="form-control" maxlength="50" value="@c.SellerPhone"></div>
+  <div class="form-group"><label>Email</label><input type="email" name="seller_email" class="form-control" maxlength="100" value="@c.SellerEmail"></div>
+  <div class="form-group wide"><label>Address</label><textarea name="seller_address" class="form-control" rows="2" maxlength="1000">@c.SellerAddress</textarea></div>
+</div></div></div>
+<div class="card"><div class="card-header">Invoices</div><div class="card-body"><div class="fbr-grid">
+  <div class="form-group"><label>Usual sale type</label><select name="default_sale_type" class="form-control">@foreach (string t in Model.SaleTypes) { <option selected="@(t.Equals(c.DefaultSaleType ?? FbrLists.Standard, StringComparison.OrdinalIgnoreCase))">@t</option> }</select></div>
+  <div class="form-group"><label>Sandbox scenario</label><select name="default_scenario" class="form-control"><option value="">Automatic</option>@foreach (var s in FbrLists.Scenarios) { <option value="@s.Id" selected="@(s.Id == c.DefaultScenario)">@s.Id @s.Text</option> }</select></div>
+  <div class="form-group"><label>Software registration no.</label><input name="software_reg_no" class="form-control" maxlength="100" value="@c.SoftwareRegNo"></div>
+  <div class="form-group"><label>QR code size (mm)</label><input name="qr_size_mm" class="form-control" inputmode="decimal" value="@c.QrSizeMm?.ToString("0.#", CultureInfo.InvariantCulture)" placeholder="25.4 (1 inch)"></div>
+</div></div></div>
+<div class="fbr-bar"><button class="btn btn-primary" id="saveSettings">Save settings</button><button type="button" class="btn btn-accent" id="testConnectionBtn" onclick="fbrCall(this,'/fbr/settings/test-connection','testResult')">Test connection</button></div>
+</form>
+<div id="testResult" hidden></div>
+<div class="card"><div class="card-header">FBR's lists</div><div class="card-body">
+  <p class="fbr-note">Fetched from FBR with the saved token and used wherever a province, unit, sale type or HS code is chosen. Fetch them again when FBR announces changes.</p>
+  <div class="table-wrap"><table><thead><tr><th>List</th><th>State</th></tr></thead><tbody>
+    @foreach (var l in FbrReferenceData.Lists) { <tr data-kind="@l.Kind"><td>@l.Label</td><td data-state>@(Model.Fetched.TryGetValue(l.Kind, out var at) ? "Fetched " + at.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) : "Not fetched")</td></tr> }
+  </tbody></table></div>
+  <p><button type="button" class="btn btn-outline" onclick="fbrFetchAll(this)">Fetch all lists</button></p>
+</div></div>
+@section Scripts { <script src="/static/js/fbr.js"></script> }

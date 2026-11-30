@@ -130,7 +130,7 @@ public class InvoiceRuleTests
         }
         var (st2, fbr) = await PostAsync(c, $"/inventory/invoices/unapprove/{id2}", new { }, $"/inventory/invoices/{id2}");
         Assert.Equal(HttpStatusCode.BadRequest, st2);
-        Assert.Equal("Cannot unapprove: this invoice was reported to FBR as FBR-123. Correct it with a sales return (credit note).",
+        Assert.Equal("Cannot unapprove: this invoice was reported to FBR as FBR-123. Cancel it on the IRIS portal, then record the cancellation in FBR Digital Invoicing.",
             fbr.GetProperty("error").GetString());
         Assert.NotEmpty(await Fx.JournalAsync("SI", id2));
     }

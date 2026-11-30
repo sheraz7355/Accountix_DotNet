@@ -1,0 +1,44 @@
+@model FbrInvoicesController.SelectModel
+@{
+    ViewData["Title"] = "Select Invoices for FBR";
+    ViewData["Heading"] = "Select Invoices for FBR";
+    bool can = Context.Access()!.Can(FbrWeb.Section, Rights.Create);
+}
+@section Head { <partial name="_FbrHead" /> }
+<p class="fbr-note">Approved sales invoices that are not in the FBR list. Tick the ones you want there; nothing is sent to FBR from this page.</p>
+<form method="get" action="/fbr/select/" class="fbr-filter">
+  <div class="form-group grow"><label for="q">Invoice or customer</label><input id="q" name="q" class="form-control" value="@Model.Q"></div>
+  <div class="form-group"><label for="from">From</label><input id="from" type="date" name="from" class="form-control" value="@Model.From"></div>
+  <div class="form-group"><label for="to">To</label><input id="to" type="date" name="to" class="form-control" value="@Model.To"></div>
+  <button class="btn btn-outline">Search</button>
+</form>
+<form method="post" action="/fbr/select/">
+  @if (can)
+  {
+  <div class="fbr-bar">
+    <button class="btn btn-primary" id="addToFbr" data-ticked disabled>Add to FBR invoices</button>
+    <span class="fbr-note" data-ticked-count aria-live="polite"></span>
+  </div>
+  }
+  @if (Model.Rows.Count == 0) { <div class="card"><div class="fbr-empty">No approved invoice is waiting to be selected@(Model.Q != "" || Model.From != "" || Model.To != "" ? " for this search" : "").</div></div> }
+  else
+  {
+  <div class="table-wrap"><table>
+    <thead><tr><th>@if (can) { <input type="checkbox" class="fbr-check fbr-all" aria-label="Tick all on this page"> }</th><th>Invoice</th><th>Date</th><th>Customer</th><th>NTN / CNIC</th><th class="fbr-num">Sales tax</th><th class="fbr-num">Total</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var r in Model.Rows)
+    {
+      <tr>
+        <td>@if (can) { <input type="checkbox" class="fbr-check fbr-row" name="ids" value="@r.Id" aria-label="Tick @r.Number"> }</td>
+        <td><a href="/inventory/invoices/@r.Id">@r.Number</a></td>
+        <td class="fbr-code">@r.Date?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</td>
+        <td>@r.Customer</td><td class="fbr-code">@r.TaxId</td>
+        <td class="fbr-num">@Html.Amount(r.Tax)</td><td class="fbr-num">@Html.Amount(r.Total)</td>
+        <td>@if (r.WasCancelled) { <span class="badge badge-default">Cancelled on IRIS before</span> }</td>
+      </tr>
+    }
+    </tbody></table></div>
+  }
+</form>
+<partial name="_FbrPager" model="Model.Pager" />
+@section Scripts { <script src="/static/js/fbr.js"></script> }

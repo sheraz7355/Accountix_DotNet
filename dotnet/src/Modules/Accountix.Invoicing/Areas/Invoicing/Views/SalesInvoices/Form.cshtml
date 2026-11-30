@@ -594,7 +594,7 @@ body{background:var(--card);font-size:10px}
   
 
   @{if (Model.IsApproved) {<text>
-  <div class="ap-b"><span class="ap-t">&#128274; Approved and locked</span><span>Posted to the ledger@{if (inv!.ApprovedByNavigation != null) {<text> by @(inv!.ApprovedByNavigation!.FullName)</text>}}@{if (inv!.ApprovedAt != null) {<text> on @(inv!.ApprovedAt!.Value.ToString("dd MMM yyyy, HH:mm", Inv))</text>}}. Unapprove from <b>More</b> to make changes.</span></div>
+  <div class="ap-b"><span class="ap-t">&#128274; Approved and locked</span><span>Posted to the ledger@{if (inv!.ApprovedByNavigation != null) {<text> by @(inv!.ApprovedByNavigation!.FullName)</text>}}@{if (inv!.ApprovedAt != null) {<text> on @(inv!.ApprovedAt!.Value.ToString("dd MMM yyyy, HH:mm", Inv))</text>}}.@if (Model.FbrLocked != null) {<text> Locked by FBR: @Model.FbrLocked <a href="/fbr/invoices/for/@inv!.Id" style="text-decoration:underline">Open in FBR</a></text>} else {<text> Unapprove from <b>More</b> to make changes.</text>}</span></div>
   </text>}}
 
   <!-- PAGE HEADER (template: title + "SI-… • Draft" left, actions right) -->
@@ -2150,14 +2150,14 @@ async function validateFbr(){
 async function submitToFbr(){
   var id=document.getElementById('invoiceId').value;
   if(!id){toast('Save the invoice first','error');return}
-  if(!confirm('Send this approved invoice to FBR Digital Invoicing?'))return;
+  if(!confirm('Upload this invoice to FBR? It stays locked here until it is cancelled on the IRIS portal.'))return;
   var btn=document.getElementById('submitFbrBtn');
   if(btn){btn.disabled=true;btn.textContent='Sending...'}
   try{
     var r=await fetch('/fbr/submit/'+id,{method:'POST'});
     var data=await r.json();
-    if(data.ok){toast('&#10003; '+data.message,'success')}
-    else{toast('&#10005; '+(data.error||'Submission failed'),'error')}
+    if(data.ok){toast(data.message,'success');setTimeout(function(){location.reload()},1200);return}
+    else{toast(data.error||'Submission failed','error')}
   }catch(e){toast('Submission error: '+e.message,'error')}
   if(btn){btn.disabled=false;btn.textContent='Send to FBR'}
 }
@@ -2519,6 +2519,7 @@ window.DOC = {
   editable: @(Model.IsApproved ? "false" : "true"),
   canApprove: @(Model.CanApprove ? "true" : "false"),
   fbr: true,
+  fbrLocked: @(Model.FbrLocked != null ? "true" : "false"),
   approveMsg: 'Save and approve this invoice? It is posted to the ledger, stock is deducted and the invoice is locked.',
   unapproveMsg: 'Unapprove this invoice? Its journal is reversed, stock is restored and it becomes editable again.'
 };

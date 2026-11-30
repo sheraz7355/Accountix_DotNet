@@ -1,0 +1,224 @@
+@model FbrInvoicesController.DetailModel
+@inject CompanyClock Clock
+@{
+    var d = Model.Doc;
+    var p = Model.Payload;
+    ViewData["Title"] = "FBR " + d.InvoiceNumber;
+    ViewData["Heading"] = "FBR invoice " + d.InvoiceNumber;
+    var a = Context.Access()!;
+    bool canEdit = a.Can(FbrWeb.Section, Rights.Edit), canUpload = a.Can(FbrWeb.Section, Rights.Approve), canDelete = a.Can(FbrWeb.Section, Rights.Delete);
+    bool edit = Model.Editable && canEdit && p != null, sandbox = d.Environment == "sandbox";
+    ViewData["Env"] = FbrConfigs.IsSandbox(Model.Config) ? "sandbox test" : "live";
+    string At(DateTime? t) => t is { } u ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(u, DateTimeKind.Utc), Clock.Zone).ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture) : "";
+    string Num(decimal? n) => n?.ToString("0.####", CultureInfo.InvariantCulture) ?? "";
+    string one = JsonSerializer.Serialize(new[] { new { id = d.Id.ToString(), name = d.InvoiceNumber } });
+}
+@section Head { <partial name="_FbrHead" /> }
+<div class="page-header">
+  <div>
+    <a href="/fbr/invoices/" class="fbr-note">&larr; FBR invoices</a><br>
+    <span class="badge badge-@FbrWeb.Badge(d.Status)" id="docStatus">@FbrWeb.Label(d.Status)</span>
+    @if (sandbox && !Model.Editable) { <span class="badge badge-default">Sandbox</span> }
+    @if (d.OfflineAt != null) { <span class="badge badge-warning">Issued offline</span> }
+  </div>
+  <div class="fbr-bar" style="margin:0">
+    @if (Model.Editable)
+    {
+        if (canUpload) { <button type="button" class="btn btn-primary btn-sm" id="uploadBtn" onclick="fbrOpen('fbrAsk')">Upload to FBR</button> }
+        if (canEdit) { <button type="button" class="btn btn-accent btn-sm" id="validateBtn" onclick="fbrRun('validate','Validating with FBR',FBR_ONE)">Validate</button> }
+        if (canEdit && d.OfflineAt == null) { <button type="button" class="btn btn-outline btn-sm" id="offlineBtn" data-open="offlineModal">Issued offline</button> }
+        if (canEdit && d.OfflineAt != null) { <form method="post" action="/fbr/invoices/offline" style="display:inline"><input type="hidden" name="ids" value="@d.Id"><input type="hidden" name="back" value="detail"><input type="hidden" name="on" value="no"><button class="btn btn-outline btn-sm" id="onlineBtn">Remove offline mark</button></form> }
+        if (canDelete) { <button type="button" class="btn btn-outline btn-sm" data-open="removeModal">Remove from list</button> }
+    }
+    @if (d.Status == FbrStatus.Uploaded)
+    {
+        if (p != null) { <a class="btn btn-primary btn-sm" href="/fbr/invoices/@d.Id/print">Print FBR invoice</a> }
+        if (canDelete) { <button type="button" class="btn btn-danger btn-sm" id="cancelledBtn" data-open="cancelModal">Cancelled on IRIS</button> }
+    }
+    @if (Model.NeedsConfirming && canUpload) { <button type="button" class="btn btn-warning btn-sm" id="settleBtn" data-open="settleModal">Settle after checking IRIS</button> }
+    @if (sandbox && canDelete && (d.Status == FbrStatus.Uploaded || Model.NeedsConfirming)) { <button type="button" class="btn btn-outline btn-sm" data-open="resetModal">Reset sandbox upload</button> }
+    @if (d.InvInvoiceId != null) { <a class="btn btn-outline btn-sm" href="/inventory/invoices/@d.InvInvoiceId">Sales invoice</a> }
+  </div>
+</div>
+@if (d.Status == FbrStatus.Unconfirmed || Model.NeedsConfirming)
+{
+<div class="fbr-issue"><b>FBR's answer did not arrive.</b> Look the invoice up on the IRIS portal before doing anything else: it may have been accepted. Until you settle it here the sales invoice stays locked.</div>
+}
+@if (d.Status == FbrStatus.Uploaded)
+{
+<div class="fbr-issue ok"><b>At FBR.</b> The sales invoice is locked. To change it, cancel it on the IRIS portal, then press <b>Cancelled on IRIS</b> here. FBR's API cannot confirm a cancellation, so this records what you did there.</div>
+}
+@if (d.Status == FbrStatus.Cancelled)
+{
+<div class="fbr-issue ok"><b>Cancelled on IRIS.</b> @(d.InvInvoiceId != null ? "The sales invoice can be unapproved, edited or deleted. Approved again, it can be selected for FBR anew." : "The sales invoice was deleted; this record stays.") Reason: @d.CancelReason @if (d.CancelApprovalRef != null) { <text>(approval @d.CancelApprovalRef)</text> }</div>
+}
+@if (Model.Editable && Model.InvoiceStatus != "approved") { <div class="fbr-issue error">The sales invoice is not approved. Approve it before validating or uploading.</div> }
+@if (!string.IsNullOrEmpty(d.LastError)) { <div class="fbr-issue error" id="lastError">Last answer: @d.LastError</div> }
+@foreach (var i in Model.Issues)
+{
+<div class="fbr-issue @(i.IsError ? "error" : "")">@(i.Line is int n ? $"Item {n}: " : "")@i.Text</div>
+}
+@if (Model.Editable && p != null && Model.Issues.Count == 0) { <div class="fbr-issue ok">All checks made here pass.</div> }
+
+<div class="card"><div class="card-header">Invoice</div><div class="card-body">
+  <dl class="fbr-facts">
+    <div><dt>FBR invoice number</dt><dd id="fbrNumber">@(string.IsNullOrEmpty(d.FbrInvoiceNumber) ? "Not uploaded" : d.FbrInvoiceNumber)</dd></div>
+    <div><dt>Type</dt><dd>@d.InvoiceType</dd></div>
+    <div><dt>Date at FBR</dt><dd id="fbrDate">@(d.FbrDate?.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture) ?? "When uploaded")</dd></div>
+    <div><dt>Sales invoice date</dt><dd>@d.InvoiceDate?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</dd></div>
+    <div><dt>Total in the books</dt><dd>@Html.Amount(d.TotalAmount)</dd></div>
+    @if (d.OfflineAt != null) { <div><dt>Issued offline</dt><dd id="offlineAt">@d.OfflineAt.Value.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture): @d.OfflineReason</dd></div> }
+    @if (d.UploadedAt != null) { <div><dt>Uploaded</dt><dd>@At(d.UploadedAt)</dd></div> }
+    @if (d.CancelledAt != null) { <div><dt>Cancellation recorded</dt><dd>@At(d.CancelledAt)</dd></div> }
+    @if (p != null)
+    {
+      <div><dt>Buyer</dt><dd>@p.BuyerBusinessName</dd></div>
+      <div><dt>Buyer NTN / CNIC</dt><dd>@(p.BuyerNtnCnic == "" ? "None" : p.BuyerNtnCnic) (@(p.BuyerRegistrationType == "" ? "type not chosen" : p.BuyerRegistrationType))</dd></div>
+      <div><dt>Buyer province</dt><dd>@(p.BuyerProvince == "" ? "Not chosen" : p.BuyerProvince)</dd></div>
+      <div><dt>Value excl. sales tax</dt><dd>@Html.Amount(p.Items.Sum(x => x.ValueExclSt))</dd></div>
+      <div><dt>Sales tax</dt><dd>@Html.Amount(p.Items.Sum(x => x.SalesTax))</dd></div>
+      <div><dt>Further tax</dt><dd>@Html.Amount(p.Items.Sum(x => x.FurtherTax))</dd></div>
+      @if (p.ScenarioId != null) { <div><dt>Sandbox scenario</dt><dd>@p.ScenarioId</dd></div> }
+    }
+  </dl>
+  @if (Model.Editable && Model.CustomerId != null) { <p class="fbr-note">Buyer details are kept in <a href="/fbr/buyers/?q=@Uri.EscapeDataString(d.CustomerName ?? "")">Buyers</a>, item details in <a href="/fbr/items/">Items</a>.</p> }
+</div></div>
+
+@if (p != null)
+{
+<form method="post" action="/fbr/invoices/@d.Id/edit" id="fbrEdit">
+@if (edit)
+{
+<div class="card"><div class="card-header">Document</div><div class="card-body"><div class="fbr-grid">
+  <div class="form-group"><label>Type</label><select name="invoice_type" class="form-control" id="invType" onchange="document.getElementById('debitBox').hidden=this.value!=='Debit Note'">
+    <option selected="@(d.InvoiceType == FbrLists.SaleInvoice)">Sale Invoice</option><option selected="@(d.InvoiceType == FbrLists.DebitNote)">Debit Note</option></select></div>
+  @if (FbrConfigs.IsSandbox(Model.Config))
+  {
+  <div class="form-group"><label>Sandbox scenario</label><select name="scenario" class="form-control"><option value="">Automatic</option>
+    @foreach (var s in FbrLists.Scenarios) { <option value="@s.Id" selected="@(d.ScenarioId == s.Id)">@s.Id @s.Text</option> }</select></div>
+  }
+  else { <input type="hidden" name="scenario" value="@d.ScenarioId"> }
+  </div>
+  <div class="fbr-grid" id="debitBox" hidden="@(d.InvoiceType != FbrLists.DebitNote)" style="margin-top:10px">
+  <div class="form-group"><label>Original's FBR number</label><input name="ref_no" class="form-control" maxlength="40" value="@d.RefInvoiceNo"></div>
+  <div class="form-group"><label>Reason</label><select name="reason" class="form-control"><option value=""></option>@foreach (string r in FbrLists.Reasons) { <option selected="@(d.Reason == r)">@r</option> }</select></div>
+  <div class="form-group wide"><label>Remarks</label><input name="remarks" class="form-control" maxlength="300" value="@d.ReasonRemarks"></div>
+  </div>
+</div></div>
+}
+<div class="card"><div class="card-header">Items as FBR gets them</div><div class="card-body">
+  @if (edit) { <p class="fbr-note">Quantities, values and tax come from the approved invoice. Fields left empty use the item's FBR details; the grey text shows what will be sent.</p> }
+  @for (int i = 0; i < p.Items.Count; i++)
+  {
+    var it = p.Items[i];
+    int n = i + 1;
+    var o = Model.Lines.FirstOrDefault(x => x.LineNo == n);
+    <div class="fbr-line fbr-scope">
+      <div class="fbr-line-h"><b>@n. @it.ProductDescription</b><span>@Num(it.Quantity) @it.Uom@if (i < Model.Booked.Count && Model.Booked[i] is var b && (b.Quantity != it.Quantity || FbrUnits.Of(b.Unit) != it.Uom)) { <small class="fbr-booked"> (invoice: @Num(b.Quantity) @b.Unit)</small> }</span><span>Value @Html.Amount(it.ValueExclSt)</span><span>Tax @it.Rate: @Html.Amount(it.SalesTax)</span>@if (it.FurtherTax != 0) { <span>Further tax @Html.Amount(it.FurtherTax)</span> }<span>Total @Html.Amount(it.TotalValues)</span></div>
+      @if (edit)
+      {
+      <input type="hidden" name="l@(n)" value="1">
+      <div class="fbr-grid">
+        <div class="form-group"><label>HS code</label><input class="form-control fbr-hs" name="l@(n)_hs" list="dlhs@(n)" maxlength="20" value="@o?.HsCode" placeholder="@it.HsCode" autocomplete="off"><datalist id="dlhs@(n)"></datalist></div>
+        <div class="form-group"><label>Sale type</label><select class="form-control fbr-type" name="l@(n)_type"><option value="">@it.SaleType</option>@foreach (string t in Model.SaleTypes) { <option value="@t" selected="@(o?.SaleType == t)">@t</option> }</select></div>
+        <div class="form-group"><label>Rate</label><input class="form-control fbr-rate" name="l@(n)_rate" list="dlrate@(n)" maxlength="100" value="@o?.Rate" placeholder="@it.Rate" autocomplete="off"><datalist id="dlrate@(n)"></datalist></div>
+        <div class="form-group"><label>Unit</label><input class="form-control fbr-uom" name="l@(n)_uom" list="dluom@(n)" maxlength="100" value="@o?.Uom" placeholder="@it.Uom" autocomplete="off"><datalist id="dluom@(n)">@foreach (string u in Model.Uoms) { <option value="@u"></option> }</datalist></div>
+        <div class="form-group"><label>Quantity in FBR's unit</label><input class="form-control" name="l@(n)_qty" inputmode="decimal" value="@Num(o?.Quantity)" placeholder="@Num(it.Quantity)"></div>
+        <div class="form-group"><label>Retail / notified value</label><input class="form-control" name="l@(n)_retail" inputmode="decimal" value="@Num(o?.RetailValue)" placeholder="@Num(it.RetailValue)"></div>
+        <div class="form-group"><label>SRO / schedule</label><input class="form-control fbr-sro" name="l@(n)_sro" list="dlsro@(n)" maxlength="200" value="@o?.SroSchedule" placeholder="@it.SroSchedule" autocomplete="off"><datalist id="dlsro@(n)"></datalist></div>
+        <div class="form-group"><label>SRO item serial</label><input class="form-control fbr-sroitem" name="l@(n)_sroitem" list="dlsi@(n)" maxlength="50" value="@o?.SroItem" placeholder="@it.SroItem" autocomplete="off"><datalist id="dlsi@(n)"></datalist></div>
+        <div class="form-group"><label>Sales tax withheld</label><input class="form-control" name="l@(n)_wh" inputmode="decimal" value="@Num(o?.StWithheld)" placeholder="0"></div>
+        <div class="form-group"><label>Extra tax</label><input class="form-control" name="l@(n)_extra" inputmode="decimal" value="@Num(o?.ExtraTax)" placeholder="0"></div>
+        <div class="form-group"><label>FED payable</label><input class="form-control" name="l@(n)_fed" inputmode="decimal" value="@Num(o?.Fed)" placeholder="0"></div>
+        <div class="form-group wide"><label>Description</label><input class="form-control" name="l@(n)_desc" maxlength="500" value="@o?.Description" placeholder="@it.ProductDescription"></div>
+      </div>
+      }
+      else { <div class="fbr-note">HS @it.HsCode &middot; @it.SaleType @if (it.SroSchedule != "") { <text>&middot; @it.SroSchedule @it.SroItem</text> }</div> }
+    </div>
+  }
+  @if (edit) { <button class="btn btn-primary" id="saveFbr">Save FBR details</button> }
+</div></div>
+</form>
+}
+
+<div class="card"><div class="card-header">Calls to FBR</div>
+  @if (Model.Calls.Count == 0) { <div class="fbr-empty">Nothing has been sent for this invoice.</div> }
+  else
+  {
+  <div class="table-wrap"><table><thead><tr><th>When</th><th>Call</th><th>Result</th><th></th></tr></thead><tbody>
+    @foreach (var r in Model.Calls)
+    {
+      <tr><td class="fbr-code">@At(r.SubmittedAt)</td><td>@ViewHelpers.Title(r.Kind ?? "upload") (@(r.Environment ?? ""))</td>
+        <td><span class="badge badge-@(r.Status is "success" or "valid" ? "success" : r.Status is "failed" ? "danger" : "warning")">@ViewHelpers.Title(r.Status)</span>@if (!string.IsNullOrEmpty(r.ErrorMessage)) { <div class="fbr-err">@r.ErrorMessage</div> }</td>
+        <td><button type="button" class="btn btn-outline btn-sm" onclick="fbrRecord(@r.Id)">JSON</button></td></tr>
+    }
+  </tbody></table></div>
+  }
+</div>
+@if (p != null)
+{
+<details class="card"><summary class="card-header" style="cursor:pointer">@(Model.Editable ? "What will be sent (JSON)" : "What was sent (JSON)")</summary>
+  <div class="card-body"><pre class="fbr-pre">@p.ToJson(true)</pre><p><a class="btn btn-outline btn-sm" href="/fbr/invoices/@d.Id/payload.json">Download</a></p></div></details>
+}
+<div class="card"><div class="card-header">History</div>
+  <div class="table-wrap"><table><thead><tr><th>When</th><th>What</th><th>Detail</th><th>Who</th></tr></thead><tbody>
+    @foreach (var e in Model.Events) { <tr><td class="fbr-code">@At(e.At)</td><td>@e.Action</td><td style="white-space:normal;overflow-wrap:anywhere;min-width:160px">@e.Detail</td><td>@e.By</td></tr> }
+  </tbody></table></div>
+</div>
+
+<partial name="_FbrRun" />
+<div class="modal-overlay" id="offlineModal" hidden><div class="modal-content">
+  <div class="modal-header"><h3>Issued offline</h3><button type="button" class="modal-close" aria-label="Close">&times;</button></div>
+  <p class="fbr-note">For invoices given to the buyer while the internet, the power or FBR was down. FBR gets the offline date; upload within 24 hours of restoration (rule 150XC). The mark is printed on the invoice.</p>
+  <form method="post" action="/fbr/invoices/offline"><input type="hidden" name="ids" value="@d.Id"><input type="hidden" name="back" value="detail">
+    <input type="hidden" name="on" value="yes">
+    <div class="form-group"><label for="offAt">Issued offline at</label><input id="offAt" type="datetime-local" name="at" class="form-control" required max="@Clock.Now.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture)" value="@Clock.Now.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture)"></div>
+    <div class="form-group"><label for="offWhy">Why FBR could not be reached</label><input id="offWhy" name="reason" class="form-control" maxlength="300" required></div>
+    <div class="fbr-bar" style="margin:0"><button class="btn btn-primary" id="offlineYes">Mark as offline</button><button type="button" class="btn btn-outline" data-close>Back</button></div>
+  </form>
+</div></div>
+<div class="modal-overlay" id="removeModal" hidden><div class="modal-content">
+  <div class="modal-header"><h3>Remove from the FBR list</h3><button type="button" class="modal-close" aria-label="Close">&times;</button></div>
+  <p>@d.InvoiceNumber leaves the FBR list. The sales invoice stays as it is.</p>
+  <form method="post" action="/fbr/invoices/remove"><input type="hidden" name="ids" value="@d.Id"><div class="fbr-bar" style="margin:12px 0 0"><button class="btn btn-danger">Remove</button><button type="button" class="btn btn-outline" data-close>Keep</button></div></form>
+</div></div>
+<div class="modal-overlay" id="cancelModal" hidden><div class="modal-content">
+  <div class="modal-header"><h3>Cancelled on IRIS</h3><button type="button" class="modal-close" aria-label="Close">&times;</button></div>
+  <p class="fbr-note">Cancel the invoice on the IRIS portal first. Recording it here unlocks the sales invoice. @if (Model.Late && !sandbox) { <b>More than 72 hours have passed since the upload: the Commissioner's approval is needed.</b> }</p>
+  <form method="post" action="/fbr/invoices/@d.Id/cancelled">
+    <div class="form-group"><label>Type the FBR invoice number</label><input name="fbr_number" class="form-control" maxlength="60" required autocomplete="off"></div>
+    <div class="form-group"><label>Why it was cancelled</label><input name="reason" class="form-control" maxlength="300" required></div>
+    <div class="form-group"><label>Commissioner's approval reference</label><input name="approval_ref" class="form-control" maxlength="100" placeholder="After 72 hours only"></div>
+    <div class="fbr-bar" style="margin:0"><button class="btn btn-danger" id="cancelledYes">Record cancellation</button><button type="button" class="btn btn-outline" data-close>Back</button></div>
+  </form>
+</div></div>
+<div class="modal-overlay" id="settleModal" hidden><div class="modal-content">
+  <div class="modal-header"><h3>Settle after checking IRIS</h3><button type="button" class="modal-close" aria-label="Close">&times;</button></div>
+  <form method="post" action="/fbr/invoices/@d.Id/settle">
+    <input type="hidden" name="found" value="yes">
+    <div class="form-group"><label>The invoice is on IRIS, its FBR number</label><input name="fbr_number" class="form-control" maxlength="60" value="@d.FbrInvoiceNumber" autocomplete="off"></div>
+    <button class="btn btn-primary">Record as uploaded</button>
+  </form>
+  <hr style="border:0;border-top:1px solid var(--v2-line);margin:16px 0">
+  <form method="post" action="/fbr/invoices/@d.Id/settle">
+    <input type="hidden" name="found" value="no">
+    <p class="fbr-note">Only if you are sure it is not on IRIS; otherwise FBR would get it twice.</p>
+    <button class="btn btn-outline">It is not on IRIS, release it</button>
+  </form>
+</div></div>
+<div class="modal-overlay" id="resetModal" hidden><div class="modal-content">
+  <div class="modal-header"><h3>Reset sandbox upload</h3><button type="button" class="modal-close" aria-label="Close">&times;</button></div>
+  <p>The test upload is forgotten and the invoice is ready again, for another test or for the live upload.</p>
+  <form method="post" action="/fbr/invoices/@d.Id/reset"><div class="fbr-bar" style="margin:12px 0 0"><button class="btn btn-primary">Reset</button><button type="button" class="btn btn-outline" data-close>Back</button></div></form>
+</div></div>
+<div class="modal-overlay" id="recModal" hidden><div class="modal-content" style="max-width:720px">
+  <div class="modal-header"><h3>Call to FBR</h3><button type="button" class="modal-close" aria-label="Close">&times;</button></div>
+  <p class="fbr-note" id="recMeta"></p><h4>Sent</h4><pre class="fbr-pre" id="recSent"></pre><h4>Answer</h4><pre class="fbr-pre" id="recAnswer"></pre>
+</div></div>
+@section Scripts {
+<script>
+var FBR_ONE = @Html.Raw(one);
+window.fbrUploadNow = function () { fbrRun('upload', 'Uploading to FBR', FBR_ONE); };
+</script>
+<script src="/static/js/fbr.js"></script>
+}

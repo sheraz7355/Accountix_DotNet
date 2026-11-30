@@ -38,7 +38,11 @@ public sealed class ModulePagesTests(FullApp app) : IClassFixture<FullApp>
             (Admin, "/fixed-assets/transfers/"), (Admin, "/fixed-assets/transfers/create"),
             (Admin, "/inventory/transfer-to-fa/"), (Admin, "/inventory/transfer-to-fa/create"),
         ],
-        ["Fbr"] = [(Admin, "/fbr/"), (Admin, "/fbr/settings/")],
+        ["Fbr"] =
+        [
+            (Admin, "/fbr/"), (Admin, "/fbr/select/"), (Admin, "/fbr/invoices/"), (Admin, "/fbr/credit-notes/"), (Admin, "/fbr/buyers/"),
+            (Admin, "/fbr/items/"), (Admin, "/fbr/reports/"), (Admin, "/fbr/log/"), (Admin, "/fbr/settings/"),
+        ],
         ["Invoicing"] =
         [
             (Admin, "/invoicing/"), (Admin, "/inventory/invoices/"), (Admin, "/inventory/invoices/list"),
@@ -53,7 +57,7 @@ public sealed class ModulePagesTests(FullApp app) : IClassFixture<FullApp>
         [
             (Admin, "/inventory/"), (Admin, "/inventory/dashboard"), (Admin, "/inventory/products/"), (Admin, "/inventory/products/create"),
             (Admin, "/inventory/products/batch"), (Admin, "/inventory/categories/"), (Admin, "/inventory/categories/create"),
-            (Admin, "/inventory/units/"), (Admin, "/inventory/units/create"), (Admin, "/inventory/units/batch"),
+            (Admin, "/inventory/hs-codes/"), (Admin, "/inventory/hs-codes/create"), (Admin, "/inventory/units/"), (Admin, "/inventory/units/create"), (Admin, "/inventory/units/batch"),
             (Admin, "/inventory/stock/"), (Admin, "/inventory/stock/movements"),
             (Admin, "/inventory/vouchers/consumption"), (Admin, "/inventory/vouchers/consumption/list"),
             (Admin, "/inventory/vouchers/scrap"), (Admin, "/inventory/vouchers/scrap/list"),

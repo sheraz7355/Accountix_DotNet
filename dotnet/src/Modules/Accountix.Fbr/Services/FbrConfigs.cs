@@ -1,31 +1,22 @@
+using Microsoft.AspNetCore.DataProtection;
+using System.Security.Cryptography;
+
 namespace Accountix.Fbr.Services;
 
-/// <summary>The company's FBR settings row (shared/models/fbr.py FBRConfig).</summary>
-public sealed class FbrConfigs(AccountixDbContext db, CompanyClock clock)
+/// <summary>The company's FBR settings. Tokens are encrypted with the app's Data Protection keys.</summary>
+public sealed class FbrConfigs(AccountixDbContext db, CompanyClock clock, IDataProtectionProvider protection)
 {
-    public const string SandboxUrl = "https://sandbox.fbr.gov.pk/di/api";
-    public const string LiveUrl = "https://di.fbr.gov.pk/di/api";
+    private readonly IDataProtector _protector = protection.CreateProtector("Accountix.Fbr.Token.v1");
 
-    /// <summary>
-    /// FBRConfig.get() for reading: the company's first row by id, or an
-    /// unsaved row with the model's defaults. Python flushes that default row
-    /// and never commits it on these paths, so nothing is kept either way.
-    /// </summary>
+    /// <summary>The company's first row by id, or an unsaved row with the defaults.</summary>
     public async Task<FbrConfig> GetAsync(CancellationToken ct = default) =>
         await db.Set<FbrConfig>().OrderBy(c => c.Id).FirstOrDefaultAsync(ct) ?? Defaults();
 
-    /// <summary>
-    /// FBRConfig.get() for writing (inside the caller's transaction): the
-    /// first row, else one made under serialize("first-use", "fbr_config",
-    /// company) so two first requests make one row, as Python does.
-    /// </summary>
+    /// <summary>For writing, inside the caller's transaction: two first requests make one row.</summary>
     public async Task<FbrConfig> GetOrCreateAsync(CancellationToken ct = default)
     {
-        var c = await db.Set<FbrConfig>().OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
-        if (c is not null)
-            return c;
         await db.SerializeAsync("first-use", "fbr_config", db.Company.CompanyId);
-        c = await db.Set<FbrConfig>().OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
+        var c = await db.Set<FbrConfig>().OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
         if (c is not null)
             return c;
         c = Defaults();
@@ -39,26 +30,46 @@ public sealed class FbrConfigs(AccountixDbContext db, CompanyClock clock)
         var now = clock.UtcNow;
         return new FbrConfig
         {
-            Environment = "sandbox",
-            AccessToken = "",
-            SellerNtn = "",
-            SellerStrn = "",
-            SellerCnic = "",
-            SellerName = "",
-            SellerBusinessName = "",
-            SellerAddress = "",
-            SellerPhone = "",
-            SellerEmail = "",
-            IsActive = false,
-            CreatedAt = now,
-            UpdatedAt = now,
+            Environment = "sandbox", AccessToken = "", SellerNtn = "", SellerStrn = "", SellerCnic = "", SellerName = "",
+            SellerBusinessName = "", SellerAddress = "", SellerPhone = "", SellerEmail = "", IsActive = false,
+            CreatedAt = now, UpdatedAt = now,
         };
     }
 
-    /// <summary>The routes' "is FBR set up" check: active and a token.</summary>
-    public static bool Configured(FbrConfig c) => c.IsActive == true && !string.IsNullOrEmpty(c.AccessToken);
+    public static bool IsSandbox(FbrConfig c) => c.Environment != "live";
 
-    public static bool IsSandbox(FbrConfig c) => c.Environment == "sandbox";
+    /// <summary>Switched on, with a token for the chosen environment.</summary>
+    public static bool Configured(FbrConfig c) => c.IsActive == true && HasToken(c, IsSandbox(c));
 
-    public static string BaseUrl(FbrConfig c) => IsSandbox(c) ? SandboxUrl : LiveUrl;
+    public static bool HasToken(FbrConfig c, bool sandbox) =>
+        !string.IsNullOrEmpty(sandbox ? c.SandboxToken : c.LiveToken)
+        || IsSandbox(c) == sandbox && !string.IsNullOrEmpty(c.AccessToken);
+
+    /// <summary>The token for the chosen environment; null when there is none or it can no longer be read.</summary>
+    public string? Token(FbrConfig c)
+    {
+        string? kept = IsSandbox(c) ? c.SandboxToken : c.LiveToken;
+        if (string.IsNullOrEmpty(kept))
+            return string.IsNullOrEmpty(c.AccessToken) ? null : c.AccessToken;
+        try
+        {
+            return _protector.Unprotect(kept);
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    public string Protect(string token) => _protector.Protect(token.Trim());
+
+    /// <summary>The plain token of a build before 0019 becomes the encrypted one of its environment.</summary>
+    public void Upgrade(FbrConfig c)
+    {
+        if (string.IsNullOrEmpty(c.AccessToken))
+            return;
+        if (IsSandbox(c)) c.SandboxToken ??= Protect(c.AccessToken);
+        else c.LiveToken ??= Protect(c.AccessToken);
+        c.AccessToken = "";
+    }
 }

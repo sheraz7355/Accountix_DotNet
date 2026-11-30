@@ -205,6 +205,7 @@ public class UnitCategoryPageTests
         Assert.Equal(parent.Id, child.ParentId);
         Assert.True(child.IsActive);
 
+        await EnsureUnitAsync("Piece", "pcs");
         r = await c.PostFormAsync("/inventory/products/create", ProductForm($"CAT-{tag}", $"In category {tag}", category: child.Id.ToString()),
                                   "/inventory/products/create");
         Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
