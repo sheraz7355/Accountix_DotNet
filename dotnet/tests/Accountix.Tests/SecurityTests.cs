@@ -5,6 +5,24 @@ using Accountix.Core.Security;
 
 namespace Accountix.Tests;
 
+public class SafeUrlTests
+{
+    [Theory]
+    [InlineData("/dashboard/", "/dashboard/")]
+    [InlineData("/accounting/vouchers/list?type=JV", "/accounting/vouchers/list?type=JV")]
+    [InlineData("//evil.com", null)]
+    [InlineData("/\\evil.com", null)]
+    [InlineData("https://evil.com/", null)]
+    [InlineData("/\t/evil.com", null)]      // a browser drops the tab and follows //evil.com
+    [InlineData("/\n/evil.com", null)]
+    [InlineData("/\r/evil.com", null)]
+    [InlineData("/a\u0000b", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void Only_plain_local_paths_are_redirect_targets(string? target, string? expected) =>
+        Assert.Equal(expected, Accountix.Web.Infrastructure.SafeUrl.Local(target));
+}
+
 public class ScryptTests
 {
     // RFC 7914 §12 test vectors.

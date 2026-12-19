@@ -65,8 +65,8 @@
       @if (transfer is null || transfer.Status != "approved")
       {
       <div class="form-actions">
-        <button type="submit" class="btn btn-primary" onclick="this.form.status.value='unapproved'">@(transfer is not null ? "Update" : "Save as Unapproved")</button>
-        <button type="submit" class="btn btn-success" onclick="this.form.status.value='approved'">@(transfer is null ? "Save & Approve" : "Approve")</button>
+        <button type="submit" class="btn btn-outline" onclick="this.form.status.value='unapproved'">@(transfer is not null ? "Update" : "Save as Unapproved")</button>
+        <button type="submit" class="btn btn-primary" onclick="this.form.status.value='approved'">@(transfer is null ? "Save & Approve" : "Approve")</button>
         <a href="/fixed-assets/transfers/" class="btn btn-outline">Cancel</a>
       </div>
       }

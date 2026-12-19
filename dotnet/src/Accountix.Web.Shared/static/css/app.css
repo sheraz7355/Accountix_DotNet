@@ -191,6 +191,23 @@ td{padding:10px 14px;border-top:1px solid var(--line);}
 .page-header h1{font-size:22px;color:var(--ink);font-weight:800;letter-spacing:-0.3px;}
 .page-header .subtitle{font-size:13px;color:var(--muted);}
 
+/* Search rows above a list (products, parties, stock, orders). Nothing used to
+   define .search-form, so the text field kept .form-control's width:100% and
+   whatever followed it - checkbox label, select - flowed onto the next line by
+   inline layout: on Stock the Search button landed beside "Low stock only",
+   seven pixels off its baseline, and read as part of the checkbox. As a
+   wrapping flex row the field takes the free space and the submit sits at the
+   right end of its line, whichever line that is. Only the text field grows:
+   a flex-basis outranks the inline widths the filter selects and date fields
+   carry, and stretched them across the card (orders' status select, the
+   invoice lists' dates, Movements' product picker). */
+.search-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+.search-form > input[type=text],
+.search-form > input[type=search]{flex:1 1 220px;min-width:0;}
+.search-form > select,
+.search-form > input[type=date]{flex:0 1 auto;min-width:0;max-width:100%;}
+.search-form > button[type=submit]{margin-left:auto;}
+
 /* ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ Grid layouts ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ */
 .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
 .grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;}

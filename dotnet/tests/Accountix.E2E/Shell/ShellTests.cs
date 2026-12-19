@@ -147,11 +147,22 @@ public sealed class ShellTests(AccountingApp app) : IClassFixture<AccountingApp>
         await s.GoAsync("/accounting/vouchers/list");
         var menu = p.Locator("#company-switch-menu");
         await Expect(menu).ToBeHiddenAsync();
+        // The button names the company even where the name is hidden: the dot
+        // carries its initial (a fixed square told you nothing), and the title
+        // and accessible name spell it out.
+        string company = (await p.Locator(".company-switch-name").TextContentAsync())!.Trim();
+        Assert.False(string.IsNullOrEmpty(company));
+        Assert.Equal(company[..1].ToUpperInvariant(), (await p.Locator("#company-switch-btn .company-switch-dot").TextContentAsync())!.Trim());
+        Assert.Contains(company, await p.Locator("#company-switch-btn").GetAttributeAsync("title"));
+        Assert.Contains(company, await p.Locator("#company-switch-btn").GetAttributeAsync("aria-label"));
         await p.Locator("#company-switch-btn").ClickAsync();
         await Expect(menu).ToBeVisibleAsync();
         Assert.Equal("true", await p.Locator("#company-switch-btn").GetAttributeAsync("aria-expanded"));
         var links = menu.Locator("a[href^='/company/switch/']");
         await Expect(links).ToHaveCountAsync(2);
+        // Each company row is marked with its own initial, not one shared glyph.
+        Assert.All(await links.Locator(".company-switch-dot").AllTextContentsAsync(),
+            d => Assert.Matches("^[A-Z]$", d.Trim()));
         await Expect(menu.Locator($"a.active[href^='/company/switch/{E2EEnv.CompanyA}?']")).ToHaveCountAsync(1);
         await Expect(menu.Locator($"a[href^='/company/switch/{E2EEnv.CompanyB}?']")).ToHaveCountAsync(1);
         string? href = await menu.Locator($"a[href^='/company/switch/{E2EEnv.CompanyB}?']").GetAttributeAsync("href");
@@ -165,6 +176,32 @@ public sealed class ShellTests(AccountingApp app) : IClassFixture<AccountingApp>
         // A click elsewhere closes it.
         await p.Locator(".page-title").ClickAsync();
         await Expect(menu).ToBeHiddenAsync();
+        await s.AssertCleanAsync();
+    }
+
+    /// <summary>
+    /// Between phone and desktop: the switcher spells the company out while the topbar has room
+    /// for it beside the page title (above 900px), and gives way to its initial below that, so
+    /// the title never wraps onto a second line. It used to hide at 768px, and at 820 the title wrapped.
+    /// </summary>
+    [E2ETheory]
+    [InlineData(1366)]
+    [InlineData(1024)]
+    [InlineData(820)]
+    public async Task The_company_name_gives_way_before_the_page_title_wraps(int width)
+    {
+        await using var s = await app.SessionAsync(new Viewport(width.ToString(), width, 1000), E2EEnv.OwnerA, E2EEnv.CompanyA, test: "switcher_name");
+        var p = s.Page;
+        await s.GoAsync("/accounting/vouchers/list");
+        if (width > 900)
+            await Expect(p.Locator(".company-switch-name")).ToBeVisibleAsync();
+        else
+            await Expect(p.Locator(".company-switch-name")).ToBeHiddenAsync();
+        int lines = await p.EvaluateAsync<int>("""
+            () => { const r = document.createRange(); r.selectNodeContents(document.querySelector('.page-title'));
+                    return new Set(Array.from(r.getClientRects()).map(b => Math.round(b.top))).size; }
+            """);
+        Assert.Equal(1, lines);
         await s.AssertCleanAsync();
     }
 

@@ -178,6 +178,80 @@ public sealed class PlatformInventoryReturnsTests(FullApp app) : IClassFixture<F
         await s.AssertCleanAsync();
     }
 
+    /// <summary>
+    /// The import row above the products table: the primary button, the template link,
+    /// the Excel picker and the Import button sit on one line at the same height. The
+    /// picker used to be the browser's own 29px control among 33px and 27px buttons.
+    /// </summary>
+    [E2EFact("Inventory")]
+    public async Task The_products_toolbar_controls_share_one_height()
+    {
+        await using var s = await app.SessionAsync(Viewport.Desktop, E2EEnv.SuperAdmin, E2EEnv.DefaultCompany, test: "products_toolbar");
+        var p = s.Page;
+        await s.GoAsync("/inventory/products/");
+        var heights = await p.EvaluateAsync<int[]>("""
+            () => Array.from(document.querySelectorAll('.page-header a.btn, .page-header button.btn, .page-header input[type=file]'))
+                      .map(e => Math.round(e.getBoundingClientRect().height))
+            """);
+        Assert.Equal(4, heights.Length);
+        Assert.Single(heights.Distinct());
+        Assert.DoesNotContain(29, heights);   // the unstyled OS widget
+        await s.AssertCleanAsync();
+    }
+
+    /// <summary>
+    /// The stock list's search row: the Search button is the row's submit, not a second
+    /// control of the "Low stock only" checkbox. It used to land 4px after the label on
+    /// the same line; now the field takes the row and the button keeps the 8px gap.
+    /// </summary>
+    [E2ETheory("Inventory")]
+    [InlineData("desktop")]
+    [InlineData("320")]
+    public async Task The_stock_search_button_stays_apart_from_the_low_stock_checkbox(string viewport)
+    {
+        var vp = Viewport.Named(viewport);
+        await using var s = await app.SessionAsync(vp, E2EEnv.SuperAdmin, E2EEnv.DefaultCompany, test: "stock_search");
+        var p = s.Page;
+        await s.GoAsync("/inventory/stock/");
+        double gap = await p.EvaluateAsync<double>("""
+            () => document.querySelector('.search-form button[type=submit]').getBoundingClientRect().left
+                - document.querySelector('.search-form label').getBoundingClientRect().right
+            """);
+        Assert.True(gap >= 8, $"the Search button is only {gap:0.#}px from the checkbox label");
+        if (!vp.IsPhone)
+        {
+            var centres = await p.EvaluateAsync<int[]>("""
+                () => Array.from(document.querySelectorAll('.search-form > *'))
+                          .map(e => Math.round((e.getBoundingClientRect().top + e.getBoundingClientRect().bottom) / 2))
+                """);
+            Assert.True(centres.Max() - centres.Min() <= 1, $"search controls are not on one line: {string.Join(",", centres)}");
+        }
+        await s.AssertCleanAsync();
+    }
+
+    /// <summary>
+    /// A new inventory voucher commits with Save &amp; approve, as the invoice forms do:
+    /// the draft and Cancel are surface buttons, and exactly one button is filled.
+    /// </summary>
+    [E2ETheory("Inventory")]
+    [InlineData("/inventory/vouchers/adjustment")]
+    [InlineData("/inventory/vouchers/stock-take")]
+    [InlineData("/inventory/vouchers/consumption")]
+    public async Task On_a_new_voucher_save_and_approve_is_the_committing_action(string path)
+    {
+        await using var s = await app.SessionAsync(Viewport.Desktop, E2EEnv.SuperAdmin, E2EEnv.DefaultCompany, test: "voucher_actions");
+        var p = s.Page;
+        await s.GoAsync(path);
+        var texts = (await p.Locator(".form-actions .btn").AllInnerTextsAsync()).Select(t => t.Trim()).ToArray();
+        Assert.Equal(new[] { "Save as draft", "Save & approve", "Cancel" }, texts);
+        var fills = await p.EvaluateAsync<string[]>("""
+            () => Array.from(document.querySelectorAll('.form-actions .btn')).map(b => getComputedStyle(b).backgroundColor)
+            """);
+        Assert.Equal(fills[0], fills[2]);       // draft and Cancel: the surface
+        Assert.NotEqual(fills[0], fills[1]);    // Save & approve: the only filled button
+        await s.AssertCleanAsync();
+    }
+
     // ── Returns ──
 
     [E2ETheory("Returns")]

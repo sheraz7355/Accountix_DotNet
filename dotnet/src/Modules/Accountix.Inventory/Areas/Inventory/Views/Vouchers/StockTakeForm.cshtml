@@ -50,8 +50,8 @@
   @if (!Model.Exists)
   {
   <div class="form-actions">
-    <button type="submit" class="btn btn-primary" onclick="this.form.status.value='unapproved'">Save as draft</button>
-    <button type="submit" class="btn btn-success" onclick="this.form.status.value='approved'">Save &amp; approve</button>
+    <button type="submit" class="btn btn-outline" onclick="this.form.status.value='unapproved'">Save as draft</button>
+    <button type="submit" class="btn btn-primary" onclick="this.form.status.value='approved'">Save &amp; approve</button>
     <a href="/inventory/vouchers/stock-take/list" class="btn btn-outline">Cancel</a>
   </div>
   }
@@ -65,8 +65,8 @@
   else
   {
   <div class="form-actions">
-    <button type="submit" class="btn btn-primary" onclick="this.form.status.value='unapproved'">Save</button>
-    <button type="submit" class="btn btn-success" onclick="this.form.status.value='approved'">Approve</button>
+    <button type="submit" class="btn btn-outline" onclick="this.form.status.value='unapproved'">Save</button>
+    <button type="submit" class="btn btn-primary" onclick="this.form.status.value='approved'">Approve</button>
     
     <button type="submit" class="btn btn-danger" formnovalidate
             formaction="/inventory/vouchers/stock-take/@Model.Id/delete"

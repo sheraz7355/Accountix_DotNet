@@ -1,7 +1,9 @@
 @model WorkplaceController.KanbanModel
 @{
     ViewData["Title"] = "Task Board - Accountix ERP";
-    int selectedBoard = Model.SelectedBoard;
+    // ?board= is only a request: an id that is not one of these boards (a stale
+    // link, or a company switch that kept the query) counts as none picked.
+    int selectedBoard = Model.Boards.Any(b => b.Id == Model.SelectedBoard) ? Model.SelectedBoard : 0;
     (string Key, string Label)[] statuses = [("todo", "To Do"), ("in_progress", "In Progress"), ("done", "Done")];
 }
 <div class="page-header">
@@ -21,6 +23,20 @@
     <a href="?board=@b.Id" class="btn @(b.Id == selectedBoard ? "btn-primary" : "btn-outline") btn-sm">@b.Title</a>
     }
 </div>
+
+@if (Model.Boards.Count == 0)
+{
+<div class="card">
+    <div class="card-body" style="text-align:center;padding:32px 20px;">
+        <p style="margin:0 0 4px;font-weight:600;">No boards yet</p>
+        <p style="margin:0;font-size:13px;color:var(--v2-body,#64748b);">Create a board to plan work across To Do, In Progress and Done.</p>
+    </div>
+</div>
+}
+else if (selectedBoard == 0)
+{
+<p class="t-muted" style="font-size:13px;">Pick a board above to open its tasks.</p>
+}
 
 @if (selectedBoard != 0)
 {

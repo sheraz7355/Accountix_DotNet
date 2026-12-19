@@ -173,7 +173,9 @@ public static class SafeUrl
 {
     public static string? Local(string? target)
     {
-        if (string.IsNullOrEmpty(target) || target.Contains('\\')) return null;
+        // Control characters too: browsers drop tab/CR/LF from a URL, so "/\t/evil.com"
+        // would reach the Location header as a path and be followed as "//evil.com".
+        if (string.IsNullOrEmpty(target) || target.Contains('\\') || target.Any(char.IsControl)) return null;
         if (!target.StartsWith('/') || target.StartsWith("//")) return null;
         return Uri.TryCreate(target, UriKind.Relative, out _) ? target : null;
     }

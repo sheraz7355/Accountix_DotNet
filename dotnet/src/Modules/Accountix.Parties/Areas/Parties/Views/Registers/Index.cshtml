@@ -2,7 +2,6 @@
 @{
     ViewData["Title"] = Model.Title;
     var f = Model.Filter;
-    string sub = f.Label + (Model.Status.Length > 0 ? " · " + ViewHelpers.Title(Model.Status) : "");
     string qs = Context.Request.QueryString.HasValue ? Context.Request.QueryString.Value![1..] : "";
     string Fmt(string fmt)
     {
@@ -14,11 +13,6 @@
     string companyName = access?.Profile?.CompanyName is { Length: > 0 } pn ? pn : access?.Company?.Name ?? "";
 }
 <partial name="_PrintHeader" model="@(Model.Title + " — " + f.Label)" />
-<div class="page-header no-print">
-  <div>
-    <div class="reg-sub">@f.Label@if (Model.Status.Length > 0) {<text> &middot; @ViewHelpers.Title(Model.Status)</text>}</div>
-  </div>
-</div>
 
 <div class="card no-print">
   <div class="card-body">
@@ -124,8 +118,6 @@
 </div>
 
 <style>
-.page-header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-.reg-sub{color:var(--v2-body,#64748b);font-size:13px;margin-top:2px}
 .reg-filter{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
 .rf-group{display:flex;flex-direction:column;gap:4px;min-width:150px}
 .rf-group label{font-size:12px;font-weight:600;color:var(--v2-body,#64748b)}

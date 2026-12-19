@@ -19,6 +19,15 @@
     string currencySymbol = access?.Profile?.CurrencySymbol ?? "Rs.";
     string path = Context.Request.Path + Context.Request.QueryString;
     string roleLabel = access?.RoleName is { Length: > 0 } r ? char.ToUpper(r[0]) + r[1..] : "";
+    string companyName = company?.Name is { Length: > 0 } n ? n : "No company";
+    // The switcher's mark: the company's initial, as the avatar does for the
+    // signed-in user. A fixed square told you nothing about which books you
+    // were in once the name was hidden on a narrow screen.
+    // One rule for the button and every menu row: the first character as the
+    // reader sees it (a whole emoji, not half of one), past any leading space.
+    static string Initial(string? name) => name?.Trim() is { Length: > 0 } t
+        ? System.Globalization.StringInfo.GetNextTextElement(t).ToUpperInvariant() : "?";
+    string companyInitial = Initial(company?.Name);
 }
 <!DOCTYPE html>
 <html lang="en" data-ui="v2">
@@ -42,15 +51,22 @@
         .company-switch { position: relative; }
         .company-switch-btn { display: flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); border-radius: 6px; padding: 5px 10px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; max-width: 190px; }
         .company-switch-btn:hover { background: var(--wash); }
-        .company-switch-dot { width: 16px; height: 16px; border-radius: 4px; background: var(--primary); color: var(--on-fill); font-size: 9px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; }
-        .company-switch-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .company-switch-dot { width: 16px; height: 16px; border-radius: 4px; background: var(--primary); color: var(--on-fill); font-size: 10px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+        .company-switch-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .company-switch-menu { display: none; position: absolute; top: 100%; right: 0; z-index: 90; min-width: 210px; max-width: 270px; margin-top: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.16); overflow: hidden; }
         .company-switch-menu.show { display: block; }
         .company-switch-menu a { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 12.5px; color: var(--ink); text-decoration: none; }
         .company-switch-menu a:hover { background: var(--wash); }
         .company-switch-menu a.active { background: var(--ledger-dim); color: var(--link); font-weight: 600; }
         .company-switch-menu .check { margin-left: auto; color: var(--link); font-weight: 700; }
-        @@media (max-width: 768px) { .company-switch-name { display: none; } .company-switch-btn { max-width: none; } }
+        /* The name is what says which books you are in, so it stays as long as
+           the topbar has room for it beside the page title. Below 900px the
+           title needs that width (at 768 the row is: toggle, title, theme,
+           company, module badge, bell, avatar, logout), and it wrapped onto
+           two lines. There the company's initial in the dot carries it, and
+           the sidebar header and the menu still spell the name out.
+           768px used to hide it, i.e. on every tablet in portrait. */
+        @@media (max-width: 900px) { .company-switch-name { display: none; } .company-switch-btn { max-width: none; } }
         /* On a phone the button sits near the left edge, so a menu right-aligned to it started off-screen (E2E F5):
            there it spans the screen, 12px from each side, just under the button (top set by the script). */
         @@media (max-width: 768px) { .company-switch-menu { position: fixed; left: 12px; right: 12px; min-width: 0; max-width: none; } }
@@ -121,9 +137,9 @@
                         <span class="t-light">@Icons.Svg("moon")</span><span class="t-dark">@Icons.Svg("sun")</span>
                     </button>
                     <div class="company-switch" id="company-switch">
-                        <button type="button" class="company-switch-btn" id="company-switch-btn" aria-haspopup="true" aria-expanded="false" title="Switch company">
-                            <span class="company-switch-dot">&#9632;</span>
-                            <span class="company-switch-name">@(company?.Name ?? "No company")</span>
+                        <button type="button" class="company-switch-btn" id="company-switch-btn" aria-haspopup="true" aria-expanded="false" aria-label="Switch company — current: @companyName" title="@companyName — switch company">
+                            <span class="company-switch-dot" aria-hidden="true">@companyInitial</span>
+                            <span class="company-switch-name">@companyName</span>
                             <span class="chev">&#9662;</span>
                         </button>
                         <div class="company-switch-menu" id="company-switch-menu" role="menu">
@@ -131,7 +147,7 @@
                             {
                                 bool current = company?.Id == cid;
                                 <a href="/company/switch/@cid?next=@Uri.EscapeDataString(path)" role="menuitem" class="@(current ? "active" : "")">
-                                    <span class="company-switch-dot">&#9632;</span><span>@cname</span>
+                                    <span class="company-switch-dot" aria-hidden="true">@Initial(cname)</span><span>@cname</span>
                                     @if (current) { <span class="check">&#10003;</span> }
                                 </a>
                             }

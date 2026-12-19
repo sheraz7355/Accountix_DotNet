@@ -157,6 +157,14 @@ public class HrAuthorizationTests
         int adminRole = await RoleIdAsync(Role.Admin);
         await EditAsync(C("mgr"), w, "emp", ("role_id", adminRole.ToString()));
         Assert.NotEqual(adminRole, (await w.MembershipAsync("emp")).RoleId);
+        // A role the form never offers is refused with a message, not a 500, and changes nothing.
+        int roleBefore = (await w.MembershipAsync("emp")).RoleId;
+        foreach (string bad in new[] { "", "abc", "-1", "999999" })
+        {
+            var refused = await EditAsync(C("mgr"), w, "emp", ("role_id", bad));
+            Assert.Equal(HttpStatusCode.Redirect, refused.StatusCode);
+            Assert.Equal(roleBefore, (await w.MembershipAsync("emp")).RoleId);
+        }
 
         // ── leave goes to someone who can decide it ──
         var mon = DateOnly.FromDateTime(DateTime.Today).AddDays(28);

@@ -92,6 +92,10 @@ public class WorkplaceTests
         var emp2 = w.Client(host, "emp2");
         string t1 = await emp1.TokenFromAsync("/workplace/kanban");
         string t2 = await emp2.TokenFromAsync("/workplace/kanban");
+        // With no boards the page says so, rather than showing a bare toolbar.
+        string empty = await emp1.GetStringAsync("/workplace/kanban");
+        Assert.Contains("No boards yet", empty);
+        Assert.DoesNotContain("id=\"kanban-board\"", empty);
 
         var r = await emp1.PostFormWithTokenAsync("/workplace/kanban/create-board", [new("title", "  ")], t1);
         Assert.Equal((HttpStatusCode.BadRequest, "{\"error\":\"Title required\"}\n"), (r.StatusCode, await r.Content.ReadAsStringAsync()));
@@ -101,6 +105,17 @@ public class WorkplaceTests
         Assert.Equal($"{{\"id\":{board},\"success\":true,\"title\":\"Launch \\u2713\"}}\n", created);
         var golden = Golden.Load("kanban");
         Golden.SameText(golden.GetProperty("create_board").GetString()!, created.Replace($"\"id\":{board}", "\"id\":\"board\""), "create-board");
+        // A board exists but none is chosen: a prompt to pick one; once chosen, the board alone.
+        string unpicked = await emp1.GetStringAsync("/workplace/kanban");
+        Assert.DoesNotContain("No boards yet", unpicked);
+        Assert.Contains("Pick a board above to open its tasks.", unpicked);
+        string picked = await emp1.GetStringAsync($"/workplace/kanban?board={board}");
+        Assert.Contains($"id=\"kanban-board\" data-board=\"{board}\"", picked);
+        Assert.DoesNotContain("Pick a board above", picked);
+        // An id that is not one of the boards (stale link, kept across a company switch) picks nothing.
+        string stale = await emp1.GetStringAsync($"/workplace/kanban?board={board + 100000}");
+        Assert.DoesNotContain("id=\"kanban-board\"", stale);
+        Assert.Contains("Pick a board above to open its tasks.", stale);
 
         // Tasks: the owner adds; someone else may not; nobody hands a task to an outsider.
         r = await emp2.PostFormWithTokenAsync($"/workplace/kanban/{board}/add-task", [new("title", "Sneaky")], t2);

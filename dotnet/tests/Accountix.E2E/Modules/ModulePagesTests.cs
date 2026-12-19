@@ -215,6 +215,28 @@ public sealed class ModulePagesTests(FullApp app) : IClassFixture<FullApp>
     [MemberData(nameof(Returns))]
     public Task Returns_page(string who, string path, string viewport) => CheckAsync(who, path, viewport);
 
+    /// <summary>
+    /// A new fixed-asset transfer commits with Save &amp; Approve, as the inventory vouchers
+    /// and invoices do: Save as Unapproved and Cancel are surface buttons, one button is filled.
+    /// </summary>
+    [E2ETheory("FixedAssets")]
+    [InlineData("/fixed-assets/transfers/create")]
+    [InlineData("/fixed-assets/transfers/capitalise")]
+    [InlineData("/inventory/transfer-to-fa/create")]
+    public async Task On_a_new_transfer_save_and_approve_is_the_committing_action(string path)
+    {
+        await using var s = await app.SessionAsync(Viewport.Desktop, E2EEnv.SuperAdmin, E2EEnv.DefaultCompany, test: "fa_actions");
+        await s.GoAsync(path);
+        var texts = (await s.Page.Locator(".form-actions .btn").AllInnerTextsAsync()).Select(t => t.Trim()).ToArray();
+        Assert.Equal(new[] { "Save as Unapproved", "Save & Approve", "Cancel" }, texts);
+        var fills = await s.Page.EvaluateAsync<string[]>("""
+            () => Array.from(document.querySelectorAll('.form-actions .btn')).map(b => getComputedStyle(b).backgroundColor)
+            """);
+        Assert.Equal(fills[0], fills[2]);       // Save as Unapproved and Cancel: the surface
+        Assert.NotEqual(fills[0], fills[1]);    // Save & Approve: the only filled button
+        await s.AssertCleanAsync();
+    }
+
     [KnownIssueTheory("Hr", "FixedAssets", "Fbr", "Invoicing", "Parties")]
     [MemberData(nameof(Blocked))]
     public Task Blocked_page(string finding, string who, string path, string viewport) =>

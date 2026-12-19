@@ -1,3 +1,4 @@
+using System.Globalization;
 using Accountix.Core.Security;
 using Accountix.Hr.Services;
 
@@ -253,7 +254,18 @@ public sealed class UsersController(AccountixDbContext db, CompanyClock clock, P
             await AccountRules.MoveInvitationsAsync(db, u.Email, newEmail, ct);
         u.Email = newEmail;
         u.FullName = (f.ContainsKey("full_name") ? f["full_name"].FirstOrDefault() ?? "" : u.FullName).Trim();
-        int newRoleId = f.ContainsKey("role_id") ? int.Parse(f["role_id"].FirstOrDefault() ?? "") : u.RoleId;
+        int newRoleId = u.RoleId;
+        if (f.ContainsKey("role_id"))
+        {
+            // A role the form never offers (blank, not a number, no such role) is refused,
+            // not parsed into a 500 or written as a dangling id.
+            if (!int.TryParse(f["role_id"].FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out newRoleId)
+                || await people.RoleNameAsync(newRoleId, ct) is null)
+            {
+                this.Flash("Choose a valid role.", "danger");
+                return Redirect(back);
+            }
+        }
         int? adminRole = await people.RoleIdAsync(Role.Admin, ct);
         // HR must never be able to promote anyone to admin.
         if (!IsAdmin && adminRole is not null && newRoleId == adminRole)
