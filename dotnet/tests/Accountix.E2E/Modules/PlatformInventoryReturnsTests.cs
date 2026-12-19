@@ -189,12 +189,13 @@ public sealed class PlatformInventoryReturnsTests(FullApp app) : IClassFixture<F
         await using var s = await app.SessionAsync(Viewport.Desktop, E2EEnv.SuperAdmin, E2EEnv.DefaultCompany, test: "products_toolbar");
         var p = s.Page;
         await s.GoAsync("/inventory/products/");
-        var heights = await p.EvaluateAsync<int[]>("""
+        var controls = await p.EvaluateAsync<string[]>("""
             () => Array.from(document.querySelectorAll('.page-header a.btn, .page-header button.btn, .page-header input[type=file]'))
-                      .map(e => Math.round(e.getBoundingClientRect().height))
+                      .map(e => (e.innerText || e.type).trim() + '=' + Math.round(e.getBoundingClientRect().height))
             """);
+        var heights = controls.Select(c => int.Parse(c[(c.LastIndexOf('=') + 1)..])).ToArray();
         Assert.Equal(4, heights.Length);
-        Assert.Single(heights.Distinct());
+        Assert.True(heights.Distinct().Count() == 1, $"toolbar heights differ: {string.Join(", ", controls)}");
         Assert.DoesNotContain(29, heights);   // the unstyled OS widget
         await s.AssertCleanAsync();
     }

@@ -1,4 +1,5 @@
 using Accountix.E2E.Harness;
+using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 
 namespace Accountix.E2E.Modules;
@@ -226,6 +227,10 @@ public sealed class ModulePagesTests(FullApp app) : IClassFixture<FullApp>
     public async Task On_a_new_transfer_save_and_approve_is_the_committing_action(string path)
     {
         await using var s = await app.SessionAsync(Viewport.Desktop, E2EEnv.SuperAdmin, E2EEnv.DefaultCompany, test: "fa_actions");
+        // Asset → stock needs an active asset (it sends you back to the list without one),
+        // and the seeded company has none: book one through the asset form first.
+        if (path == "/fixed-assets/transfers/create")
+            path += "?asset_id=" + await NewAssetAsync(s);
         await s.GoAsync(path);
         var texts = (await s.Page.Locator(".form-actions .btn").AllInnerTextsAsync()).Select(t => t.Trim()).ToArray();
         Assert.Equal(new[] { "Save as Unapproved", "Save & Approve", "Cancel" }, texts);
@@ -235,6 +240,20 @@ public sealed class ModulePagesTests(FullApp app) : IClassFixture<FullApp>
         Assert.Equal(fills[0], fills[2]);       // Save as Unapproved and Cancel: the surface
         Assert.NotEqual(fills[0], fills[1]);    // Save & Approve: the only filled button
         await s.AssertCleanAsync();
+    }
+
+    private static async Task<int> NewAssetAsync(UiSession s)
+    {
+        string name = $"E2E Asset {Guid.NewGuid().ToString("N")[..6]}";
+        var p = s.Page;
+        await s.GoAsync("/fixed-assets/assets/create");
+        await p.Locator("input[name=name]").FillAsync(name);
+        await p.Locator("#fa-category").SelectOptionAsync(new SelectOptionValue { Index = 1 });
+        await p.Locator("input[name=purchase_date]").FillAsync("2025-01-15");
+        await p.Locator("#fa-cost").FillAsync("50000");
+        await Accounting.VoucherUi.SubmitAndWaitAsync(s, p.GetByRole(AriaRole.Button, new() { Name = "Create Asset" }), @"/fixed-assets/assets/$");
+        using var db = Db.For(E2EEnv.DefaultCompany);
+        return db.Set<Accountix.Core.Entities.FixedAsset>().Where(a => a.Name == name).Select(a => a.Id).Single();
     }
 
     [KnownIssueTheory("Hr", "FixedAssets", "Fbr", "Invoicing", "Parties")]

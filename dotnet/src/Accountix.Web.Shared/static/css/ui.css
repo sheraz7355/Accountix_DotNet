@@ -330,10 +330,12 @@
 [data-ui="v2"] .page-header form{flex-wrap:wrap;max-width:100%;}
 [data-ui="v2"] .page-header input[type=file]{max-width:100%;min-width:0;}
 [data-ui="v2"] .page-header > *{min-width:0;max-width:100%;}
-/* The file picker is the browser's own widget: 29px tall beside a 33px .btn,
-   with an OS "Choose File" chip that ignores the theme. In a toolbar it is
-   sized like the buttons next to it and its chip is restyled; inside a form
-   group it keeps the ordinary .form-control box. */
+/* The file picker is the browser's own widget: 29px tall beside a .btn, with
+   an OS "Choose File" chip that ignores the theme. In a toolbar it stretches
+   to the height of the buttons on its line (a fixed height can't: a .btn's
+   height follows the font's line box, 33px on one machine and 35px on
+   another) and its chip is restyled; inside a form group it keeps the
+   ordinary .form-control box. */
 [data-ui="v2"] input[type=file]{color:var(--v2-muted);font-family:inherit;}
 [data-ui="v2"] input[type=file]::file-selector-button{
   height:23px;margin-right:8px;padding:0 10px;
@@ -343,7 +345,7 @@
 }
 [data-ui="v2"] input[type=file]::file-selector-button:hover{background:var(--v2-hover);}
 [data-ui="v2"] .page-header input[type=file]{
-  width:auto;height:33px;padding:3px 8px;
+  width:auto;height:auto;min-height:31px;align-self:stretch;padding:3px 8px;
   border:1px solid var(--v2-line-2);border-radius:8px;background:var(--v2-surface);
 }
 @media (max-width:480px){
