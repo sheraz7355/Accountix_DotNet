@@ -309,10 +309,16 @@ public sealed partial class SettingsController
         string docType = Request.Form["type"] == "sales" ? "sales" : "purchase";
         var (_, design, accent, opts, custom, _) = ReadTemplateForm(docType);
         var dict = AsDict(opts);
-        string body = design == "custom" ? custom : Accountix.Invoicing.Services.InvoiceDesigns.BuildBody(design, docType, accent, dict);
         var info = await InTransactionAsync(() => firstUse.CompanyInfoAsync(ct), ct);
+        if (design != "custom")   // exactly what prints: the same page the invoice's Print button opens
+        {
+            var template = new InvoiceTemplate { Name = "", Type = docType, Design = design, AccentColor = accent, OptionsJson = Audit.PyJson.Dumps(opts) };
+            var sample = Accountix.Invoicing.Services.InvoicePaper.Sample(docType, info, template, info.NumberFormat ?? "en", time.GetUtcNow().UtcDateTime.Date);
+            return Content("<link rel=\"stylesheet\" href=\"/static/css/paper.css\"><div data-sheets>" + PaperHtml.Render(sample)
+                           + "</div><script src=\"/static/js/paper.js\"></script>", "text/html; charset=utf-8");
+        }
         var ctx = Accountix.Invoicing.Services.InvoiceDesigns.SampleContext(docType, info, dict, time.GetUtcNow().UtcDateTime, info.NumberFormat);
-        return Content(Accountix.Invoicing.Services.InvoiceTemplates.Render(body, ctx), "text/html; charset=utf-8");
+        return Content(Accountix.Invoicing.Services.InvoiceTemplates.Render(custom, ctx), "text/html; charset=utf-8");
     }
 
     [HttpGet("templates/create")]

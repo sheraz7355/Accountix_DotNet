@@ -29,7 +29,7 @@
                     <td>@(r.ClockIn is null ? "-" : Py.Hms(r.ClockIn))</td>
                     <td>@(r.ClockOut is null ? "-" : Py.Hms(r.ClockOut))</td>
                     <td><span class="badge badge-@(r.Status == "present" ? "success" : "warning")">@r.Status</span></td>
-                    <td>@if (r.IsLate == true) {<text>&#10060;</text>} else {<text>&#10004;</text>}</td>
+                    <td>@if (r.IsLate == true) {<span class="badge badge-warning">Late</span>} else {<text>No</text>}</td>
                     <td>
                         <button class="btn btn-sm btn-outline correct-btn" data-id="@r.Id">Edit</button>
                         <div class="correct-form hidden" data-att="@r.Id" style="display:none;">

@@ -41,9 +41,9 @@ public sealed class PayrollExports(CompanyClock clock)
     {
         c.Value = text;
         c.Style.Font.Bold = true;
-        c.Style.Font.FontColor = XLColor.White;
+        c.Style.Font.FontColor = XLColor.FromHtml("#161616");
         c.Style.Font.FontSize = 11;
-        c.Style.Fill.BackgroundColor = XLColor.FromHtml("#1A237E");
+        c.Style.Fill.BackgroundColor = XLColor.FromHtml("#ECECEA");
         c.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
         if (border)
         {
@@ -231,14 +231,14 @@ public sealed class PayrollExports(CompanyClock clock)
 
     // ── Salary slip PDF (reportlab canvas, A4, coordinates from the bottom as Python draws them) ──
 
-    private static readonly XColor Navy = XColor.FromArgb(0x1a, 0x23, 0x7e);
+    private static readonly XColor Ink = XColor.FromArgb(0x16, 0x16, 0x16);
 
     /// <summary>download_slip_pdf.</summary>
     public byte[] SlipPdf(SlipPrint s, Func<double, int, string> money)
     {
         PayrollFonts.EnsureRegistered();
         var doc = new PdfDocument();
-        doc.Info.Title = $"Salary Slip - {s.Month}/{s.Year}";
+        doc.Info.Title = $"Salary Slip - {new DateOnly(s.Year, s.Month, 1).ToString("MMMM yyyy", Inv)}";
         const double pw = 595.2755905511812, ph = 841.8897637795277, margin = 50, colMid = pw / 2;
         var page = doc.AddPage();
         page.Width = XUnit.FromPoint(pw);
@@ -257,9 +257,9 @@ public sealed class PayrollExports(CompanyClock clock)
         }
 
         // Header
-        Text(s.CompanyName, F(20, true), Navy, pw / 2, ph - 40, XStringFormats.BaseLineCenter);
-        Text($"Salary Slip - {s.Month}/{s.Year}", F(11), XColors.Black, pw / 2, ph - 58, XStringFormats.BaseLineCenter);
-        g.DrawLine(new XPen(Navy, 2), margin, 65, pw - margin, 65);
+        Text(s.CompanyName, F(20, true), Ink, pw / 2, ph - 40, XStringFormats.BaseLineCenter);
+        Text($"Salary Slip - {new DateOnly(s.Year, s.Month, 1).ToString("MMMM yyyy", Inv)}", F(11), XColors.Black, pw / 2, ph - 58, XStringFormats.BaseLineCenter);
+        g.DrawLine(new XPen(Ink, 2), margin, 65, pw - margin, 65);
 
         // Employee
         double y = ph - 88;
@@ -273,23 +273,23 @@ public sealed class PayrollExports(CompanyClock clock)
         Text($"CNIC: {(string.IsNullOrEmpty(s.Cnic) ? "-" : s.Cnic)}", body, XColors.Black, margin, y);
         y -= 22;
 
-        Text("Earnings", F(11, true), Navy, margin, y);
-        Text("Deductions", F(11, true), Navy, colMid + 10, y);
+        Text("Earnings", F(11, true), Ink, margin, y);
+        Text("Deductions", F(11, true), Ink, colMid + 10, y);
         y -= 16;
 
         var earnings = new List<(string, double)> { ("Basic Salary", s.BasicSalary) };
         earnings.AddRange(s.Components.Allowances.Where(kv => kv.Value != 0).Select(kv => (kv.Key, kv.Value)));
         var deductions = s.Components.Deductions.Where(kv => kv.Value != 0).Select(kv => (kv.Key, kv.Value)).ToList();
         int maxRows = Math.Max(Math.Max(earnings.Count, deductions.Count), 0);
-        var shade = new XSolidBrush(XColor.FromArgb(0xf0, 0xf4, 0xff));
+        var shade = new XSolidBrush(XColor.FromArgb(0xf7, 0xf7, 0xf5));
         for (int i = 0; i < maxRows; i++)
         {
             if (y < 150)
             {
                 NewPage();
                 y = ph - 60;
-                Text("Earnings (contd.)", F(11, true), Navy, margin, y);
-                Text("Deductions (contd.)", F(11, true), Navy, colMid + 10, y);
+                Text("Earnings (contd.)", F(11, true), Ink, margin, y);
+                Text("Deductions (contd.)", F(11, true), Ink, colMid + 10, y);
                 y -= 16;
             }
             var fill = i % 2 == 1 ? shade : XBrushes.White;
@@ -315,7 +315,7 @@ public sealed class PayrollExports(CompanyClock clock)
             NewPage();
             y = ph - 60;
         }
-        g.DrawLine(new XPen(Navy, 1), margin, ph - y, pw - margin, ph - y);
+        g.DrawLine(new XPen(Ink, 1), margin, ph - y, pw - margin, ph - y);
         var bold10 = F(10, true);
         Text("Total Earnings", bold10, XColors.Black, margin, y - 14);
         Text($"Rs. {money(s.GrossPay, 2)}", bold10, XColors.Black, colMid - 10, y - 14, XStringFormats.BaseLineRight);
@@ -325,12 +325,10 @@ public sealed class PayrollExports(CompanyClock clock)
 
         // Net pay box
         double boxY = y - 50;
-        var green = XColor.FromArgb(0x1b, 0x5e, 0x20);
-        g.DrawRoundedRectangle(new XPen(green, 2), new XSolidBrush(XColor.FromArgb(0xe8, 0xf5, 0xe9)),
-                               margin, ph - boxY - 48, pw - 2 * margin, 48, 12, 12);
-        Text($"Net Payable: Rs. {money(s.NetPay, 0)}", F(14, true), green, margin + 12, boxY + 16);
+        g.DrawRectangle(new XPen(Ink, 1), new XSolidBrush(XColor.FromArgb(0xf5, 0xf5, 0xf3)), margin, ph - boxY - 48, pw - 2 * margin, 48);
+        Text($"Net Payable: Rs. {money(s.NetPay, 0)}", F(14, true), Ink, margin + 12, boxY + 16);
         string words = NumToWords((long)Py.Round(s.NetPay, 0));
-        Text($"(Rupees {words})", F(9), green, pw - margin - 12, boxY + 18, XStringFormats.BaseLineRight);
+        Text($"(Rupees {words})", F(9), Ink, pw - margin - 12, boxY + 18, XStringFormats.BaseLineRight);
         y = boxY - 20;
 
         // Footer

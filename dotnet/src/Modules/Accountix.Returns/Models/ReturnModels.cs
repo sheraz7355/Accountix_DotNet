@@ -6,7 +6,8 @@ public enum ReturnSide { Sales, Purchase }
 public sealed class ReturnFormModel
 {
     public sealed record InvoiceOption(int Id, string Number, string? PartyName, DateTime? Date);
-    public sealed record SavedItem(int? ProductId, decimal? CurrentReturnQty);
+    public sealed record SavedItem(int? ProductId, decimal? CurrentReturnQty, decimal Discount = 0, decimal Tax = 0, decimal Net = 0);
+    public sealed record SavedTotals(decimal Gross, decimal Discount, decimal Charges, decimal Tax, decimal Wht, decimal Net);
 
     public ReturnSide Side { get; init; }
     public int? Id { get; set; }
@@ -22,6 +23,7 @@ public sealed class ReturnFormModel
     public string? ApproverName { get; set; }
     public DateTime? ApprovedAt { get; set; }
     public IReadOnlyList<SavedItem> Items { get; set; } = [];
+    public SavedTotals? Saved { get; set; }
     public IReadOnlyList<InvoiceOption> Invoices { get; set; } = [];
 
     public bool IsSales => Side == ReturnSide.Sales;
@@ -54,6 +56,13 @@ public sealed class ReturnFormModel
             sb.Append("    }\n");
         }
         sb.Append("    recalc();\n");
+        if (IsApproved && Saved is { } t)   // what was posted, not a fresh calculation
+            sb.Append("    showSavedReturn(").Append(System.Text.Json.JsonSerializer.Serialize(new
+            {
+                gross = t.Gross, discount = t.Discount, charges = t.Charges, tax = t.Tax, wht = t.Wht, net = t.Net,
+                lines = Items.Where(i => i.ProductId is not null).GroupBy(i => i.ProductId!.Value)
+                    .ToDictionary(g => g.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), g => new { discount = g.First().Discount, tax = g.First().Tax, net = g.First().Net }),
+            })).Append(");\n");
         sb.Append("  }");
         return sb.ToString();
     }

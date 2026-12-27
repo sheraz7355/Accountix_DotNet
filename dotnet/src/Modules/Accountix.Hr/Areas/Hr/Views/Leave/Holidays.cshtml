@@ -27,7 +27,7 @@
                     <td>@Py.Date(h.HolidayDate)</td>
                     <td>@h.Name</td>
                     <td>@(string.IsNullOrEmpty(h.Department) ? "All" : h.Department)</td>
-                    <td>@if (h.IsRecurring == true) {<text>&#10004;</text>}</td>
+                    <td>@if (h.IsRecurring == true) {<text>Yearly</text>}</td>
                 </tr>
                 }
                 @if (Model.Count == 0)

@@ -7,12 +7,15 @@
 }
 <div class="page-header">
     <h1>Salary Slip</h1>
-    <a href="/compensation/slip/@s.Id/pdf" class="btn btn-primary">Download PDF</a>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="/compensation/slip/@s.Id/pdf?inline=1" target="_blank" class="btn btn-primary">Print</a>
+        <a href="/compensation/slip/@s.Id/pdf" class="btn btn-outline">Download PDF</a>
+    </div>
 </div>
 <div class="card" style="max-width:700px;">
     <div style="text-align:center;margin-bottom:20px;border-bottom:2px solid var(--ledger);padding-bottom:12px;">
         <h2 style="color:var(--ledger);margin:0;">@(string.IsNullOrEmpty(Model.CompanyName) ? "Salary Slip" : Model.CompanyName)</h2>
-        <p style="font-size:13px;color:var(--muted);margin:4px 0 0;">Salary Slip - @p.Month/@p.Year</p>
+        <p style="font-size:13px;color:var(--muted);margin:4px 0 0;">Salary Slip - @(new DateOnly(p.Year, p.Month, 1).ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture))</p>
     </div>
     @* Scrolls inside its own box on a phone (the Python template let it push the page sideways at 320px). *@
     <div style="overflow-x:auto;max-width:100%;">

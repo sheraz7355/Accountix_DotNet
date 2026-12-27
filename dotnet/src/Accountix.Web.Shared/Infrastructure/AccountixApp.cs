@@ -45,6 +45,8 @@ public static class AccountixApp
             .AddInterceptors(sp.GetServices<IInterceptor>()));
         s.AddScoped<AccessService>();
         s.AddScoped<ServerSessions>();
+        s.AddHttpContextAccessor();
+        s.AddScoped<Letterheads>();
         s.AddScoped<CompanyClock>();
 
         // Stand-ins first, so a module that owns a shared service replaces its stub.
@@ -99,6 +101,19 @@ public static class AccountixApp
         // Deployed hosts only (ProductionSetup.AddProduction): request log, HSTS, compression.
         ProductionSetup.UseEdge(app);
         app.UseMiddleware<SecurityHeadersMiddleware>();
+        // A report's Print button opens its own PDF: ?inline=1 shows the file in the browser instead of saving it.
+        app.Use((http, next) =>
+        {
+            if (http.Request.Query["inline"] == "1")
+                http.Response.OnStarting(() =>
+                {
+                    var h = http.Response.Headers;
+                    if (http.Response.ContentType == "application/pdf" && h.ContentDisposition.ToString() is { } d && d.StartsWith("attachment", StringComparison.Ordinal))
+                        h.ContentDisposition = "inline" + d["attachment".Length..];
+                    return Task.CompletedTask;
+                });
+            return next(http);
+        });
         // /static: the CSS/JS every page links, from src/Accountix.Web.Shared/static, which the
         // build copies next to the binaries of the host, every test host and the publish output.
         if (StaticFolder(app.Environment.ContentRootPath) is { } staticDir)

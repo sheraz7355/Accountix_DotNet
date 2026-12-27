@@ -323,6 +323,25 @@ public sealed class FinanceData(AccountixDbContext db)
         return output;
     }
 
+    /// <summary>P&amp;L movements of a window per calendar month in ONE query: {(year, month): {account_id: (dr, cr)}}.</summary>
+    public async Task<Dictionary<(int Year, int Month), Dictionary<int, (decimal Dr, decimal Cr)>>> PlByMonthAsync(DateOnly from, DateOnly to,
+        CancellationToken ct = default)
+    {
+        var chart = await ChartAsync(ct);
+        var sums = await db.Set<GlDailyBalance>().AsNoTracking().Where(g => g.Day >= from && g.Day <= to)
+            .GroupBy(g => new { g.Day.Year, g.Day.Month, g.AccountId })
+            .Select(g => new { g.Key.Year, g.Key.Month, g.Key.AccountId, Dr = g.Sum(x => x.Debit), Cr = g.Sum(x => x.Credit) })
+            .ToListAsync(ct);
+        var output = new Dictionary<(int, int), Dictionary<int, (decimal, decimal)>>();
+        foreach (var s in sums)
+        {
+            if (!chart.ById.TryGetValue(s.AccountId, out var a) || !PlTypes.Contains(a.Type)) continue;
+            var key = (s.Year, s.Month);
+            (output.TryGetValue(key, out var d) ? d : output[key] = [])[s.AccountId] = (s.Dr, s.Cr);
+        }
+        return output;
+    }
+
     /// <summary>_pl_rows: the sectioned P&amp;L per the structure; returns (rows, net profit).</summary>
     public async Task<(List<PlRow> Rows, decimal Net)> PlRowsAsync(DateOnly? from, DateOnly? to,
         IReadOnlyCollection<int>? labelIds = null, CancellationToken ct = default) =>

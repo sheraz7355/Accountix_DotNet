@@ -186,47 +186,7 @@ public sealed class InvoicePrint(AccountixDbContext db, DocSettings settings, IE
 
     private static string Date(DateTime? d) => d?.ToString("dd-MMM-yyyy", Inv) ?? "";
 
-    /// <summary>f"{x}" of a Money value (a float), or "None".</summary>
-    private static string PyStr(decimal? d) => d is null ? "None" : Py.Repr(Py.F(d));
-
-    private static string Fallback(string kind, string? voucherNumber, DateTime? date, decimal? total, decimal? paid,
-                                   string partyName, IEnumerable<(string? Desc, decimal? Qty, decimal? Price, double Amount)> items,
-                                   CompanyInfo company, string? nf)
-    {
-        var rows = new StringBuilder();
-        int i = 0;
-        foreach (var it in items)
-        {
-            i++;
-            rows.Append($"<tr><td>{i}</td><td>{E(it.Desc)}</td>")
-                .Append($"<td style='text-align:right'>{(it.Qty is decimal q && q != 0 ? Py.Repr(Py.F(q)) : "0")}</td>")
-                .Append($"<td style='text-align:right'>{Money(Py.F(it.Price), nf)}</td>")
-                .Append($"<td style='text-align:right'>{Money(it.Amount, nf)}</td></tr>");
-        }
-        double t = Py.F(total), p = Py.F(paid);
-        return "<div style='font-family:Inter,Arial,sans-serif;max-width:750px;margin:0 auto;padding:24px;'>" +
-               $"<h2 style='text-align:center;margin:0'>{E(company.CompanyName)}</h2>" +
-               $"<h3 style='text-align:center;margin:6px 0 16px'>{E(kind)} — {E(voucherNumber)}</h3>" +
-               $"<p><strong>{E(partyName)}:</strong> {Date(date)}</p>" +
-               "<table style='width:100%;border-collapse:collapse;font-size:12px'>" +
-               "<thead><tr><th>#</th><th>Description</th><th style='text-align:right'>Qty</th><th style='text-align:right'>Rate</th>" +
-               "<th style='text-align:right'>Amount</th></tr></thead>" +
-               $"<tbody>{rows}</tbody>" +
-               "<tfoot><tr><td colspan='4' style='text-align:right'><strong>Total:</strong></td>" +
-               $"<td style='text-align:right'><strong>{Money(t, nf)}</strong></td></tr>" +
-               $"<tr><td colspan='4' style='text-align:right'>Paid:</td><td style='text-align:right'>{Money(p, nf)}</td></tr>" +
-               $"<tr><td colspan='4' style='text-align:right'>Balance:</td><td style='text-align:right'>{Money(t - p, nf)}</td></tr>" +
-               "</tfoot></table></div>";
-    }
-
-    private static double FallbackAmount(decimal? after, decimal? before, decimal? qty, decimal? price)
-    {
-        double a = Py.F(after);
-        if (a != 0) return a;
-        double b = Py.F(before);
-        if (b != 0) return b;
-        return Py.F(qty) * Py.F(price);
-    }
+    private static string Qty(decimal? d) => PrintText.Cell(d ?? 0m, PrintKind.Quantity, "en");
 
     private static List<KeyValuePair<string, string?>> CompanyCtx(CompanyInfo c) =>
     [
@@ -256,8 +216,13 @@ public sealed class InvoicePrint(AccountixDbContext db, DocSettings settings, IE
     public async Task<string> SalesAsync(InvInvoice invoice, CancellationToken ct, IReadOnlyList<InvInvoiceItem>? items = null,
                                          IReadOnlyDictionary<int, InvProduct>? products = null, IReadOnlyList<AdditionalCharge>? charges = null,
                                          InvoiceTemplate? template = null, bool templateGiven = false, CompanyInfo? company = null,
-                                         string? numberFormat = null)
+                                         string? numberFormat = null, decimal? returned = null)
     {
+        var chosen = templateGiven ? template : await TemplateForAsync("sales", ct);
+        company ??= await CompanyAsync(ct);
+        if (InvoicePaper.IsDesigned(chosen))
+            return PaperHtml.Render(await SalesDocAsync(invoice, ct, items, products, charges, chosen, templateGiven: true, company, numberFormat, returned));
+        (template, templateGiven) = (chosen, true);
         string html = await SalesBodyAsync(invoice, ct, items, products, charges, template, templateGiven, company, numberFormat);
         foreach (var block in blocks ?? [])
         {
@@ -268,6 +233,52 @@ public sealed class InvoicePrint(AccountixDbContext db, DocSettings settings, IE
             html = html.Insert(end, extra);
         }
         return html;
+    }
+
+    /// <summary>The invoice as the shared document: what the preview, the PDF and the workbook are drawn from.</summary>
+    public async Task<PrintDoc> SalesDocAsync(InvInvoice invoice, CancellationToken ct, IReadOnlyList<InvInvoiceItem>? items = null,
+                                              IReadOnlyDictionary<int, InvProduct>? products = null, IReadOnlyList<AdditionalCharge>? charges = null,
+                                              InvoiceTemplate? template = null, bool templateGiven = false, CompanyInfo? company = null,
+                                              string? numberFormat = null, decimal? returned = null)
+    {
+        if (!templateGiven) template = await TemplateForAsync("sales", ct);
+        company ??= await CompanyAsync(ct);
+        items ??= await db.Set<InvInvoiceItem>().AsNoTracking().Where(i => i.InvoiceId == invoice.Id).OrderBy(i => i.Id).ToListAsync(ct);
+        products ??= await ProductsAsync(items.Select(i => i.ProductId), ct);
+        charges ??= await db.Set<AdditionalCharge>().AsNoTracking().Where(c => c.DocType == "SI" && c.DocId == invoice.Id).OrderBy(c => c.Id).ToListAsync(ct);
+        var customer = invoice.Customer ?? await db.Set<InvCustomer>().AsNoTracking().FirstOrDefaultAsync(c => c.Id == invoice.CustomerId, ct);
+        var marks = new List<PrintMark>();
+        foreach (var block in blocks ?? [])
+            if (await block.MarkAsync(invoice.Id, ct) is { } mark) marks.Add(mark);
+        returned ??= (await ReturnedAsync("sales", [invoice.Id], ct)).GetValueOrDefault(invoice.Id);
+        return InvoicePaper.Sales(invoice, customer, items, products, charges, company, template, numberFormat ?? company.NumberFormat ?? "en", marks, returned.Value);
+    }
+
+    /// <summary>The purchase invoice as the shared document.</summary>
+    public async Task<PrintDoc> PurchaseDocAsync(InvPurchaseInvoice invoice, CancellationToken ct, IReadOnlyList<InvPurchaseInvoiceItem>? items = null,
+                                                 IReadOnlyDictionary<int, InvProduct>? products = null, InvoiceTemplate? template = null,
+                                                 bool templateGiven = false, CompanyInfo? company = null, string? numberFormat = null, decimal? returned = null)
+    {
+        if (!templateGiven) template = await TemplateForAsync("purchase", ct);
+        company ??= await CompanyAsync(ct);
+        items ??= await db.Set<InvPurchaseInvoiceItem>().AsNoTracking().Where(i => i.InvoiceId == invoice.Id).OrderBy(i => i.Id).ToListAsync(ct);
+        products ??= await ProductsAsync(items.Select(i => i.ProductId), ct);
+        var supplier = invoice.Supplier ?? await db.Set<InvSupplier>().AsNoTracking().FirstOrDefaultAsync(s => s.Id == invoice.SupplierId, ct);
+        returned ??= (await ReturnedAsync("purchase", [invoice.Id], ct)).GetValueOrDefault(invoice.Id);
+        return InvoicePaper.Purchase(invoice, supplier, items, products, company, template, numberFormat ?? company.NumberFormat ?? "en", returned.Value);
+    }
+
+    /// <summary>What approved returns have credited, per invoice.</summary>
+    public async Task<Dictionary<int, decimal>> ReturnedAsync(string side, IReadOnlyCollection<int> ids, CancellationToken ct) => side == "sales"
+        ? await db.Set<InvSalesReturn>().AsNoTracking().Where(r => r.Status == "approved" && ids.Contains(r.OriginalInvoiceId))
+            .GroupBy(r => r.OriginalInvoiceId).Select(g => new { g.Key, Sum = g.Sum(r => r.NetReturnAmount ?? 0) }).ToDictionaryAsync(x => x.Key, x => x.Sum, ct)
+        : await db.Set<InvPurchaseReturn>().AsNoTracking().Where(r => r.Status == "approved" && ids.Contains(r.OriginalInvoiceId))
+            .GroupBy(r => r.OriginalInvoiceId).Select(g => new { g.Key, Sum = g.Sum(r => r.NetReturnAmount ?? 0) }).ToDictionaryAsync(x => x.Key, x => x.Sum, ct);
+
+    private async Task<Dictionary<int, InvProduct>> ProductsAsync(IEnumerable<int?> ids, CancellationToken ct)
+    {
+        var pids = ids.Where(p => p != null).Select(p => p!.Value).Distinct().ToList();
+        return await db.Set<InvProduct>().AsNoTracking().Where(p => pids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
     }
 
     /// <summary>Before printing many: what the added blocks need, in one go.</summary>
@@ -296,10 +307,7 @@ public sealed class InvoicePrint(AccountixDbContext db, DocSettings settings, IE
             products = await db.Set<InvProduct>().AsNoTracking().Where(p => pids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
         }
         var customer = invoice.Customer ?? await db.Set<InvCustomer>().AsNoTracking().FirstOrDefaultAsync(c => c.Id == invoice.CustomerId, ct);
-        if (tpl is null)
-            return Fallback("Sales Invoice", invoice.VoucherNumber, invoice.InvoiceDate, invoice.TotalAmount, invoice.PaidAmount,
-                customer?.Name ?? "", items.Select(it => (it.Description, it.Quantity, it.UnitPrice,
-                    FallbackAmount(it.TotalAfterDiscount, it.TotalBeforeDiscount, it.Quantity, it.UnitPrice))), company, nf);
+        ArgumentNullException.ThrowIfNull(tpl);
         charges ??= await db.Set<AdditionalCharge>().AsNoTracking().Where(c => c.DocType == "SI" && c.DocId == invoice.Id).OrderBy(c => c.Id).ToListAsync(ct);
 
         var topts = InvoiceTemplates.Options(tpl.Type, tpl.OptionsJson);
@@ -312,7 +320,6 @@ public sealed class InvoicePrint(AccountixDbContext db, DocSettings settings, IE
         string tdc = tds + "text-align:center;", tdr = tds + "text-align:right;";
 
         double totQty = 0, totDisc = 0, totExcl = 0, totDel = 0, totInst = 0, totTax = 0, totIncl = 0, totLine = 0;
-        bool qtyIsFloat = false;
         var rows = new StringBuilder();
         int i = 0;
         foreach (var it in items)
@@ -321,14 +328,13 @@ public sealed class InvoicePrint(AccountixDbContext db, DocSettings settings, IE
             products.TryGetValue(it.ProductId ?? 0, out var product);
             double da = Py.F(it.DiscountAmount), tp = Py.F(it.SalesTaxPct), lineTotal = Py.F(it.TotalBeforeDiscount);
             double amtExcl = lineTotal - da, taxAmt = amtExcl * tp / 100, amtIncl = amtExcl + taxAmt;
-            if (Py.F(it.Quantity) != 0) qtyIsFloat = true;
             totQty += Py.F(it.Quantity); totDisc += da; totExcl += amtExcl; totDel += Py.F(it.Delivery); totInst += Py.F(it.Installation);
             totTax += taxAmt; totIncl += amtIncl; totLine += lineTotal;
             var c = new StringBuilder();
             c.Append($"<td style='{tdc}'>{i}</td>")
              .Append($"<td style='{tds}'>{(product is not null ? E(product.Sku) : "")}</td>")
              .Append($"<td class='inv-desc' style='{tds}white-space:normal;'>{E(it.Description)}</td>")
-             .Append($"<td style='{tdc}'>{PyStr(it.Quantity)}</td>")
+             .Append($"<td style='{tdc}'>{Qty(it.Quantity)}</td>")
              .Append($"<td style='{tdc}'>{E(it.Unit)}</td>")
              .Append($"<td style='{tdr}'>{Money(Py.F(it.UnitPrice), nf)}</td>");
             if (showDisc)
@@ -360,7 +366,7 @@ public sealed class InvoicePrint(AccountixDbContext db, DocSettings settings, IE
         foot.Append($"<td style='{tdsB};text-align:center;'></td>")
             .Append($"<td style='{tdsB}'></td>")
             .Append($"<td class='inv-desc' style='{tdsB}'>Total</td>")
-            .Append($"<td style='{tdsB};text-align:center;'>{(qtyIsFloat ? Py.Repr(totQty) : "0")}</td>")
+            .Append($"<td style='{tdsB};text-align:center;'>{Qty((decimal)totQty)}</td>")
             .Append($"<td style='{tdsB}'></td>")
             .Append($"<td style='{tdrB}'></td>");
         if (showDisc) { foot.Append($"<td style='{tdrB}'></td>"); foot.Append($"<td style='{tdrB}'>{Money(totDisc, nf)}</td>"); }
@@ -428,9 +434,11 @@ public sealed class InvoicePrint(AccountixDbContext db, DocSettings settings, IE
     /// <summary>render_purchase_print_html: the full print for one purchase invoice.</summary>
     public async Task<string> PurchaseAsync(InvPurchaseInvoice invoice, CancellationToken ct, IReadOnlyList<InvPurchaseInvoiceItem>? items = null,
                                             IReadOnlyDictionary<int, InvProduct>? products = null, InvoiceTemplate? template = null,
-                                            bool templateGiven = false, CompanyInfo? company = null, string? numberFormat = null)
+                                            bool templateGiven = false, CompanyInfo? company = null, string? numberFormat = null, decimal? returned = null)
     {
         var tpl = templateGiven ? template : await TemplateForAsync("purchase", ct);
+        if (InvoicePaper.IsDesigned(tpl))
+            return PaperHtml.Render(await PurchaseDocAsync(invoice, ct, items, products, tpl, templateGiven: true, company, numberFormat, returned));
         company ??= await CompanyAsync(ct);
         string? nf = numberFormat ?? company.NumberFormat ?? "en";
         items ??= await db.Set<InvPurchaseInvoiceItem>().AsNoTracking().Where(i => i.InvoiceId == invoice.Id).OrderBy(i => i.Id).ToListAsync(ct);
@@ -440,10 +448,7 @@ public sealed class InvoicePrint(AccountixDbContext db, DocSettings settings, IE
             products = await db.Set<InvProduct>().AsNoTracking().Where(p => pids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
         }
         var supplier = invoice.Supplier ?? await db.Set<InvSupplier>().AsNoTracking().FirstOrDefaultAsync(s => s.Id == invoice.SupplierId, ct);
-        if (tpl is null)
-            return Fallback("Purchase Invoice", invoice.VoucherNumber, invoice.InvoiceDate, invoice.TotalAmount, invoice.PaidAmount,
-                supplier?.Name ?? "", items.Select(it => (it.Description, it.Quantity, it.UnitPrice,
-                    FallbackAmount(it.TotalAfterDiscount, it.TotalBeforeDiscount, it.Quantity, it.UnitPrice))), company, nf);
+        ArgumentNullException.ThrowIfNull(tpl);
 
         var topts = InvoiceTemplates.Options(tpl.Type, tpl.OptionsJson);
         bool showDisc = invoice.DiscountMode == "individual" && InvoiceTemplates.Str(topts, "discount_display") == "per_line";
@@ -455,7 +460,6 @@ public sealed class InvoicePrint(AccountixDbContext db, DocSettings settings, IE
         string tdc = tds + "text-align:center;", tdr = tds + "text-align:right;";
 
         double totQty = 0, totDisc = 0, totExcl = 0, totComm = 0, totFr = 0, totLd = 0, totTax = 0, totIncl = 0, totLine = 0;
-        bool qtyIsFloat = false;
         var rows = new StringBuilder();
         int i = 0;
         foreach (var it in items)
@@ -464,14 +468,13 @@ public sealed class InvoicePrint(AccountixDbContext db, DocSettings settings, IE
             products.TryGetValue(it.ProductId ?? 0, out var product);
             double da = Py.F(it.DiscountAmount), tp = Py.F(it.SalesTaxPct), lineTotal = Py.F(it.TotalBeforeDiscount);
             double amtExcl = lineTotal - da, taxAmt = amtExcl * tp / 100, amtIncl = amtExcl + taxAmt;
-            if (Py.F(it.Quantity) != 0) qtyIsFloat = true;
             totQty += Py.F(it.Quantity); totDisc += da; totExcl += amtExcl; totComm += Py.F(it.Commission); totFr += Py.F(it.Freight);
             totLd += Py.F(it.LoadingUnloading); totTax += taxAmt; totIncl += amtIncl; totLine += lineTotal;
             var c = new StringBuilder();
             c.Append($"<td style='{tdc}'>{i}</td>")
              .Append($"<td style='{tds}'>{(product is not null ? E(product.Sku) : "")}</td>")
              .Append($"<td class='inv-desc' style='{tds}white-space:normal;'>{E(it.Description)}</td>")
-             .Append($"<td style='{tdc}'>{PyStr(it.Quantity)}</td>")
+             .Append($"<td style='{tdc}'>{Qty(it.Quantity)}</td>")
              .Append($"<td style='{tdc}'>{E(it.Unit)}</td>")
              .Append($"<td style='{tdr}'>{Money(Py.F(it.UnitPrice), nf)}</td>");
             if (showDisc)
@@ -502,7 +505,7 @@ public sealed class InvoicePrint(AccountixDbContext db, DocSettings settings, IE
         foot.Append($"<td style='{tdsB};text-align:center;'></td>")
             .Append($"<td style='{tdsB}'></td>")
             .Append($"<td class='inv-desc' style='{tdsB}'>Total</td>")
-            .Append($"<td style='{tdsB};text-align:center;'>{(qtyIsFloat ? Py.Repr(totQty) : "0")}</td>")
+            .Append($"<td style='{tdsB};text-align:center;'>{Qty((decimal)totQty)}</td>")
             .Append($"<td style='{tdsB}'></td>")
             .Append($"<td style='{tdrB}'></td>");
         if (showDisc) { foot.Append($"<td style='{tdrB}'></td>"); foot.Append($"<td style='{tdrB}'>{Money(totDisc, nf)}</td>"); }

@@ -5,7 +5,7 @@ namespace Accountix.Finance.Services;
 
 /// <summary>
 /// Draws a report table straight onto PDF pages (PdfSharp), the layout build_pdf
-/// gives every export: centred heading block, a slate header row repeated on every
+/// gives every export: heading block, a header row repeated on every
 /// page, row bands by kind (section / total / subtotal / grand / spacer / plain),
 /// and a footer rule with "company · title", the generated line and "Page X of Y".
 /// Linear in the number of rows: no layout engine, one pass, then the footers.
@@ -32,6 +32,9 @@ internal sealed class PdfTableWriter : IDisposable
         _doc.Info.Author = author;
         NewPage();
     }
+
+    /// <summary>The table width of an upright A4 page.</summary>
+    public const double PortraitWidth = (210 - 20) * Mm;
 
     public double ContentWidth => _pageW - 2 * _left;
 
@@ -66,13 +69,12 @@ internal sealed class PdfTableWriter : IDisposable
         _y = _top;
     }
 
-    /// <summary>A centred heading line (company, title, period, filters).</summary>
+    /// <summary>A heading line (company, title, period, filters).</summary>
     public void Heading(string text, double size, bool bold, string color, double after = 0)
     {
         foreach (string line in Wrap(text, ContentWidth, size, bold, false))
         {
-            double w = Width(line, size, bold);
-            _g!.DrawString(line, Font(size, bold), new XSolidBrush(Color(color)), _left + (ContentWidth - w) / 2, _y, XStringFormats.TopLeft);
+            _g!.DrawString(line, Font(size, bold), new XSolidBrush(Color(color)), _left, _y, XStringFormats.TopLeft);
             _y += LineHeight(size);
         }
         _y += after;
@@ -80,7 +82,7 @@ internal sealed class PdfTableWriter : IDisposable
 
     public void Space(double points) => _y += points;
 
-    /// <summary>Greedy word wrap within a width; explicit newlines kept; a word wider than the cell stays whole.</summary>
+    /// <summary>Greedy word wrap within a width; explicit newlines kept; a word wider than the cell is cut.</summary>
     private List<string> Wrap(string text, double width, double size, bool bold, bool mono)
     {
         var lines = new List<string>();
@@ -100,6 +102,15 @@ internal sealed class PdfTableWriter : IDisposable
             }
             lines.Add(cur);
         }
+        // A word wider than its cell is cut, never drawn over the next column.
+        for (int i = 0; i < lines.Count; i++)
+            if (lines[i].Length > 1 && Width(lines[i], size, bold, mono) > width + 0.5)
+            {
+                int k = lines[i].Length - 1;
+                while (k > 1 && Width(lines[i][..k], size, bold, mono) > width) k--;
+                lines.Insert(i + 1, lines[i][k..]);
+                lines[i] = lines[i][..k];
+            }
         return lines;
     }
 
@@ -107,7 +118,7 @@ internal sealed class PdfTableWriter : IDisposable
 
     /// <summary>The table: header row (repeated on every page) and the body rows with their bands.</summary>
     public void Table(IReadOnlyList<string> headers, IReadOnlyList<List<string>> body, IReadOnlyList<string> kinds, double[] widths,
-                      double baseFont, double headFont, double padX, ISet<int> numericCols, int? monoCol, int? indentCol,
+                      double baseFont, double headFont, double padX, ISet<int> numericCols, int? indentCol,
                       IReadOnlySet<int> boldRows, Func<string, int, List<string>, Style> styleFor)
     {
         int ncols = widths.Length;
@@ -116,26 +127,29 @@ internal sealed class PdfTableWriter : IDisposable
         xs[0] = _left;
         for (int i = 0; i < ncols; i++) xs[i + 1] = xs[i] + widths[i];
         double pad = baseFont >= 7 ? 4 : 2;
-        var white = new XSolidBrush(XColors.White);
+        var ink = new XSolidBrush(Color("161616"));
+        var rule = new XPen(Color("161616"), 0.8);
 
         // Header lines are the same on every page.
         var headLines = headers.Select((h, ci) => Wrap(h, widths[ci] - 2 * padX, headFont, true, false)).ToList();
         double headH = 2 * pad + headLines.Max(l => l.Count) * LineHeight(headFont);
         void Header()
         {
-            _g!.DrawRectangle(new XSolidBrush(Color("1E293B")), _left, _y, tableW, headH);
+            _g!.DrawRectangle(new XSolidBrush(Color("ECECEA")), _left, _y, tableW, headH);
             for (int ci = 0; ci < ncols; ci++)
             {
                 var lines = headLines[ci];
-                double ty = _y + (headH - lines.Count * LineHeight(headFont)) / 2;
+                double ty = _y + headH - pad - lines.Count * LineHeight(headFont);
                 foreach (string line in lines)
                 {
                     double w = Width(line, headFont, true);
-                    _g.DrawString(line, Font(headFont, true), white, xs[ci] + (widths[ci] - w) / 2, ty, XStringFormats.TopLeft);
+                    _g.DrawString(line, Font(headFont, true), ink, numericCols.Contains(ci) ? xs[ci + 1] - padX - w : xs[ci] + padX, ty, XStringFormats.TopLeft);
                     ty += LineHeight(headFont);
                 }
             }
+            _g.DrawLine(rule, _left, _y, _left + tableW, _y);
             _y += headH;
+            _g.DrawLine(rule, _left, _y, _left + tableW, _y);
         }
         Header();
 
@@ -145,17 +159,16 @@ internal sealed class PdfTableWriter : IDisposable
             var cells = body[ri];
             var st = styleFor(kind, ri, cells);
             bool bold = st.Bold || boldRows.Contains(ri);
-            string? fill = boldRows.Contains(ri) ? "E8EEF5" : st.Fill;
+            string? fill = boldRows.Contains(ri) ? "F5F5F3" : st.Fill;
             bool section = kind == "section";
             var cellLines = new List<string>[ncols];
             int maxLines = 1;
             for (int ci = 0; ci < ncols; ci++)
             {
                 if (section && ci > 0) { cellLines[ci] = []; continue; }
-                bool mono = kind == "account" && monoCol == ci;
                 double indent = kind == "account" && indentCol == ci ? 10 : 0;
                 double avail = (section ? tableW : widths[ci]) - 2 * padX - indent;
-                cellLines[ci] = cells[ci].Length == 0 ? [] : Wrap(cells[ci], avail, baseFont, bold, mono);
+                cellLines[ci] = cells[ci].Length == 0 ? [] : Wrap(cells[ci], avail, baseFont, bold, false);
                 maxLines = Math.Max(maxLines, cellLines[ci].Count);
             }
             double rowH = 2 * pad + maxLines * LineHeight(baseFont);
@@ -171,15 +184,14 @@ internal sealed class PdfTableWriter : IDisposable
             {
                 var lines = cellLines[ci];
                 if (lines.Count == 0) continue;
-                bool mono = kind == "account" && monoCol == ci;
                 double indent = kind == "account" && indentCol == ci ? 10 : 0;
                 double cellLeft = xs[ci] + padX + indent;
                 double cellRight = (section ? xs[ncols] : xs[ci + 1]) - padX;
                 double ty = _y + (rowH - lines.Count * LineHeight(baseFont)) / 2;
-                var font = Font(baseFont, bold, mono);
+                var font = Font(baseFont, bold, false);
                 foreach (string line in lines)
                 {
-                    double x = numericCols.Contains(ci) && !section ? cellRight - Width(line, baseFont, bold, mono) : cellLeft;
+                    double x = numericCols.Contains(ci) && !section ? cellRight - Width(line, baseFont, bold, false) : cellLeft;
                     _g!.DrawString(line, font, brush, x, ty, XStringFormats.TopLeft);
                     ty += LineHeight(baseFont);
                 }

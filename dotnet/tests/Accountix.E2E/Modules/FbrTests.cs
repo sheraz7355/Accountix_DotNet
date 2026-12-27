@@ -116,11 +116,13 @@ public sealed class FbrTests(FullApp app) : IClassFixture<FullApp>
         await ShotAsync(s, "print");
         if (!vp.IsPhone)
         {
-            // On paper (A4 landscape inside 10 mm margins) no column is cut off.
+            // On paper: one upright A4 page, every column inside it, without the buttons.
             await p.EmulateMediaAsync(new() { Media = Media.Print });
-            await p.SetViewportSizeAsync(1047, 720);
-            Assert.True(await p.EvaluateAsync<bool>("() => { const t = document.querySelector('.fbr-sheet table').getBoundingClientRect(); return t.right <= document.documentElement.clientWidth + 1; }"));
-            await Expect(p.Locator(".fbr-bar")).ToBeHiddenAsync();
+            await p.SetViewportSizeAsync(794, 1123);
+            Assert.True(await p.EvaluateAsync<bool>("() => { const t = document.querySelector('.pp-items'), r = t.getBoundingClientRect(); return t.scrollWidth <= t.clientWidth + 1 && r.right <= document.documentElement.clientWidth; }"));
+            await Expect(p.Locator(".pv-bar")).ToBeHiddenAsync();
+            foreach (string fmt in new[] { "pdf", "excel" })
+                Assert.True((await p.APIRequest.GetAsync(new Uri(p.Url).AbsolutePath.Replace("/print", $"/export?fmt={fmt}"))).Ok, fmt);
             await ShotAsync(s, "paper");
             await p.EmulateMediaAsync(new() { Media = Media.Screen });
             await p.SetViewportSizeAsync(vp.Width, vp.Height);

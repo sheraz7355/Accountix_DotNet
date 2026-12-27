@@ -207,6 +207,34 @@ public sealed partial class UiSession : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Presses <paramref name="button"/>, which asks first, and gives back the asking window's yes button
+    /// (static/js/ux.js shows confirm() in the page). The question must contain <paramref name="question"/>.
+    /// </summary>
+    public async Task<ILocator> AskedAsync(ILocator button, string question)
+    {
+        await button.ClickAsync();
+        var ask = Page.Locator("dialog.ux-ask[open]");
+        await Assertions.Expect(ask).ToContainTextAsync(question);
+        Assert.Empty(Dialogs);   // in the page, not the browser's own
+        return ask.Locator("[data-yes]");
+    }
+
+    /// <summary>
+    /// Presses a button that asks first, says yes, and waits for the page that comes back. Lists come back at
+    /// the address they had, so it is the new document that is waited for, not the address.
+    /// </summary>
+    public async Task ConfirmedAsync(ILocator button, string question)
+    {
+        var yes = await AskedAsync(button, question);
+        await Page.EvaluateAsync("() => { window.beforeYes = true; }");
+        await yes.ClickAsync();
+        await Page.WaitForFunctionAsync("() => !window.beforeYes && document.readyState === 'complete'");
+        await SettleAsync();
+        AssertNoProblems($"after \"{question}\"");
+        await AssertFitsAsync();
+    }
+
     /// <summary>Waits for the page's own fetches to finish (network idle), without failing a page that polls.</summary>
     public async Task SettleAsync(int timeoutMs = 10_000)
     {

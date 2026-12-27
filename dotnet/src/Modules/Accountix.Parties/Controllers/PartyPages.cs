@@ -259,6 +259,10 @@ public sealed class PartyPages(AccountixDbContext db, ILedger ledger, CompanyClo
             : [28, 18, 24, 14, 14, 14, 16, 16, 22, 24, 24];
         for (int i = 0; i < widths.Length; i++)
             ws.Column(i + 1).Width = widths[i];
+        var head = ws.Range(1, 1, 1, widths.Length).Style;
+        head.Font.Bold = true;
+        head.Fill.BackgroundColor = XLColor.FromHtml("#ECECEA");
+        ws.SheetView.FreezeRows(1);
         using var ms = new MemoryStream();
         wb.SaveAs(ms);
         return c.File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

@@ -37,9 +37,12 @@ public static class GoldenLines
         return e.EnumerateArray().Select(x => x.GetString()!).ToList();
     }
 
-    /// <summary>.NET's normalised lines against the fixture, failing at the first difference.</summary>
-    public static void Match(string name, IReadOnlyList<string> actual, string? step = null) =>
-        Same(Expected(name, step), Perturb(actual), step is null ? name : $"{name} / {step}");
+    /// <summary>
+    /// .NET's normalised lines against the fixture, failing at the first difference. <paramref name="redesigned"/>
+    /// takes out of Python's lines what the new design left out on purpose (a symbol, never a figure).
+    /// </summary>
+    public static void Match(string name, IReadOnlyList<string> actual, string? step = null, Func<string, string>? redesigned = null) =>
+        Same(redesigned is null ? Expected(name, step) : [.. Expected(name, step).Select(redesigned)], Perturb(actual), step is null ? name : $"{name} / {step}");
 
     /// <summary>The inputs the capture used must be the inputs the test uses (else the fixture is for other steps).</summary>
     public static void SameInputs(string name, object inputs)

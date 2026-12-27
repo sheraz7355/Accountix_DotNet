@@ -18,6 +18,10 @@ public static class ExcelSheets
                 ws.Cell(r + 2, c + 1).Value = samples[r][c];      // text cells, as ws.append() of strings
         for (int c = 0; c < widths.Length; c++)
             ws.Column(c + 1).Width = widths[c];
+        var head = ws.Range(1, 1, 1, headers.Length).Style;
+        head.Font.Bold = true;
+        head.Fill.BackgroundColor = XLColor.FromHtml("#ECECEA");
+        ws.SheetView.FreezeRows(1);
         using var ms = new MemoryStream();
         wb.SaveAs(ms);
         return ms.ToArray();

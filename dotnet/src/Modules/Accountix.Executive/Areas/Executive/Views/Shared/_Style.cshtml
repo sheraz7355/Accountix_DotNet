@@ -10,7 +10,7 @@
   --border:var(--v2-line-2,#ddd9d1); --border-soft:var(--v2-line,#e8e5df);
   --surface-low:var(--v2-hover,#f1efea); --surface-variant:var(--v2-sunk,#ebe8e2);
   --text:var(--v2-ink,#1a1917); --muted:var(--v2-body,#57544e); --light:var(--v2-faint,#ada79d);
-  --primary:var(--v2-ink,#1a1917); --primary-hover:var(--v2-ink-2,#33312d);
+  --primary:var(--v2-accent,#3236c4); --primary-hover:var(--v2-accent-ink,#25289a);
   --primary-light:var(--v2-sunk,#ebe8e2);
   --accent:var(--v2-accent,#2563eb); --accent-light:var(--v2-accent-soft,#eff4fe);
   --danger:var(--v2-neg,#c0392b); --danger-light:var(--v2-neg-bg,#fdecea);
@@ -100,6 +100,7 @@ a.exr-total:hover{border-color:var(--light);background:var(--surface-low)}
 .exr-empty strong{display:block;margin-bottom:5px;color:var(--text);font-size:14px;font-weight:600}
 .exr-empty p{margin:0 auto;max-width:52ch;font-size:12.5px;line-height:1.6}
 .exr-empty .btn{margin-top:14px}
+.exr-table td.exr-empty{padding:40px 16px;text-align:center}
 
 /* ── Dashboard: KPI tiles and CSS-only charts (no chart library, no canvas) ── */
 .exr-band{margin:0 0 12px}
@@ -370,6 +371,7 @@ a.exr-total:hover{border-color:var(--light);background:var(--surface-low)}
   .exr-table tbody tr{padding:12px 14px;border-bottom:1px solid var(--border-soft)}
   .exr-table td{display:flex;align-items:center;justify-content:space-between;gap:14px;
     padding:4px 0;border:0;text-align:right}
+  .exr-table td.exr-empty{display:block;padding:30px 10px}
   .exr-table td::before{content:attr(data-label);color:var(--muted);font-size:11.5px;
     font-weight:500;text-align:left;flex:none}
   /* Picker stacks; tree rows get the sub-accounts switch on its own line. */
@@ -377,7 +379,8 @@ a.exr-total:hover{border-color:var(--light);background:var(--surface-low)}
   .exr-pane-scroll{max-height:none}
   .exr-node{grid-template-columns:auto minmax(0,1fr) auto;row-gap:5px;
     padding-top:10px;padding-bottom:10px}
-  .exr-node-sub{grid-column:2;grid-row:1;align-self:center}
+  .exr-node-check{grid-column:2;grid-row:1}
+  .exr-node-sub{grid-column:2;grid-row:2;padding-left:28px}
   .exr-deep{grid-column:1/-1;justify-self:start;padding-left:30px;min-height:36px}
   .exr-node-check{min-height:36px}
   .exr-pick-via{max-width:42%}

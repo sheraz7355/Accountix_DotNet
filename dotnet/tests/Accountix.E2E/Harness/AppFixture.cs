@@ -79,14 +79,14 @@ public sealed class AccountingApp : AppFixture
 public sealed class FullApp : AppFixture
 {
     protected override string[] Modules => ModuleStatus.InBuild.Where(ModuleStatus.AssemblyPresent).ToArray();
-    protected override int Port => 5317;
+    protected override int Port => E2EEnv.AppPort + 2;
 }
 
 /// <summary>The integrated app on the full-year speed-test database (read-only).</summary>
 public sealed class FullPerfApp : AppFixture
 {
     protected override string[] Modules => ModuleStatus.InBuild.Where(ModuleStatus.AssemblyPresent).ToArray();
-    protected override int Port => 5318;
+    protected override int Port => E2EEnv.AppPort + 3;
     protected override string ConnectionString => Perf.ConnectionString;
 }
 

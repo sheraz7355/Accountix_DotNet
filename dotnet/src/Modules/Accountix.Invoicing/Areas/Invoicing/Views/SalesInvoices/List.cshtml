@@ -3,11 +3,14 @@
     ViewData["Title"] = "Sales Invoices";
     ViewData["Heading"] = "Sales Invoices";
     var Inv = System.Globalization.CultureInfo.InvariantCulture;
-    // `{{ x or 0|amount_format(0) }}`: the filter binds to the 0, so a non-zero figure prints as Python's float.
-    string Or0(decimal? d) => d is decimal v && v != 0 ? Py.Repr(Py.F(v)) : "0";
+    // Figures as the documents print them, and a column only where some invoice on the page has a figure for it.
+    string? nf = Context.Access()?.Profile?.NumberFormat ?? "en";
+    string M(decimal? d) => Py.Amount(d ?? 0, 2, nf);
+    bool further = Model.Rows.Any(r => (r.TotalFurtherTax ?? 0) != 0), wht = Model.Rows.Any(r => (r.TotalWithholdingTax ?? 0) != 0),
+         paid = Model.Rows.Any(r => (r.PaidAmount ?? 0) != 0);
 }
 <div class="page-header">
-  <a href="/inventory/invoices/" class="btn btn-primary">+ New Invoice</a>
+  <a href="/inventory/invoices/" class="btn btn-primary">+ New Sales Invoice</a>
 </div>
 <div class="card">
   <div class="card-body" style="padding-bottom:8px;">
@@ -27,9 +30,9 @@
     <table class="table">
       <thead>
         <tr>
-          <th>Invoice #</th><th>Customer</th><th>Date</th><th>Due Date</th>
-          <th>Subtotal</th><th>Tax</th><th>Further Tax</th><th>WHT</th>
-          <th>Total</th><th>Paid</th><th>Status</th><th>Actions</th>
+          <th>Invoice #</th><th>Customer</th><th>Date</th><th class="ux-wide">Due Date</th>
+          <th class="ux-num ux-wide">Subtotal</th><th class="ux-num ux-wide">Tax</th>@if (further) {<th class="ux-num">Further Tax</th>}@if (wht) {<th class="ux-num">WHT</th>}
+          <th class="ux-num">Total</th>@if (paid) {<th class="ux-num">Paid</th>}<th>Status</th><th><span class="sr-only">Actions</span></th>
         </tr>
       </thead>
       <tbody>
@@ -38,16 +41,16 @@
         string vs = string.IsNullOrEmpty(inv.VoucherStatus) ? "unapproved" : inv.VoucherStatus;
         string ps = string.IsNullOrEmpty(inv.PaymentStatus) ? "unpaid" : inv.PaymentStatus;
         <tr>
-          <td><strong>@inv.InvoiceNumber</strong></td>
+          <td class="ux-date"><strong>@inv.InvoiceNumber</strong></td>
           <td>@inv.CustomerName</td>
-          <td>@(inv.CreatedAt?.ToString("yyyy-MM-dd", Inv))</td>
-          <td>@(inv.DueDate is DateTime dd ? dd.ToString("yyyy-MM-dd", Inv) : "-")</td>
-          <td>@Or0(inv.Subtotal)</td>
-          <td>@Or0(inv.TotalTax)</td>
-          <td>@Or0(inv.TotalFurtherTax)</td>
-          <td>@Or0(inv.TotalWithholdingTax)</td>
-          <td><strong>@Or0(inv.TotalAmount)</strong></td>
-          <td>@Or0(inv.PaidAmount)</td>
+          <td class="ux-date">@(inv.InvoiceDate?.ToString("yyyy-MM-dd", Inv))</td>
+          <td class="ux-date ux-wide">@(inv.DueDate?.ToString("yyyy-MM-dd", Inv) ?? "-")</td>
+          <td class="ux-num ux-wide">@M(inv.Subtotal)</td>
+          <td class="ux-num ux-wide">@M(inv.TotalTax)</td>
+          @if (further) {<td class="ux-num">@M(inv.TotalFurtherTax)</td>}
+          @if (wht) {<td class="ux-num">@M(inv.TotalWithholdingTax)</td>}
+          <td class="ux-num"><strong>@M(inv.TotalAmount)</strong></td>
+          @if (paid) {<td class="ux-num">@M(inv.PaidAmount)</td>}
           <td>
             @if (inv.ApprovedAt is not null)
             {
@@ -59,7 +62,7 @@
             }
             @if (inv.PaidAmount is decimal pa && pa > 0)
             {
-            <br><span class="badge badge-@ps" style="margin-top:2px;">@ViewHelpers.Title(ps)</span>
+            <span class="badge badge-@ps">@ViewHelpers.Title(ps)</span>
             }
           </td>
           <td class="actions">
@@ -76,11 +79,3 @@
   </div>
   <partial name="_ListPager" model="Model.Pager" />
 </div>
-<style>
-.badge-unapproved { background:var(--bg-top); color:var(--accent); }
-.badge-approved { background:var(--bg-top); color:var(--success); }
-.badge-unpaid { background:var(--bg-top); color:var(--danger); }
-.badge-partial { background:var(--danger-light); color:var(--danger); }
-.badge-paid { background:var(--bg-top); color:var(--success); }
-.badge-overdue { background:var(--bg-top); color:var(--danger); }
-</style>

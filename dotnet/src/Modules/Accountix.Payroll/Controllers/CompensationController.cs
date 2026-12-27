@@ -31,7 +31,6 @@ public sealed partial class CompensationController(AccountixDbContext db, Payrol
     private IActionResult? NotAdminJson() =>
         Me.IsAdmin ? null : new JsonResult(new { error = "Access denied" }) { StatusCode = 403 };
 
-    private void Heading() => ViewData["Heading"] = "Accountix ERP";
 
     // ── Index ──
 
@@ -39,7 +38,6 @@ public sealed partial class CompensationController(AccountixDbContext db, Payrol
     [AnyMember]
     public async Task<IActionResult> Index(CancellationToken ct)
     {
-        Heading();
         if (Me.IsAdmin)
         {
             var profiles = await db.Set<PayrollProfile>().AsNoTracking().OrderBy(p => p.Id)
@@ -69,7 +67,6 @@ public sealed partial class CompensationController(AccountixDbContext db, Payrol
             .OrderBy(s => s.MinIncome).ThenBy(s => s.Id).ToListAsync(ct);
         var policy = await people.SettingsAsync(ct);
         await tx.CommitAsync(ct);
-        Heading();
         return View("TaxSettings", new TaxSettingsModel { Slabs = slabs, Policy = policy });
     }
 
@@ -158,7 +155,6 @@ public sealed partial class CompensationController(AccountixDbContext db, Payrol
     {
         if (NotAdmin("/compensation/") is { } no) return no;
         var employees = await people.EmployeesAsync(ct);
-        Heading();
         return View("CreateProfile", new CreateProfileModel { Employees = employees.Select(e => new EmployeeOption(e.Id, e.FullName, e.Email)).ToList() });
     }
 
@@ -231,7 +227,6 @@ public sealed partial class CompensationController(AccountixDbContext db, Payrol
         if (emp is null) return NotFound();
         var comps = profile is null ? [] : await db.Set<PayrollComponent>().AsNoTracking()
             .Where(c => c.ProfileId == profile.Id).OrderBy(c => c.Id).ToListAsync(ct);
-        Heading();
         return View("EditProfile", new EditProfileModel { Profile = profile, Components = comps, Employee = emp });
     }
 
@@ -364,7 +359,6 @@ public sealed partial class CompensationController(AccountixDbContext db, Payrol
         var rows = await db.Set<SalaryRevision>().AsNoTracking().OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
             .Select(r => new RevisionView(r, r.User.FullName, r.ApprovedByNavigation != null ? r.ApprovedByNavigation.FullName : null))
             .ToListAsync(ct);
-        Heading();
         return View("Revisions", new RevisionsModel { Revisions = rows });
     }
 
@@ -377,7 +371,6 @@ public sealed partial class CompensationController(AccountixDbContext db, Payrol
         if (NotAdmin() is { } no) return no;
         var rows = await db.Set<LoanAdvanceRequest>().AsNoTracking().OrderByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id)
             .Select(l => new LoanRow(l, l.User.FullName)).ToListAsync(ct);
-        Heading();
         return View("Loans", new LoansModel { Loans = rows, Accounts = await ledger.CashBankAccountsAsync(ct), Today = clock.Today });
     }
 

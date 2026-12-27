@@ -5,7 +5,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232B7263'/><text x='16' y='22' font-size='18' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'>A</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2317191A'/><text x='16' y='22' font-size='18' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'>A</text></svg>">
 <title>Request Access — Accountix ERP</title>
 <partial name="_V2Head" />
 <partial name="_Antiforgery" />
@@ -31,7 +31,7 @@
   .brand { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 24px; }
   .brand-mark {
     width: 36px; height: 36px; border-radius: 9px;
-    background: var(--v2-ink); color: var(--v2-ground);
+    background: var(--v2-ink); color: var(--v2-surface);
     display: grid; place-items: center;
     font-size: 16px; font-weight: 600;
   }
@@ -49,7 +49,7 @@
     background: var(--v2-accent-soft); color: var(--v2-accent-ink);
     font-size: 11.5px; font-weight: 500;
   }
-  .card-title { margin-top: 12px; font-size: 21px; line-height: 1.3; font-weight: 600;
+  .card-title { margin-top: 12px; font-family: var(--display); font-size: 26px; line-height: 1.3; font-weight: 600;
                 color: var(--v2-ink); letter-spacing: -.02em; }
   .card-desc { margin-top: 6px; color: var(--v2-muted); font-size: 12.5px; line-height: 1.55; }
 
@@ -80,12 +80,12 @@
 
   /* The one filled button on the page: the committing action (§5). */
   .submit-btn {
-    width: 100%; padding: 11px 20px; border: 1px solid var(--v2-ink); border-radius: 8px;
-    background: var(--v2-ink); color: var(--v2-ground);
+    width: 100%; padding: 11px 20px; border: 1px solid var(--v2-ink); border-radius: 8px; min-height: 46px;
+    background: var(--v2-ink); color: var(--v2-surface);
     font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer;
     transition: background .15s ease; margin-top: 4px;
   }
-  .submit-btn:hover { background: var(--v2-ink-2); }
+  .submit-btn:hover { opacity: .88; }
   .submit-btn:disabled { opacity: .6; cursor: not-allowed; }
 
   .success-state { padding: 28px; text-align: center; }
@@ -244,6 +244,7 @@
 })();
 </script>
 
+<script src="/static/js/ux.js"></script>
 <script src="/static/js/theme.js"></script>
 </body>
 </html>

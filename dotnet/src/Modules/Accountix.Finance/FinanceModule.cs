@@ -11,6 +11,7 @@ public sealed class FinanceModule : IAccountixModule
     {
         services.AddHttpContextAccessor();
         services.AddScoped<ReportExport>();
+        services.AddScoped<IDocumentExport, DocumentExport>();
         services.AddScoped<IReportExport>(sp => sp.GetRequiredService<ReportExport>());
         services.AddScoped<FinanceData>();
         services.AddScoped<FinanceStatements>();

@@ -19,6 +19,7 @@ dotnet test  tests/Accountix.E2E --artifacts-path $ART --no-build --filter "Full
 | Variable | Effect |
 |---|---|
 | `ACCOUNTIX_TEST_DB` | database copy; the suite sets `e2e` (`accountix_ref_e2e`) when unset |
+| `ACCOUNTIX_E2E_PORT` | first of the four ports the suite uses, 5315 when unset. Parts of the suite can run side by side when each has its own port block and its own database copy (`createdb -T accountix_ref_e2e accountix_ref_e2e2`, and an `e2e2` line under `databases` in `tools/reference.json`) |
 | `E2E_KNOWN=run` | also run the cases blocked by open findings (`Harness/KnownIssues.cs`) to check a fix |
 | `E2E_FORCE_MODULES=Inventory,Hr` | run a module's tests although its docs don't say done yet |
 | `E2E_HEADED=1` | watch the browser |
@@ -127,6 +128,7 @@ switcher and empty lists; `restricted` for rights; the super admin and `emp@sola
 | Invoicing | `InvoicingTests`, `Invoicing_page` | **purchase invoice**: form, add line, clear items (in-page confirm), scope pill toggles, summary calculation, global discount → net payable, phone (375, 320); discount scope × method on both editors (test_discount_modes); sales invoice draft: customer + product by code, Ctrl+S save (JSON + antiforgery), reopen, delete; Accounting-entry panel "Nothing posted yet"; 5 pages × 4 widths |
 | Parties | `PartiesTests`, `Parties_page` | customer / supplier lists with demo parties and search, create → edit → delete through the forms (desktop, 320), double-submit guard, invoice register on demand (375); 12 pages × 4 widths |
 | Orders, Fixed Assets, FBR, Returns, Executive, Payroll, HR records | `ModulePagesTests` | every parameter-free page × 4 widths (4 + 13 + 9 + 4 + 5 + 8 + 11 pages) |
+| Printing and exports | `PrintTests` | one of each document (invoices, orders, returns, stock vouchers): preview at 4 widths, A4 pages, PDF and Excel open; 23 reports × PDF and Excel; a report's Print button |
 | FBR flow | `FbrTests` | select two of three invoices → upload (one accepted, one refused) → the sales invoice is locked → print → record the IRIS cancellation → unlocked (desktop + 375); FBR details form at 4 widths; buyer and item dialogs (360); an HS code with its unit set up and put on a product (desktop + 320). `FakeFbrHandler` plays FBR: no browser test reaches the gateway |
 | Platform | `ModulePagesTests.Platform_page`, `PlatformInventoryReturnsTests` | landing, sign-in, sign-up (anonymous), portal, hub (admin, employee), Settings and all its tabs, members, invitations, labels × 4 widths; **sign-in with a password → hub → HR → sign-out**, the session really ends; public pages' theme switch (floating on sign-in); hub on a phone; switching company keeps the page (HR) and refuses a module the other company did not give (Accounting) |
 | Super admin console | `SuperAdminTests` | sign-in door (desktop, 320), wrong password and no-flag refusals, 8 console pages × 4 widths, POST forms with the token (limits, a user's active switch), theme switch on the console layout |
@@ -172,4 +174,4 @@ into one 1.3 MB page and the browser lays it all out (E2E_FINDINGS.md F7). Every
   360 px run page with a real run, test_payment_tracking.py's assign workspace, fixed-asset create → depreciate,
   order → invoice import, returns against an approved invoice, settings tabs' saves, the template designer,
   standalone sign-in mode, the HR records bell in the shell.
-- Exports (Excel/PDF/CSV buttons) are not clicked yet: the export tests of each module cover the files.
+- Payslip PDFs, the bank sheet and the import templates are covered by their modules' tests, not in the browser.

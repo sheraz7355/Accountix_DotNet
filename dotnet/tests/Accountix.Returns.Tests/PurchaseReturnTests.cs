@@ -44,7 +44,7 @@ public class PurchaseReturnTests
 
         Golden.Match(Name,
         [
-            "detail " + roles.Json(await (await c.GetAsync($"/inventory/purchase-return/api/invoice/{pi}")).Content.ReadAsStringAsync(), invoiceId),
+            "detail " + roles.Json(Payloads.LineFigures(await (await c.GetAsync($"/inventory/purchase-return/api/invoice/{pi}")).Content.ReadAsStringAsync()), invoiceId),
             "listing " + roles.Json(await (await c.GetAsync("/inventory/purchase-return/api/invoices?q=" + Uri.EscapeDataString(w.SupplierName)))
                                         .Content.ReadAsStringAsync(), invoiceId),
         ], "lookups");

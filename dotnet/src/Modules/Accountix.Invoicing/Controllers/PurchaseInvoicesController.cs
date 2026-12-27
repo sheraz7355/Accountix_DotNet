@@ -30,7 +30,6 @@ public sealed class PurchaseInvoicesController(
             : null;
         var items = new List<Dictionary<string, object?>>();
         var charges = new List<Dictionary<string, object?>>();
-        string? rendered = null;
         if (invoice is not null)
         {
             var rows = await db.Set<InvPurchaseInvoiceItem>().AsNoTracking().Where(i => i.InvoiceId == invoice.Id).OrderBy(i => i.Id).ToListAsync(ct);
@@ -82,7 +81,6 @@ public sealed class PurchaseInvoicesController(
                     ["extra_taxable"] = chg.ExtraTaxable == true,
                 });
             }
-            rendered = await print.PurchaseAsync(invoice, ct, rows, products, numberFormat: Access.Profile?.NumberFormat);
         }
         var inventory = await settings.InventoryAsync(ct);
         var rs = await settings.ReportAsync(ct);
@@ -93,30 +91,58 @@ public sealed class PurchaseInvoicesController(
             InvoiceChargesJson = charges.Count > 0 ? PyJson.Dumps(charges, htmlSafe: true) : null,
             PerLineLabeling = inventory.PerLineLabelingInvoice == true,
             PartyMode = DocSettings.PartyMode(rs, "purchase"),
-            RenderedTemplate = rendered,
             ProjectLabels = await settings.ActiveLabelsAsync(ct),
             DefaultLabel = await settings.DefaultInvoiceLabelAsync(ct),
-            ShowSourceGate = inventory.PurchaseFlow == "with_po",
             CanApprove = Access.IsAdmin || Access.IsManager,
         });
     }
 
     // ── The list ────────────────────────────────────────────────────────
 
+    // ── Print, PDF and Excel ────────────────────────────────────────────
+
+    [HttpGet("{id:int}/print")]
+    [Right(Section, Rights.View)]
+    public async Task<IActionResult> Print(int id, CancellationToken ct)
+    {
+        var inv = await db.Set<InvPurchaseInvoice>().AsNoTracking().Include(i => i.Supplier).FirstOrDefaultAsync(i => i.Id == id, ct);
+        if (inv is null) return NotFound();
+        string? nf = Access.Profile?.NumberFormat;
+        var template = await print.TemplateForAsync("purchase", ct);
+        var doc = await print.PurchaseDocAsync(inv, ct, template: template, templateGiven: true, numberFormat: nf);
+        // A custom template keeps its own page; the PDF and the workbook use the standard layout.
+        string? own = InvoicePaper.IsDesigned(template) ? null
+            : await print.PurchaseAsync(inv, ct, template: template, templateGiven: true, numberFormat: nf);
+        return View("PrintPreview", PrintPreview.Of(doc, $"/inventory/purchase-invoice/{id}/export", $"/inventory/purchase-invoice/{id}", own));
+    }
+
+    [HttpGet("{id:int}/export")]
+    [Right(Section, Rights.View)]
+    public async Task<IActionResult> Export(int id, string? fmt, [FromServices] IDocumentExport export, CancellationToken ct)
+    {
+        if (fmt is not (null or "pdf" or "excel")) return NotFound();
+        var inv = await db.Set<InvPurchaseInvoice>().AsNoTracking().Include(i => i.Supplier).FirstOrDefaultAsync(i => i.Id == id, ct);
+        if (inv is null) return NotFound();
+        var file = export.Export(fmt ?? "pdf", await print.PurchaseDocAsync(inv, ct, numberFormat: Access.Profile?.NumberFormat));
+        return File(file.Content, file.ContentType, file.FileName);
+    }
+
     [HttpGet("list")]
     [Right(Section, Rights.View)]
     public async Task<IActionResult> List([FromQuery] string? status, [FromQuery] string? from, [FromQuery] string? to,
                                           [FromQuery] string? month, [FromQuery] int page = 1, CancellationToken ct = default)
     {
-        // The status select is shown but, as in Python, the purchase list is not filtered by it.
         var q = db.Set<InvPurchaseInvoice>().AsNoTracking();
+        // A first draft is saved "new": it waits for approval like any other unapproved invoice.
+        if (status == "unapproved") q = q.Where(i => i.Status == null || i.Status != "approved");
+        else if (!string.IsNullOrEmpty(status)) q = q.Where(i => i.Status == status || i.PaymentStatus == status);
         var (fromD, toD) = InvoiceLookups.Range(from, to, month);
         if (fromD is DateTime f) q = q.Where(i => i.InvoiceDate >= f);
         if (toD is DateTime t) q = q.Where(i => i.InvoiceDate < t);
         int total = await q.CountAsync(ct);
         var pager = Pager.For(total, page);
         var rows = await q.OrderByDescending(i => i.Id).Skip(pager.Skip).Take(Pager.Size)
-            .Select(i => new PurchaseInvoiceRow(i.Id, i.InvoiceNumber, i.VoucherNumber, i.Supplier.Name, i.CreatedAt, i.Subtotal, i.TotalTax,
+            .Select(i => new PurchaseInvoiceRow(i.Id, i.InvoiceNumber, i.VoucherNumber, i.Supplier.Name, i.InvoiceDate ?? i.CreatedAt, i.Subtotal, i.TotalTax,
                 i.TotalFurtherTax, i.TotalWithholdingTax, i.TotalAmount, i.PaidAmount, i.Status, i.PaymentStatus, i.ApprovedAt))
             .ToListAsync(ct);
         return View("List", new InvoiceListModel<PurchaseInvoiceRow>

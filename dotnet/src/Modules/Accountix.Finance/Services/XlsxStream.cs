@@ -21,8 +21,8 @@ internal sealed class XlsxStream
     // ── style tables ────────────────────────────────────────────────────
 
     public sealed record Font(double Size, bool Bold = false, bool Italic = false, string? Color = null);
-    public sealed record Border(string? Left, string? Right, string? Top, string? Bottom, string LeftColor = "CBD5E1",
-                                string RightColor = "CBD5E1", string TopColor = "CBD5E1", string BottomColor = "CBD5E1");
+    public sealed record Border(string? Left, string? Right, string? Top, string? Bottom, string LeftColor = "D5D5D2",
+                                string RightColor = "D5D5D2", string TopColor = "D5D5D2", string BottomColor = "D5D5D2");
     public sealed record Xf(Font Font, string? Fill, Border? Border, string? NumFmt, string? HAlign, string? VAlign, bool Wrap = false);
 
     private readonly List<Font> _fonts = [new(11)];

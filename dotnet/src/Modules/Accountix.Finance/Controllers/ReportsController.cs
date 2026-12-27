@@ -57,6 +57,17 @@ public sealed class LedgerPage : StatementPage
     public string SelectedHeadIds { get; init; } = "";
 }
 
+/// <summary>A month's income, everything it cost, and what was left.</summary>
+public sealed record FinanceMonth(DateOnly Month, decimal Income, decimal Cost, decimal Net);
+
+public sealed class FinanceOverview
+{
+    public List<FinanceMonth> Months { get; init; } = [];
+    public List<(string Label, decimal Amount)> Costs { get; init; } = [];
+    public decimal Cash { get; init; }
+    public DateOnly Today { get; init; }
+}
+
 public sealed class LabelPlPage
 {
     public bool Loaded { get; init; }
@@ -93,7 +104,37 @@ public sealed partial class ReportsController(AccountixDbContext db, FinanceData
 
     [HttpGet("")]
     [Right(Section, Rights.View)]
-    public IActionResult Dashboard() => View();
+    public async Task<IActionResult> Dashboard(CancellationToken ct)
+    {
+        // Twelve whole months, this one included: a grouped read each for the months and for cash.
+        var today = clock.Today;
+        var first = new DateOnly(today.Year, today.Month, 1).AddMonths(-11);
+        var last = new DateOnly(today.Year, today.Month, 1).AddMonths(1).AddDays(-1);
+        var byMonth = await data.PlByMonthAsync(first, last, ct);
+        var chart = await data.ChartAsync(ct);
+        var structure = await data.StructureAsync(ct);
+        var months = new List<FinanceMonth>();
+        var costs = new Dictionary<string, decimal>();
+        for (int i = 0; i < 12; i++)
+        {
+            var m = first.AddMonths(i);
+            var sections = FinanceData.PlBySection(byMonth.GetValueOrDefault((m.Year, m.Month)) ?? [], chart);
+            decimal Sum(params string[] keys) => sections.Where(s => keys.Contains(s.Key)).Sum(s => s.Value.Sum(x => x.Contrib));
+            decimal net = sections.Sum(s => s.Value.Sum(x => x.Contrib));
+            decimal income = Sum("sales", "sales_returns", "other_income");
+            months.Add(new FinanceMonth(m, income, income - net, net));
+            foreach (var (key, items) in sections)
+                if (key is not ("sales" or "sales_returns" or "other_income"))
+                    costs[key] = costs.GetValueOrDefault(key) - items.Sum(x => x.Contrib);
+        }
+        var (dr, cr) = await data.SumBalancesAsync(chart.CashIds(), today, null, ct);
+        return View(new FinanceOverview
+        {
+            Months = months, Cash = dr - cr, Today = today,
+            Costs = costs.Where(c => c.Value > 0).OrderByDescending(c => c.Value)
+                .Select(c => (structure.FirstOrDefault(e => e.Section == c.Key)?.Label ?? ViewHelpers.Title(c.Key.Replace('_', ' ')), c.Value)).ToList(),
+        });
+    }
 
     // ── trial balance ───────────────────────────────────────────────────
 

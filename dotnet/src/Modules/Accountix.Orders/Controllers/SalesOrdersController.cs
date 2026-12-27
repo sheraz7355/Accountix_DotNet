@@ -105,6 +105,64 @@ public sealed class SalesOrdersController(AccountixDbContext db, SalesOrderBook 
 
     // ── List, Bill, Cancel ──────────────────────────────────────────────
 
+    // ── Print, PDF and Excel ────────────────────────────────────────────
+
+    private async Task<PrintDoc?> DocAsync(int id, CancellationToken ct)
+    {
+        var o = await db.Set<InvSalesOrder>().AsNoTracking().Include(x => x.Customer).Include(x => x.CreatedByNavigation)
+            .Include(x => x.ApprovedByNavigation).FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (o is null) return null;
+        var items = await db.Set<InvSalesOrderItem>().AsNoTracking().Where(i => i.SoId == id).OrderBy(i => i.Id)
+            .Select(i => new { i.Product.Sku, i.Product.Name, i.Description, i.Quantity, i.Unit, i.UnitPrice, i.SalesTaxPct, i.TotalAfterDiscount }).ToListAsync(ct);
+        var head = await HttpContext.RequestServices.GetRequiredService<Letterheads>().CurrentAsync(ct);
+        bool perLine = o.TaxMode == "individual" && items.Any(i => i.SalesTaxPct > 0);
+        var columns = new List<PrintColumn>
+        {
+            new("#", PrintKind.Index), new("Code"), new("Description", Wide: true), new("Qty", PrintKind.Quantity), new("Unit"), new("Rate", PrintKind.Money),
+        };
+        if (perLine) columns.Add(new("Tax %", PrintKind.Percent));
+        columns.Add(new("Amount", PrintKind.Money));
+        decimal total = o.TotalAmount ?? 0;
+        bool approved = o.ApprovedAt is not null;
+        string rate = !perLine && o.GlobalSalesTaxPct > 0 ? $" ({o.GlobalSalesTaxPct:0.##}%)" : "";
+        return new PrintDoc
+        {
+            Title = "Sales order", Number = o.SoNumber, Date = o.OrderDate?.ToDateTime(TimeOnly.MinValue), Status = ViewHelpers.Title(o.Status ?? ""), Draft = !approved,
+            Company = head, PartyTitle = "Customer", PartyName = o.Customer?.Name ?? "",
+            PartyLines = new[]
+            {
+                Letterhead.Join(", ", o.Customer?.Address, o.Customer?.City), Letterhead.Join("  •  ", o.Customer?.Phone, o.Customer?.Email),
+                string.IsNullOrWhiteSpace(o.Customer?.TaxId) ? "" : "NTN " + o.Customer.TaxId,
+            }.Where(l => l.Length > 0).ToList(),
+            Facts = [("Date", PrintText.Date(o.OrderDate)), ("Delivery by", PrintText.Date(o.ExpectedDate)),],
+            Columns = columns,
+            Rows = items.Select((i, n) =>
+            {
+                var c = new List<object?> { n + 1, i.Sku ?? "", string.IsNullOrWhiteSpace(i.Description) ? i.Name : i.Description, i.Quantity ?? 0m, i.Unit ?? "", i.UnitPrice ?? 0m };
+                if (perLine) c.Add(i.SalesTaxPct ?? 0m);
+                c.Add(i.TotalAfterDiscount ?? 0m);
+                return (IReadOnlyList<object?>)c;
+            }).ToList(),
+            Totals = PaperTotals.Of(o.Subtotal ?? 0, total, "Freight and other charges", ("Sales tax" + rate, o.TotalTax ?? 0)),
+            AmountInWords = AmountWords.Of(total, head.Currency, Access.NumberFormat), Notes = o.Notes ?? "",
+            Signatures = [("Prepared by", o.CreatedByNavigation?.FullName ?? ""), ("Approved by", o.ApprovedByNavigation?.FullName ?? ""), ("Customer", "")], NumberFormat = Access.NumberFormat,
+        };
+    }
+
+    [HttpGet("{id:int:min(0)}/print")]
+    [Right(Section, Rights.View)]
+    public async Task<IActionResult> Print(int id, CancellationToken ct) =>
+        await DocAsync(id, ct) is { } doc ? View("PrintPreview", PrintPreview.Of(doc, $"/inventory/sales/{id}/export", $"/inventory/sales/{id}")) : NotFound();
+
+    [HttpGet("{id:int:min(0)}/export")]
+    [Right(Section, Rights.View)]
+    public async Task<IActionResult> Export(int id, string? fmt, [FromServices] IDocumentExport export, CancellationToken ct)
+    {
+        if (fmt is not (null or "pdf" or "excel") || await DocAsync(id, ct) is not { } doc) return NotFound();
+        var file = export.Export(fmt ?? "pdf", doc);
+        return File(file.Content, file.ContentType, file.FileName);
+    }
+
     [HttpGet("list")]
     [Right(Section, Rights.View)]
     public async Task<IActionResult> List(CancellationToken ct)

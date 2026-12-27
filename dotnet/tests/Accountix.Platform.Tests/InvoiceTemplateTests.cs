@@ -78,19 +78,10 @@ public class InvoiceTemplateTests
 
     private static string TemplateShape(InvoiceTemplate t) => $"{t.Name}|{t.Type}|{t.Design}|{t.AccentColor}|{t.IsDefault}|{t.OptionsJson}|{t.BodyHtml}";
 
-    /// <summary>The preview HTML made comparable: the company's tag and today's date (the sample invoice is dated today).</summary>
-    private static string PreviewShape(string html, string tag)
-    {
-        var today = DateTime.Now;
-        foreach (string f in new[] { "yyyy-MM-dd", "dd/MM/yyyy", "d/M/yyyy", "dd MMM yyyy", "d MMM yyyy", "MMM dd, yyyy", "MMMM d, yyyy", "dd-MM-yyyy", "dd-MMM-yyyy" })
-            html = html.Replace(today.ToString(f, System.Globalization.CultureInfo.InvariantCulture), "TODAY");
-        return P.Norm(html, tag);
-    }
-
     /// <summary>Preview, create and edit through the designer as an admin; returns the golden shape.</summary>
     private static async Task<object> DesignerAsync(int cid, Func<string, (string, string)[], Task<string>> post)
     {
-        string preview = await post("/settings/templates/preview", DesignerForm("sales", "Preview", "modern", "#1d4ed8", true));
+        await post("/settings/templates/preview", DesignerForm("sales", "Preview", "modern", "#1d4ed8", true));
         await post("/settings/templates/create", DesignerForm("purchase", "Our design", "letterhead", "#6d28d9", false));
         int id;
         await using (var db = P.Db(cid)) id = await db.Set<InvoiceTemplate>().Where(t => t.Name == "Our design").Select(t => t.Id).SingleAsync();
@@ -98,7 +89,6 @@ public class InvoiceTemplateTests
         await using var check = P.Db(cid);
         return new
         {
-            preview = PreviewShape(preview, await P.TagOfAsync(cid)),
             templates = (await check.Set<InvoiceTemplate>().AsNoTracking().OrderBy(t => t.Name).ToListAsync()).Select(TemplateShape).ToList(),
         };
     }
@@ -111,17 +101,24 @@ public class InvoiceTemplateTests
         var c = host.ClientFor(netAdmin, net);
         Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/settings/templates/create?type=sales")).StatusCode);
         var flashes = new List<string>();
+        string preview = "";
         var shape = await DesignerAsync(net, async (url, form) =>
         {
             var r = await P.PostAsync(c, url, "/settings/templates/create?type=sales", form);
             if (url.EndsWith("/preview"))
-                return await r.Content.ReadAsStringAsync();
+                return preview = await r.Content.ReadAsStringAsync();
             flashes.Add(await P.FollowAsync(c, r));
             return ((int)r.StatusCode).ToString();
         });
         Assert.Contains("Template 'Our design' created.", flashes[0]);
         Assert.Contains("updated.", flashes[1]);
-        Golden.Match("TemplateDesigner", shape);
+        // Python's preview was a separate rendering; it is now the page that prints, so only the stored templates are Python's.
+        Assert.Equal(Golden.Load("TemplateDesigner")["templates"]!.ToJsonString(), Golden.ToNode(shape)["templates"]!.ToJsonString());
+        Assert.Contains("paper paper-modern", preview);
+        Assert.Contains("--pa:#1d4ed8", preview);
+        Assert.Contains("Sales invoice", preview);
+        Assert.Contains("863,760.00", preview);                  // 760,000 less 28,000 plus 18% on the rest
+        Assert.DoesNotContain("Other charges", preview);         // the sample foots without a balancing line
 
         // A custom template keeps its own HTML.
         await using var check = P.Db(net);

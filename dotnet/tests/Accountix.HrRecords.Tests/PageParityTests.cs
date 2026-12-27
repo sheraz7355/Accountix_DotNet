@@ -137,7 +137,8 @@ public class PageParityTests
             // Python lists the report's employees in its query's (physical) order; .NET by id: compare them as a set.
             var (pyText, pyPeople) = People(pyc);
             var (netText, netPeople) = People(net);
-            string pt = Dated(Text(pyText), pyToday, pyUtc), nt = Dated(Text(netText), today, utcToday);
+            // The redesign took the emoji off buttons and headings; the words are compared.
+            string pt = Dated(Regex.Replace(Text(pyText), "(?:[\\uD83C-\\uD83E][\\uDC00-\\uDFFF]|[\\u2699\\u26A1\\u2714])\\uFE0F? ?", ""), pyToday, pyUtc), nt = Dated(Text(netText), today, utcToday);
             if (pt != nt)
                 problems.Add($"{who} {template} text:\n py  {pt}\n net {nt}");
             if (!pyPeople.SetEquals(netPeople))

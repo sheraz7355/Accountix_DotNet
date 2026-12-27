@@ -90,14 +90,15 @@ public sealed class BulkInvoices(AccountixDbContext db, InvoiceRegister register
         var pre = await PrefetchAsync(kind, invoices, purchaseCharges: false, ct);
         if (kind == "sales")
             await print.PrepareBlocksAsync(invoices.Select(IdOf).ToList(), ct);
+        var returned = await print.ReturnedAsync(kind, invoices.Select(IdOf).ToList(), ct);
         for (int i = 0; i < invoices.Count; i++)
         {
             string html = invoices[i] switch
             {
                 InvInvoice si => await print.SalesAsync(si, ct, pre.SalesItems.GetValueOrDefault(si.Id) ?? [], pre.Products,
-                    pre.Charges.GetValueOrDefault(si.Id) ?? [], template, templateGiven: true, company: company),
+                    pre.Charges.GetValueOrDefault(si.Id) ?? [], template, templateGiven: true, company: company, returned: returned.GetValueOrDefault(si.Id)),
                 InvPurchaseInvoice pi => await print.PurchaseAsync(pi, ct, pre.PurchaseItems.GetValueOrDefault(pi.Id) ?? [], pre.Products,
-                    template, templateGiven: true, company: company),
+                    template, templateGiven: true, company: company, returned: returned.GetValueOrDefault(pi.Id)),
                 _ => "",
             };
             if (i > 0 || !includeSharedAssets)

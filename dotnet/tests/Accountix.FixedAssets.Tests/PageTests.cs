@@ -27,7 +27,7 @@ public class PageTests
             ["/fixed-assets/dashboard"] = ["Fixed Assets Dashboard", "Recent Assets"],
             ["/fixed-assets/assets/"] = ["+ New Asset", name, "name=\"q\""],
             [$"/fixed-assets/assets/?q={Uri.EscapeDataString(name)}&status=active&category_id={cat}"] = [name],
-            ["/fixed-assets/assets/create"] = ["id=\"fa-category\"", "data-salvage-pct=", "Chart of Accounts Mapping", "Create Asset"],
+            ["/fixed-assets/assets/create"] = ["id=\"fa-category\"", "data-salvage-pct=", "<h3>Accounts</h3>", "Create Asset"],
             [$"/fixed-assets/assets/{a.Id}"] = ["Purchase Cost", "150,000", "Planned depreciation", "Dispose Asset", "Record a manual charge", "gleFab"],
             [$"/fixed-assets/assets/{a.Id}/edit"] = ["Update Asset", "value=\"150000.0\"", "Changes only through Dispose"],
             ["/fixed-assets/categories/"] = ["+ New Category", "Vehicles", "Declining Balance"],

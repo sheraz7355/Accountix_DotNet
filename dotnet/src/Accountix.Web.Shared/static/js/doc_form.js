@@ -49,7 +49,7 @@
     window.doPrint = function () {
       if (window.formDirty && DOC.editable) { toast('Save your changes before printing', 'warning'); return; }
       if (!$('#invoiceId').value) { toast('Save the document before printing', 'warning'); return; }
-      window.print();
+      window.open(DOC.viewBase + $('#invoiceId').value + '/print', '_blank');
     };
     window.escapeLayer = function () {
       var pop = $('#chgPopover'); if (pop && pop.classList.contains('show') && window.closeChgPopover) { closeChgPopover(); return; }

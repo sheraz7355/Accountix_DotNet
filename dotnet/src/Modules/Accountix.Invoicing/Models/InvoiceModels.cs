@@ -14,10 +14,8 @@ public sealed class SalesInvoiceFormModel
     public bool PerLineLabeling { get; init; }
     public bool OrderSourced { get; init; }
     public string PartyMode { get; init; } = "relevant";
-    public string? RenderedTemplate { get; init; }
     public IReadOnlyList<ProjectLabel> ProjectLabels { get; init; } = [];
     public ProjectLabel? DefaultLabel { get; init; }
-    public bool ShowSourceGate { get; init; }
     /// <summary>current_user.is_admin() or current_user.is_manager().</summary>
     public bool CanApprove { get; init; }
 
@@ -37,10 +35,8 @@ public sealed class PurchaseInvoiceFormModel
     public string? InvoiceChargesJson { get; init; }
     public bool PerLineLabeling { get; init; }
     public string PartyMode { get; init; } = "relevant";
-    public string? RenderedTemplate { get; init; }
     public IReadOnlyList<ProjectLabel> ProjectLabels { get; init; } = [];
     public ProjectLabel? DefaultLabel { get; init; }
-    public bool ShowSourceGate { get; init; }
     public bool CanApprove { get; init; }
 
     /// <summary>The template's `status`: invoice.status, else 'new' (Python: a None status prints "None").</summary>
@@ -52,12 +48,12 @@ public sealed class PurchaseInvoiceFormModel
 }
 
 /// <summary>A row of the sales invoice list.</summary>
-public sealed record SalesInvoiceRow(int Id, string InvoiceNumber, string? CustomerName, DateTime? CreatedAt, DateTime? DueDate,
+public sealed record SalesInvoiceRow(int Id, string InvoiceNumber, string? CustomerName, DateTime? InvoiceDate, DateTime? DueDate,
     decimal? Subtotal, decimal? TotalTax, decimal? TotalFurtherTax, decimal? TotalWithholdingTax, decimal? TotalAmount,
     decimal? PaidAmount, string? VoucherStatus, string? PaymentStatus, DateTime? ApprovedAt);
 
 /// <summary>A row of the purchase invoice list.</summary>
-public sealed record PurchaseInvoiceRow(int Id, string InvoiceNumber, string VoucherNumber, string? SupplierName, DateTime? CreatedAt,
+public sealed record PurchaseInvoiceRow(int Id, string InvoiceNumber, string VoucherNumber, string? SupplierName, DateTime? InvoiceDate,
     decimal? Subtotal, decimal? TotalTax, decimal? TotalFurtherTax, decimal? TotalWithholdingTax, decimal? TotalAmount,
     decimal? PaidAmount, string? Status, string? PaymentStatus, DateTime? ApprovedAt);
 

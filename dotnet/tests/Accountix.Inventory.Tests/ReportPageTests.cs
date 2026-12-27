@@ -24,6 +24,10 @@ public class ReportPageTests(ReportFixture f) : IClassFixture<ReportFixture>
             string html = await ReportKit.PageAsync(c, url);
             Assert.Contains("stats-grid", html);
             Assert.Contains("Recent Products", html);
+            Assert.Contains("Stock value by category", html);
+            string reorder = html[html.IndexOf("aria-label=\"To reorder\"", StringComparison.Ordinal)..html.IndexOf("aria-label=\"Recent Products\"", StringComparison.Ordinal)];
+            Assert.Contains("<tbody>", reorder);
+            Assert.DoesNotContain($"Rpt {f.Tag} C", reorder);   // it would come first, but it is switched off
             Assert.Contains("href=\"/inventory/vouchers/stock-take\"", html);
         }
         await using var db = ReportKit.Db(f.Company);
@@ -196,35 +200,33 @@ public class ReportPageTests(ReportFixture f) : IClassFixture<ReportFixture>
         await using var host = await ReportKit.HostAsync();
         var c = host.ClientFor(f.User, f.Company);
         string cons = await ReportKit.PageAsync(c, $"/inventory/vouchers/preview/CONS/{f.ConsId}");
-        Assert.Contains($"<title>Consumption Voucher - RPTC-{f.Tag}</title>", cons);
-        Assert.Contains("<span class=\"label\">Department:</span> <span class=\"value\">Workshop</span>", cons);
-        Assert.Contains("<td>4.0000</td>", cons);
-        Assert.Contains("Approved by: ", cons);
-        Assert.Contains("05-Feb-2026 10:30", cons);
-        Assert.Contains("05-Feb-2026", ReportKit.Text(cons, "class=\"voucher-meta\"", "<table>"));
-        Assert.Contains("/static/css/app.css", cons);
+        Assert.Contains($"<title>Consumption voucher RPTC-{f.Tag}</title>", cons);
+        Assert.Contains("<dt>Department</dt><dd>Workshop</dd>", cons);
+        Assert.Contains("<dt>Date</dt><dd>05 Feb 2026</dd>", cons);
+        Assert.Contains("<dt>Approved on</dt><dd>05 Feb 2026</dd>", cons);
+        Assert.Contains("<td class=\"n\">4</td>", cons);
+        Assert.DoesNotContain("Not approved yet", cons);
+        Assert.Contains($"href=\"/inventory/vouchers/preview/CONS/{f.ConsId}/export?fmt=pdf\"", cons);
+        Assert.Contains($"href=\"/inventory/vouchers/consumption/{f.ConsId}\"", cons);
 
         string scrap = await ReportKit.PageAsync(c, $"/inventory/vouchers/preview/SCRAP/{f.ScrapId}");
-        Assert.Contains("<span class=\"label\">Reason:</span> <span class=\"value\">None</span>", scrap);
-        Assert.Contains("status-unapproved", scrap);
-        Assert.DoesNotContain("Approved by:", scrap);
+        Assert.Contains("Not approved yet", scrap);
+        Assert.DoesNotContain("Approved on", scrap);
+        Assert.DoesNotContain("None", ReportKit.Text(scrap, "<article", "</article>"));      // an empty reason prints nothing
 
         string adj = await ReportKit.PageAsync(c, $"/inventory/vouchers/preview/ADJ/{f.AdjId}");
-        Assert.Contains("<th>System Qty</th><th>Physical Qty</th><th>Diff</th>", adj);
-        Assert.Contains("<td>6.0000</td><td>11.0000</td><td>5.0000</td>", adj);
-        Assert.Contains("colspan=\"6\"", adj);
+        Assert.Contains("<th class=\"n\">System qty</th><th class=\"n\">Counted qty</th><th class=\"n\">Difference</th>", adj);
+        Assert.Contains("<td class=\"n\">6</td><td class=\"n\">11</td><td class=\"n\">5</td>", adj);
 
-        string pi = await ReportKit.PageAsync(c, $"/inventory/vouchers/preview/PI/{f.PiId}");
-        Assert.Contains($"<div class=\"voucher-no\">RPTPI-{f.Tag}</div>", pi);
-        Assert.Contains("<td>Freight line</td>", pi);
-        Assert.Contains("<span class=\"value\">1000.5</span>", pi);
-        Assert.Contains("<td>10.0</td>", pi);
-        Assert.Contains("1,000.50", pi);                        // 10 x 100 (no discount total) + 0.50
-
-        string pr = await ReportKit.PageAsync(c, $"/inventory/vouchers/preview/PR/{f.PrId}");
-        Assert.Contains($"<title>Purchase Return - RPT-DN-{f.Tag}</title>", pr);
-        Assert.Contains("<span class=\"label\">Net Return:</span> <span class=\"value\">200.0</span>", pr);
-        Assert.Contains("status-new", pr);
+        // A purchase invoice or return has one printed page, its own.
+        foreach (var (type, id, page) in new[] { ("PI", f.PiId, "purchase-invoice"), ("PR", f.PrId, "purchase-return") })
+        {
+            var r = await c.GetAsync($"/inventory/vouchers/preview/{type}/{id}");
+            Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
+            Assert.Equal($"/inventory/{page}/{id}/print", r.Headers.Location!.OriginalString);
+        }
+        foreach (string none in new[] { $"CONS/{f.ConsId}/export?fmt=doc", $"PI/{f.PiId}/export?fmt=pdf", "CONS/987654321/export?fmt=pdf" })
+            Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/inventory/vouchers/preview/" + none)).StatusCode);
 
         var unknown = await c.GetAsync($"/inventory/vouchers/preview/SI/{f.PiId}");
         Assert.Equal(HttpStatusCode.Redirect, unknown.StatusCode);

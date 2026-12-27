@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>My Companies — Accountix ERP</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232B7263'/><text x='16' y='22' font-size='18' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'>A</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2317191A'/><text x='16' y='22' font-size='18' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'>A</text></svg>">
 <partial name="_V2Head" />
 <partial name="_Antiforgery" />
 <style>
@@ -23,18 +23,19 @@
      This used to be a solid navy strip carrying white text. */
   .pt-top { background: var(--v2-surface); border-bottom: 1px solid var(--v2-line);
             padding: 12px 24px; display: flex; align-items: center;
-            justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+            justify-content: space-between; gap: 12px; }
+  @@media (max-width: 560px) { .pt-top { padding: 8px 16px; } .top-actions .who { display: none; } }
   .pt-top .brand { display: flex; align-items: center; gap: 9px; font-size: 14px;
                    font-weight: 600; letter-spacing: -.01em; color: var(--v2-ink); }
-  .mark { width: 26px; height: 26px; border-radius: 7px; background: var(--v2-ink);
-          color: var(--v2-ground); display: grid; place-items: center;
+  .mark { width: 32px; height: 32px; border-radius: 6px; background: var(--v2-ink);
+          color: var(--v2-surface); display: grid; place-items: center;
           font-size: 12px; font-weight: 600; flex: none; }
   .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .top-actions .who { font-size: 12.5px; color: var(--v2-muted); margin-right: 4px; }
 
   /* ui.css owns .btn and .btn-sm; only the variants are page-specific. */
-  .btn-fill { background: var(--v2-ink); color: var(--v2-ground); border-color: var(--v2-ink); }
-  .btn-fill:hover { background: var(--v2-ink-2); }
+  .btn-fill { background: var(--v2-ink); color: var(--v2-surface); border-color: var(--v2-ink); }
+  .btn-fill:hover { opacity: .88; }
   .btn-line { background: var(--v2-surface); color: var(--v2-ink); border-color: var(--v2-line-2); }
   .btn-line:hover { background: var(--v2-hover); }
   .btn-go { background: var(--v2-surface); color: var(--v2-accent-ink);
@@ -42,13 +43,13 @@
   .btn-go:hover { background: var(--v2-accent-soft); }
 
   .wrap { max-width: 1000px; margin: 0 auto; padding: 26px 24px 64px; }
-  h1 { font-size: 21px; line-height: 29px; font-weight: 600; letter-spacing: -.02em;
-       color: var(--v2-ink); }
-  .sub { color: var(--v2-muted); margin: 5px 0 22px; font-size: 12.5px; }
+  h1 { font-size: 26px; line-height: 1.2; font-weight: 650; letter-spacing: -.022em;
+       color: var(--v2-ink); margin: 28px 0 0; }
+  .sub { color: var(--v2-muted); margin: 9px 0 24px; font-size: 14px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
   .pt-card { background: var(--v2-surface); border: 1px solid var(--v2-line);
-             border-radius: 11px; padding: 16px; display: flex; flex-direction: column; gap: 9px; }
-  .pt-card h3 { font-size: 14px; font-weight: 600; color: var(--v2-ink); letter-spacing: -.01em; }
+             border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 9px; }
+  .pt-card h3 { font: 700 17px/1.25 var(--display); color: var(--v2-ink); letter-spacing: -.01em; }
   .meta { color: var(--v2-muted); font-size: 12px; display: flex; gap: 9px;
           flex-wrap: wrap; align-items: center; }
   /* ui.css owns .badge's shape; sentence case, no tracking (§4). */
@@ -57,20 +58,20 @@
   .badge-on { background: var(--v2-pos-bg); color: var(--v2-pos); }
   .pt-card .enter { margin-top: auto; align-self: flex-start; }
   .section { margin-top: 28px; }
-  .section h2 { font-size: 13.5px; font-weight: 600; color: var(--v2-ink); margin-bottom: 10px;
+  .section h2 { font: 700 17px/1.3 var(--display); color: var(--v2-ink); margin-bottom: 10px;
                 display: flex; align-items: center; gap: 8px; }
   .section h2 .count { background: var(--v2-sunk); color: var(--v2-body); font-size: 11.5px;
                        font-weight: 500; padding: 1px 8px; border-radius: 6px;
                        font-variant-numeric: tabular-nums; }
   .empty { background: var(--v2-surface); border: 1px dashed var(--v2-line-2);
-           border-radius: 11px; padding: 18px; color: var(--v2-muted); font-size: 12.5px; }
+           border-radius: 14px; padding: 18px; color: var(--v2-muted); font-size: 12.5px; }
   .create { background: var(--v2-surface); border: 1px solid var(--v2-line);
-            border-radius: 11px; padding: 18px; margin-top: 8px; }
+            border-radius: 14px; padding: 18px; margin-top: 8px; }
   .create form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; }
   .field label { display: block; font-size: 12px; font-weight: 500;
                  color: var(--v2-muted); margin-bottom: 5px; }
-  .field input { width: 100%; padding: 9px 12px; font: inherit; font-size: 13px;
-                 border: 1px solid var(--v2-line-2); border-radius: 8px;
+  .field input { width: 100%; height: 42px; padding: 0 12px; font: inherit; font-size: 14px;
+                 border: 1px solid var(--v2-line-2); border-radius: 10px;
                  background: var(--v2-surface); color: var(--v2-ink); outline: none;
                  transition: border-color .15s; }
   .field input::placeholder { color: var(--v2-faint); }
@@ -86,7 +87,7 @@
     .create form { grid-template-columns: 1fr; }
     .pt-top { padding: 10px 16px; }
     .wrap { padding: 18px 16px 48px; }
-    h1 { font-size: 19px; line-height: 26px; }
+    h1 { font-size: 22px; }
   }
 </style>
 </head>
@@ -135,7 +136,7 @@
           @if (!c.Active) {<span class="badge badge-off">suspended</span>}
         </div>
         @if (c.Active) {
-        <a class="btn btn-go btn-sm enter" href="/company/switch/@c.Id?next=%2Fdashboard%2F">Open books &rarr;</a>
+        <a class="btn btn-go btn-sm enter" href="/company/switch/@c.Id?next=%2Fdashboard%2F">Open books</a>
         } else {
         <div class="meta">Suspended by the platform administrator — its books cannot be opened.</div>
         }
@@ -161,7 +162,7 @@
           @if (!c.Active) {<span class="badge badge-off">suspended</span>}
         </div>
         @if (m.Status == "active" && c.Active) {
-        <a class="btn btn-go btn-sm enter" href="/company/switch/@c.Id?next=%2Fdashboard%2F">Open books &rarr;</a>
+        <a class="btn btn-go btn-sm enter" href="/company/switch/@c.Id?next=%2Fdashboard%2F">Open books</a>
         }
       </div>
       }
@@ -200,6 +201,7 @@
     }
   </div>
 </div>
+<script src="/static/js/ux.js"></script>
 <script src="/static/js/theme.js"></script>
 </body>
 </html>

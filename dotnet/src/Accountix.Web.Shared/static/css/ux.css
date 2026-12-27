@@ -1,0 +1,346 @@
+/* ============================================================
+   How Accountix moves, and its parts that no page draws: finder, questions, phone bar, lists on a phone.
+   Loaded after ui.css (tokens, base components) and before a page's own <style>. What the frame, documents,
+   forms, tables and reports look like is sheet.css, which loads after the page's <style>.
+   Motion answers an action, and there is none under reduced motion. Behaviour is in js/ux.js. Screen only.
+   ============================================================ */
+
+[data-ui="v2"]{
+  --display:Inter,"Segoe UI",system-ui,sans-serif;
+  --out:cubic-bezier(.2,.8,.25,1); --spring:cubic-bezier(.3,1.35,.5,1);
+  --carbon:#17191A; --carbon-deep:#17191A;            /* the big ink areas, the same in both themes */
+  --mod:var(--v2-sunk); --mod-ink:var(--v2-ink);
+  --bar-h:0px;
+}
+.ux-chip{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:var(--mod);color:var(--mod-ink)}
+[data-ui="v2"] .ux-chip svg{width:19px;height:19px}
+
+/* ── moving between pages: the frame stays, the page arrives ── */
+/* turned on in the page heads (_AppShell, _V2Head) */
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+@media (prefers-reduced-motion:no-preference){
+  ::view-transition-group(*){animation-duration:.24s;animation-timing-function:cubic-bezier(.2,.8,.25,1)}
+  ::view-transition-old(root){animation:ux-leave .11s ease-in both}
+  ::view-transition-new(root){animation:ux-arrive .26s cubic-bezier(.2,.8,.25,1) both}
+}
+@keyframes ux-leave{to{opacity:0}}
+@keyframes ux-arrive{from{opacity:0;transform:translateY(9px)}}
+@keyframes ux-rise{from{opacity:0;transform:translateY(14px) scale(.985)}}
+@keyframes ux-sheet{from{transform:translateY(100%)}}
+@keyframes ux-in{from{opacity:0}}
+@keyframes ux-pop{from{opacity:0;transform:translateY(-6px) scale(.98)}}
+@keyframes ux-turn{to{transform:rotate(1turn)}}
+@keyframes ux-slide{from{background-position:-85% 0}to{background-position:185% 0}}
+
+@media screen{
+[data-ui="v2"] .sidebar{view-transition-name:ux-side}
+[data-ui="v2"] .topbar{view-transition-name:ux-top}
+.ux-bar{view-transition-name:ux-bar}
+@supports (view-transition-name:none){[data-ui="v2"] .content-area{animation:none}}
+
+/* the page is on its way: a line across the top, only when it takes a moment */
+html::before{content:"";position:fixed;z-index:5000;inset:0 0 auto;height:3px;pointer-events:none;opacity:0;
+  background:linear-gradient(90deg,transparent,var(--v2-accent) 50%,transparent) 0 0/45% 100% no-repeat}
+html.ux-going::before{opacity:1;transition:opacity .2s .15s;animation:ux-slide 1.05s ease-in-out infinite}
+
+[data-ui="v2"] body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+[data-ui="v2"] ::selection{background:var(--v2-accent-soft);color:var(--v2-accent-ink)}
+[data-ui="v2"] :is(h1,h2.page-title,.page-header h1,.modal-header h3,.stat-value){font-family:var(--display)}
+[data-ui="v2"] h1{letter-spacing:-.022em;text-wrap:balance}
+.ux-same{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* ── the frame ─────────────────────────────────────────────── */
+[data-ui="v2"] .sidebar{width:248px;padding:0 10px 10px}
+[data-ui="v2"] .sidebar.collapsed{width:64px}
+[data-ui="v2"] .sidebar{transition:width .22s var(--out)}
+[data-ui="v2"] .sidebar-header{padding:15px 6px 13px;gap:11px}
+[data-ui="v2"] .sidebar-header .brand-icon{width:36px;height:36px;border-radius:11px;font:700 17px/1 var(--display);
+  background:var(--mod)!important;color:var(--mod-ink)}
+[data-ui="v2"] .sidebar-header h2{font:700 14.5px/1.25 var(--display);letter-spacing:-.01em}
+[data-ui="v2"] .sidebar-header .brand-sub{color:var(--v2-muted);font-size:11.5px;text-transform:capitalize;letter-spacing:0}
+[data-ui="v2"] .sidebar-user{border:0;background:var(--v2-hover);border-radius:11px;padding:8px 9px;margin-bottom:8px}
+[data-ui="v2"] .sidebar.collapsed .sidebar-user{background:none}
+[data-ui="v2"] .sidebar-user-avatar{background:var(--v2-accent)!important;color:var(--v2-ground)}
+[data-ui="v2"] .sidebar-nav{scrollbar-width:thin;scrollbar-color:var(--v2-line-2) transparent;overscroll-behavior:contain}
+[data-ui="v2"] .nav-item{border-radius:9px;padding:8px 10px;font-size:13px;font-weight:500;gap:11px;transition:background .14s,color .14s}
+[data-ui="v2"] .nav-item .nav-svg,[data-ui="v2"] .nav-group-header .nav-svg{width:17px;height:17px}
+[data-ui="v2"] .nav-item.active{background:var(--mod);color:var(--mod-ink)}
+[data-ui="v2"] .nav-item.active .nav-icon{color:inherit}
+[data-ui="v2"] .nav-group-header{color:var(--v2-body);font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;
+  padding:8px 10px;border-radius:9px;gap:11px}
+[data-ui="v2"] .nav-group-header:hover{background:var(--v2-hover);color:var(--v2-ink)}
+[data-ui="v2"] .nav-group-header .nav-icon{color:var(--v2-muted)}
+[data-ui="v2"] .nav-group.expanded>.nav-group-header{color:var(--v2-ink);font-weight:600}
+/* a closed group is out of the tab order too; 720px holds the longest (400px cut it off) */
+[data-ui="v2"] .nav-group-items{position:relative;visibility:hidden;max-height:0;transition:max-height .26s var(--out),visibility .26s}
+[data-ui="v2"] .nav-group.expanded .nav-group-items{max-height:720px;visibility:visible}
+[data-ui="v2"] .nav-group-items::before{content:"";position:absolute;left:18px;top:3px;bottom:3px;width:1.5px;background:var(--v2-line-2)}
+[data-ui="v2"] .nav-group-items .nav-item{padding-left:12px;margin-left:27px}
+[data-ui="v2"] .nav-group-items .nav-item .nav-svg{width:15px;height:15px}
+[data-ui="v2"] .sidebar.collapsed :is(.nav-item,.nav-group-header){padding:10px 0}
+
+[data-ui="v2"] .topbar{position:sticky;top:0;z-index:100;min-height:58px;padding:8px 22px;gap:12px}
+[data-ui="v2"] .page-title{font-size:18px!important;font-weight:700!important;letter-spacing:-.018em;margin:0;min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-ui="v2"] .topbar-right{gap:8px}
+[data-ui="v2"] .sidebar-toggle .nav-svg{width:20px;height:20px}
+[data-ui="v2"] :is(.sidebar-toggle,.theme-toggle,.notif-btn){width:38px;height:38px;min-width:38px;min-height:38px;border-radius:10px;padding:0;
+  display:inline-flex;align-items:center;justify-content:center;transition:background .14s,color .14s,transform .1s}
+[data-ui="v2"] :is(.sidebar-toggle,.theme-toggle,.notif-btn):hover{color:var(--v2-ink)}
+[data-ui="v2"] :is(.sidebar-toggle,.theme-toggle,.notif-btn):active{transform:scale(.92)}
+[data-ui="v2"] .notif-badge{top:2px;right:1px;min-width:17px;height:17px;font-size:10px;border:2px solid var(--v2-surface);box-sizing:content-box}
+/* the side menu names the module already, in its colour */
+[data-ui="v2"] .mod-badge{display:none}
+[data-ui="v2"] .company-switch-btn{height:38px;border-radius:10px;padding:5px 11px 5px 8px;font-size:13px;transition:background .14s,border-color .14s}
+[data-ui="v2"] .company-switch-btn:hover{border-color:var(--v2-faint)}
+[data-ui="v2"] .company-switch-dot{width:22px;height:22px;border-radius:7px;font-size:12px;background:var(--v2-accent)}
+[data-ui="v2"] .company-switch-menu{border-radius:14px;padding:6px}
+[data-ui="v2"] .company-switch-menu.show,[data-ui="v2"] .notif-menu:not(.hidden){animation:ux-pop .16s var(--out)}
+[data-ui="v2"] .company-switch-menu a{border-radius:9px;padding:9px 10px;font-size:13px}
+[data-ui="v2"] .user-menu{gap:8px}
+[data-ui="v2"] .user-menu .avatar{background:var(--v2-accent-soft)!important;color:var(--v2-accent-ink)}
+[data-ui="v2"] .user-menu :is(.user-name,.user-role){display:none}
+.ux-find{display:inline-flex;align-items:center;gap:9px;height:38px;padding:0 8px 0 11px;border:1px solid var(--v2-line-2);border-radius:10px;
+  background:var(--v2-ground);color:var(--v2-muted);font:500 13px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:border-color .14s,color .14s}
+.ux-find:hover{border-color:var(--v2-accent);color:var(--v2-ink)}
+[data-ui="v2"] .ux-find svg{width:16px;height:16px}.ux-find span{min-width:128px;text-align:left}
+.ux-find kbd{font:500 11px/18px Inter,system-ui,sans-serif;padding:0 6px;border-radius:6px;border:1px solid var(--v2-line-2);background:var(--v2-surface)}
+
+[data-ui="v2"] .content-area{padding:22px 24px 48px}
+
+/* ── buttons ───────────────────────────────────────────────── */
+[data-ui="v2"] .btn{min-height:38px;padding:8px 16px;border-radius:10px;font-weight:550;line-height:1.3;
+  transition:background .14s,border-color .14s,color .14s,box-shadow .14s,transform .12s var(--spring)}
+[data-ui="v2"] .btn:active:not(:disabled){transform:scale(.965)}
+[data-ui="v2"] .btn-sm{min-height:32px;padding:5px 12px;border-radius:8px}
+[data-ui="v2"] :is(.btn-primary,.btn-accent,.btn-s){background:var(--v2-accent);border-color:var(--v2-accent);color:var(--v2-ground);
+  box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 6px 14px -8px var(--v2-accent)}
+[data-ui="v2"] :is(.btn-primary,.btn-accent,.btn-s):hover:not(:disabled){background:var(--v2-accent-ink);border-color:var(--v2-accent-ink);color:var(--v2-ground);
+  box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 10px 20px -10px var(--v2-accent)}
+[data-ui="v2"] :is(.btn-outline,.btn-secondary,.btn-success,.btn-o,.btn-p):hover:not(:disabled){border-color:var(--v2-faint);background:var(--v2-hover)}
+[data-ui="v2"] .btn-link:hover{text-decoration:none;background:var(--v2-accent-soft)}
+/* In a list, deleting is one of the row's choices, not the loudest thing on the page. */
+[data-ui="v2"] :is(td,.tree-row) .btn-danger{background:transparent;border-color:transparent;color:var(--v2-neg);box-shadow:none}
+[data-ui="v2"] :is(td,.tree-row) .btn-danger:hover{background:var(--v2-neg-bg);filter:none}
+[data-ui="v2"] td .btn-sm{min-height:30px;padding:4px 10px}
+[data-ui="v2"] td.actions{white-space:nowrap}
+[data-ui="v2"] td.actions>form{display:inline-block}
+.ux-busy{pointer-events:none}
+.ux-busy::after{content:"";flex:none;width:13px;height:13px;margin-left:8px;display:inline-block;vertical-align:-2px;border-radius:50%;
+  border:2px solid currentColor;border-right-color:transparent;animation:ux-turn .7s linear infinite}
+[data-ui="v2"] :is(a,button,input,select,textarea,[tabindex],summary):focus-visible{outline:2px solid var(--v2-accent);outline-offset:2px}
+
+/* ── forms ─────────────────────────────────────────────────── */
+[data-ui="v2"] .form-group{margin-bottom:16px}
+[data-ui="v2"] .form-group label{font-size:12.5px;color:var(--v2-body);margin-bottom:6px}
+[data-ui="v2"] .form-control{border-radius:10px;padding:9px 12px;transition:border-color .14s,box-shadow .14s,background .14s}
+[data-ui="v2"] :is(input,select).form-control:not([type=checkbox],[type=radio],[type=file]){min-height:40px}
+[data-ui="v2"] .form-control:hover:not(:disabled,:focus){border-color:var(--v2-faint)}
+[data-ui="v2"] .form-control:focus,[data-ui="v2"] .sel:focus{outline:0;border-color:var(--v2-accent);box-shadow:0 0 0 3.5px var(--v2-accent-soft)}
+[data-ui="v2"] .form-control:is([readonly],:disabled){background:var(--v2-hover);color:var(--v2-muted)}
+[data-ui="v2"] .form-control:user-invalid{border-color:var(--v2-neg);box-shadow:0 0 0 3.5px var(--v2-neg-bg)}
+[data-ui="v2"] :is(input[type=checkbox],input[type=radio]){accent-color:var(--v2-accent)}
+@media (max-width:768px){.ux-savebar{position:sticky;bottom:calc(var(--bar-h) + 10px);z-index:20;background:var(--v2-surface);border:1px solid var(--v2-line);border-radius:14px;
+  box-shadow:var(--v2-pop);padding:10px 12px!important}}
+
+/* ── surfaces, figures, status ─────────────────────────────── */
+[data-ui="v2"] .card{border-radius:14px;padding:18px}
+[data-ui="v2"] .card:first-of-type{padding-top:18px}
+[data-ui="v2"] .card-header{font:650 14.5px/1.35 var(--display);letter-spacing:-.008em}
+[data-ui="v2"] .stats-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+[data-ui="v2"] .stat-card{border-radius:14px;padding:16px 18px;min-width:0;transition:border-color .14s,box-shadow .16s,transform .16s var(--out)}
+[data-ui="v2"] a.stat-card:hover{text-decoration:none;border-color:var(--v2-line-2);box-shadow:0 14px 26px -18px rgba(20,23,24,.45);transform:translateY(-2px)}
+[data-ui="v2"] .stat-card:has(>.stat-icon){display:flex;align-items:center;gap:12px;padding-inline:15px}
+[data-ui="v2"] .stat-icon{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--mod);color:var(--mod-ink)}
+[data-ui="v2"] .stat-icon svg{width:20px;height:20px}
+[data-ui="v2"] .stat-body{min-width:0}
+[data-ui="v2"] .stat-value{font-size:22px;font-weight:700;line-height:1.2;margin-top:4px;letter-spacing:-.02em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+[data-ui="v2"] .stat-body .stat-value{margin-top:0}
+[data-ui="v2"] .stat-label{font-size:12.5px}
+[data-ui="v2"] .badge{border-radius:99px;padding:3px 10px}
+[data-ui="v2"] .badge-secondary{background:var(--v2-sunk);color:var(--v2-muted)}
+
+/* ── lists ─────────────────────────────────────────────────── */
+[data-ui="v2"] .table-wrap{border-radius:14px}
+[data-ui="v2"] :is(.table-wrap,.table-responsive){scrollbar-width:thin;scrollbar-color:var(--v2-line-2) transparent}
+[data-ui="v2"] tbody tr{transition:background .1s}
+[data-ui="v2"] tbody tr:hover{background:var(--v2-hover)}
+[data-ui="v2"] td strong{color:var(--v2-ink);font-weight:600}
+[data-ui="v2"] :is(table.table,table.data-table) td.empty,.ux-none{padding:44px 16px;text-align:center;color:var(--v2-muted);font-size:13.5px}
+[data-ui="v2"] .ux-none::before{content:"";display:block;width:46px;height:56px;margin:0 auto 14px;border-radius:5px;
+  background:linear-gradient(var(--v2-line-2),var(--v2-line-2)) 10px 16px/26px 2px no-repeat,linear-gradient(var(--v2-line-2),var(--v2-line-2)) 10px 25px/26px 2px no-repeat,
+  linear-gradient(var(--v2-line-2),var(--v2-line-2)) 10px 34px/16px 2px no-repeat,var(--v2-surface);
+  border:1.5px solid var(--v2-line-2);box-shadow:5px 5px 0 -1px var(--mod),5px 5px 0 0 var(--v2-line-2)}
+
+[data-ui="v2"] :is(.denied-icon,.empty-state-icon,.trk-empty-icon)>.nav-svg{width:30px;height:30px;margin:0 auto}
+[data-ui="v2"] .trk-empty-icon>.nav-svg{width:20px;height:20px}
+[data-ui="v2"] .emp-card{border-radius:12px;overflow:hidden}
+[data-ui="v2"] .emp-card-header{background:var(--mod);color:var(--mod-ink)}
+
+/* ── tabs ──────────────────────────────────────────────────── */
+[data-ui="v2"] .tab-nav{border-bottom:1px solid var(--v2-line);gap:4px;scrollbar-width:none}
+[data-ui="v2"] .tab-btn{position:relative;margin-bottom:-1px;padding:10px 14px;font-weight:550;color:var(--v2-muted);border-radius:9px 9px 0 0}
+[data-ui="v2"] .tab-btn:hover{color:var(--v2-ink);background:var(--v2-hover)}
+[data-ui="v2"] .tab-btn.active{color:var(--v2-accent-ink);border-bottom-color:var(--v2-accent)}
+
+/* ── windows: they rise in the middle, and from the bottom on a phone ── */
+[data-ui="v2"] .modal-overlay,[data-ui="v2"] .modal-o{background:rgba(12,14,15,.5);backdrop-filter:blur(3px);animation:ux-in .16s}
+[data-ui="v2"] .modal-content{background:var(--v2-surface);border:1px solid var(--v2-line);border-radius:18px;padding:22px;box-shadow:var(--v2-pop);animation:ux-rise .24s var(--out)}
+[data-ui="v2"] .modal-o>.modal-b{border-radius:18px;animation:ux-rise .24s var(--out)}
+[data-ui="v2"] .modal-header{border-bottom:0;padding-bottom:0;margin-bottom:14px}
+[data-ui="v2"] .modal-header h3{font-size:18px;letter-spacing:-.015em}
+[data-ui="v2"] .modal-close{width:34px;height:34px;border-radius:10px;flex:none;transition:background .14s}
+[data-ui="v2"] .modal-close:hover{background:var(--v2-hover)}
+
+.ux-sheet,.ux-ask,.ux-finder{margin:auto;border:1px solid var(--v2-line);border-radius:20px;padding:22px;width:min(430px,calc(100vw - 32px));
+  background:var(--v2-surface);color:var(--v2-ink);box-shadow:var(--v2-pop)}
+:is(.ux-sheet,.ux-ask,.ux-finder)[open]{animation:ux-rise .22s var(--out)}
+:is(.ux-sheet,.ux-ask,.ux-finder)::backdrop{background:rgba(12,14,15,.5);backdrop-filter:blur(3px);animation:ux-in .16s}
+:is(.ux-sheet,.ux-ask) h2{font:700 19px/1.3 var(--display);letter-spacing:-.018em;color:var(--v2-ink);overflow-wrap:anywhere}
+.ux-ask p{margin-top:8px;font-size:14px;line-height:1.5;color:var(--v2-body);overflow-wrap:anywhere}
+.ux-ask-do{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}
+.ux-ask-do .btn-danger{box-shadow:0 6px 14px -8px var(--v2-neg)}
+.ux-sheet h2{padding:0 10px 10px}
+.ux-sheet a{display:flex;align-items:center;gap:14px;padding:10px;border-radius:13px;color:var(--v2-ink);font-size:15.5px;font-weight:550;text-decoration:none;transition:background .12s}
+.ux-sheet a:is(:hover,:active,:focus-visible){background:var(--v2-hover)}
+
+/* ── the finder ────────────────────────────────────────────── */
+.ux-finder{width:min(600px,calc(100vw - 24px));padding:0;margin-top:11vh;overflow:hidden}
+.ux-finder form{position:relative;display:flex;align-items:center;border-bottom:1px solid var(--v2-line)}
+.ux-finder form svg{position:absolute;left:20px;width:19px;height:19px;color:var(--v2-muted);pointer-events:none}
+.ux-finder input{flex:1;min-width:0;height:60px;border:0;background:none;color:var(--v2-ink);font:500 17px/1 Inter,system-ui,sans-serif;padding:0 12px 0 52px;outline:0!important}
+.ux-finder form button{border:0;background:var(--v2-sunk);color:var(--v2-body);font:500 12px/1 Inter,system-ui,sans-serif;height:28px;padding:0 10px;margin-right:16px;border-radius:8px;cursor:pointer}
+.ux-found{max-height:min(56vh,520px);overflow-y:auto;overscroll-behavior:contain;padding:8px;list-style:none}
+.ux-found a{display:flex;align-items:center;gap:13px;padding:7px 10px;border-radius:12px;color:var(--v2-ink);text-decoration:none;font-size:14.5px;font-weight:500}
+.ux-found a small{margin-left:auto;color:var(--v2-muted);font-size:12.5px;font-weight:400;white-space:nowrap}
+.ux-found .ux-chip{width:32px;height:32px;border-radius:9px}[data-ui="v2"] .ux-found .ux-chip svg{width:16px;height:16px}
+.ux-found [aria-selected=true] a{background:var(--v2-accent-soft)}
+.ux-found .ux-none{padding:34px 16px}
+
+/* ── short messages ────────────────────────────────────────── */
+.app-flash-wrap .app-flash{background:var(--v2-surface);color:var(--v2-ink);border:1px solid var(--v2-line);border-radius:14px;padding:12px 12px 12px 13px;
+  box-shadow:var(--v2-pop);animation:ux-rise .28s var(--spring)}
+.app-flash .app-flash-ico{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:13px;font-weight:700}
+.app-flash-success .app-flash-ico{background:var(--v2-pos-bg);color:var(--v2-pos)}
+.app-flash-error .app-flash-ico{background:var(--v2-neg-bg);color:var(--v2-neg)}
+.app-flash-warning .app-flash-ico{background:var(--v2-warn-bg);color:var(--v2-warn)}
+.app-flash-info .app-flash-ico{background:var(--v2-accent-soft);color:var(--v2-accent-ink)}
+}
+
+/* A row's buttons stay on one line where the table has to scroll anyway. */
+@media screen and (min-width:641px) and (max-width:1180px){[data-ui="v2"] :is(.table-wrap,.table-responsive) td:has(>.btn-sm,>form>.btn-sm){white-space:nowrap}}
+
+/* ── tablets ───────────────────────────────────────────────── */
+@media screen and (max-width:1180px){
+  .ux-find span,.ux-find kbd{display:none}
+  .ux-find{width:38px;padding:0;justify-content:center;background:transparent;border-color:transparent}
+}
+
+/* ── phones: the shell becomes an app ──────────────────────── */
+@media screen and (max-width:768px){
+  html.ux-phone{--bar-h:calc(60px + env(safe-area-inset-bottom))}
+  html.ux-phone:has(.pg-a .ab,.vactions,.trk-mobile-save){--bar-h:0px}
+  [data-ui="v2"] .topbar{flex-wrap:nowrap;min-height:56px;gap:6px;padding:6px 10px;padding-top:max(6px,env(safe-area-inset-top))}
+  [data-ui="v2"] .topbar-right{flex-wrap:nowrap;gap:2px}
+  [data-ui="v2"] .sidebar-toggle{width:44px;height:44px}
+  [data-ui="v2"] :is(.theme-toggle,.notif-btn){width:40px;height:40px;min-width:40px;min-height:40px}
+  [data-ui="v2"] .company-switch-btn{border-color:transparent;background:transparent;padding:0 6px;height:44px;gap:3px}
+  [data-ui="v2"] .company-switch-dot{width:26px;height:26px;border-radius:8px;font-size:13px}
+  /* the side menu has the person and the way out; find is at the thumb */
+  [data-ui="v2"] :is(.user-menu,.topbar .ux-find){display:none}
+  [data-ui="v2"] .page-title{font-size:17.5px!important}
+  [data-ui="v2"] .notif-menu{position:fixed;left:12px;right:12px;top:60px;width:auto}
+
+  [data-ui="v2"] .sidebar{width:min(300px,86vw);left:0;transform:translateX(-103%);visibility:hidden;transition:transform .28s var(--out),visibility .28s;
+    padding-top:env(safe-area-inset-top);padding-bottom:calc(10px + env(safe-area-inset-bottom));height:100dvh}
+  [data-ui="v2"] .sidebar.collapsed{width:min(300px,86vw)}
+  [data-ui="v2"] .sidebar.open{transform:none;visibility:visible;box-shadow:var(--v2-pop)}
+  [data-ui="v2"] .sidebar-overlay{display:block;opacity:0;pointer-events:none;background:rgba(12,14,15,.5);transition:opacity .24s}
+  [data-ui="v2"] .sidebar-overlay.show{opacity:1;pointer-events:auto}
+  [data-ui="v2"] :is(.nav-item,.nav-group-header){font-size:14.5px}
+
+  /* the pages beside this one */
+  .ux-tabs{position:sticky;top:calc(56px + env(safe-area-inset-top));z-index:90;display:flex;overflow-x:auto;scrollbar-width:none;padding:0 8px;
+    background:var(--v2-surface);border-bottom:1px solid var(--v2-line);scroll-padding:0 40px;transition:transform .24s var(--out)}
+  .ux-tabs::-webkit-scrollbar{display:none}
+  .ux-down .ux-tabs{transform:translateY(-110%)}
+  [data-ui="v2"] .ux-tabs a{flex:none;position:relative;padding:11px 12px 13px;font-size:14px;font-weight:500;color:var(--v2-muted);white-space:nowrap;text-decoration:none}
+  [data-ui="v2"] .ux-tabs a.on{color:var(--v2-ink);font-weight:650}
+  .ux-tabs a.on::after{content:"";position:absolute;left:11px;right:11px;bottom:0;height:3.5px;border-radius:4px 4px 0 0;background:var(--v2-accent)}
+
+  /* the bar at the thumb */
+  .ux-bar{position:fixed;inset:auto 0 0;z-index:290;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+    background:var(--v2-surface);border-top:1px solid var(--v2-line);padding:0 4px env(safe-area-inset-bottom)}
+  .ux-bar :is(a,button){display:grid;justify-items:center;align-content:center;gap:4px;height:60px;min-width:0;border:0;background:none;padding:0 2px;cursor:pointer;
+    font:500 11px/1.1 Inter,system-ui,sans-serif;color:var(--v2-muted);text-decoration:none}
+  .ux-bar span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  [data-ui="v2"] .ux-bar svg{width:44px;height:26px;padding:3px 11px;border-radius:99px;box-sizing:border-box;transition:background .16s,transform .14s var(--spring)}
+  .ux-bar :is(a,button):active svg{transform:scale(.86)}
+  [data-ui="v2"] .ux-bar .on{color:var(--v2-ink);font-weight:650}
+  [data-ui="v2"] .ux-bar .on svg{background:var(--mod);color:var(--mod-ink)}
+  .ux-plus{position:fixed;z-index:280;right:16px;bottom:calc(var(--bar-h) + 14px);width:58px;height:58px;border:0;border-radius:19px;display:grid;place-items:center;cursor:pointer;
+    background:var(--v2-accent);color:var(--v2-ground);box-shadow:0 12px 26px -8px var(--v2-accent);transition:transform .2s var(--spring)}
+  [data-ui="v2"] .ux-plus svg{width:26px;height:26px}.ux-plus:active{transform:scale(.9) rotate(45deg)}.ux-down .ux-plus{transform:scale(0)}
+  /* out of the way of a page's own pinned bar, a form being filled in, and the keyboard */
+  body:has(.pg-a .ab,.vactions,.trk-mobile-save) :is(.ux-bar,.ux-plus),
+  body:has(.gle-fab,.tf-fab,.ux-savebar) .ux-plus,
+  html.ux-form .ux-plus,
+  html.ux-typing :is(.ux-bar,.ux-plus){display:none}
+  html.ux-typing{--bar-h:0px}
+  [data-ui="v2"] body:not(:has(.pg-a .ab,.vactions)) .gle-fab{bottom:calc(var(--bar-h) + 14px)}
+  [data-ui="v2"] .app-flash-wrap{top:auto;left:12px;right:12px;bottom:calc(var(--bar-h) + 12px);max-width:none}
+  body:has(.pg-a .ab,.vactions) .app-flash-wrap{bottom:84px}
+
+  [data-ui="v2"] .content-area{padding:14px 14px calc(var(--bar-h) + 92px)}
+  [data-ui="v2"] .table-wrap{margin-inline:0;border-radius:14px;border-inline:1px solid var(--v2-line)}
+  [data-ui="v2"] .btn{min-height:42px}[data-ui="v2"] .btn-sm{min-height:36px}
+  [data-ui="v2"] :is(input,select).form-control:not([type=checkbox],[type=radio],[type=file]){min-height:46px}
+  [data-ui="v2"] .page-header{margin-bottom:14px}
+
+  .ux-sheet,.ux-ask{margin:auto 0 0;width:100%;max-width:100%;border-width:1px 0 0;border-radius:24px 24px 0 0;padding:12px 16px calc(18px + env(safe-area-inset-bottom))}
+  :is(.ux-sheet,.ux-ask)[open]{animation:ux-sheet .32s var(--out)}
+  :is(.ux-sheet,.ux-ask)::before{content:"";display:block;width:40px;height:4px;border-radius:9px;background:var(--v2-line-2);margin:0 auto 16px}
+  .ux-ask-do{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+  [data-ui="v2"] .ux-ask-do .btn{min-height:48px;font-size:15px}
+  .ux-finder{margin:0;width:100%;max-width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0;padding-top:env(safe-area-inset-top)}
+  .ux-found{max-height:calc(100dvh - 62px)}.ux-found a{padding:10px}
+  [data-ui="v2"] .modal-overlay{z-index:1600;align-items:flex-end}
+  [data-ui="v2"] .modal-overlay .modal-content{width:100%;max-width:100%!important;max-height:90dvh;border-width:1px 0 0;border-radius:24px 24px 0 0;
+    padding:20px 16px calc(18px + env(safe-area-inset-bottom));animation:ux-sheet .32s var(--out)}
+}
+@media screen and (max-width:640px){
+  [data-ui="v2"] .stat-grid{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))!important;gap:9px}
+  [data-ui="v2"] .stat-grid .stat-card{padding:12px}
+  [data-ui="v2"] .acct-types{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px}
+  [data-ui="v2"] .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  [data-ui="v2"] .stats-grid>:last-child:nth-child(odd){grid-column:1/-1}
+  [data-ui="v2"] .stat-card{padding:13px 14px}
+  [data-ui="v2"] .stat-value{font-size:19px}
+  [data-ui="v2"] .stat-card:has(>.stat-icon):not(:last-child:nth-child(odd)):has(.stat-body){flex-direction:column;align-items:flex-start;gap:9px}
+  [data-ui="v2"] .stat-icon{width:36px;height:36px;border-radius:10px}
+  [data-ui="v2"] .card{padding:15px}[data-ui="v2"] .card:first-of-type{padding-top:15px}
+
+  [data-ui="v2"] .dashboard-grid:has(>.stat-card){grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+  [data-ui="v2"] .card:has(table.ux-list){padding:14px 15px}
+  /* one box is enough: a list inside a card has no frame of its own */
+  [data-ui="v2"] .card :is(.table-wrap,.table-responsive):has(>table.ux-list){border:0;padding:0;background:none}
+  [data-ui="v2"] :is(.table-wrap,.table-responsive):has(>table.ux-list){padding:0 14px}
+  /* A list on a phone is a list: who or what, the amount on the right, the facts under it, the row's
+     buttons last. ux.js gives each cell its part (data-as) from the table's own headings. */
+  [data-ui="v2"] table.ux-list,[data-ui="v2"] table.ux-list tbody{display:block;overflow:visible;width:100%;min-width:0;background:none}
+  [data-ui="v2"] table.ux-list thead{display:none}
+  [data-ui="v2"] table.ux-list tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 14px;padding:13px 0;border-top:1px solid var(--v2-line)}
+  [data-ui="v2"] table.ux-list tbody tr:first-child{border-top:0}
+  [data-ui="v2"] table.ux-list tr:hover{background:none}
+  [data-ui="v2"] table.ux-list td{display:block;order:2;padding:0;border:0;width:auto!important;min-width:0;max-width:100%;text-align:left!important;font-size:13px;line-height:1.55;overflow-wrap:anywhere;white-space:normal}
+  [data-ui="v2"] table.ux-list td[data-as=title]{order:0;flex:1 1 55%;font-size:15.5px;font-weight:600;color:var(--v2-ink)}
+  [data-ui="v2"] table.ux-list td[data-as=end]{order:1;margin-left:auto;font-size:15.5px;font-weight:650;color:var(--v2-ink);font-variant-numeric:tabular-nums}
+  [data-ui="v2"] table.ux-list tr::after{content:"";order:1;flex-basis:100%;height:0}
+  [data-ui="v2"] table.ux-list td[data-as=fact]::before{content:attr(data-name) " ";color:var(--v2-muted)}
+  [data-ui="v2"] table.ux-list td[data-as=none]{display:none}
+  [data-ui="v2"] table.ux-list td[data-as=do]{order:4;flex:1 0 100%;display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+  [data-ui="v2"] table.ux-list td[data-as=do] .btn{min-height:38px;padding:6px 14px}
+  [data-ui="v2"] table.ux-list td[data-as=all]{flex:1 0 100%;text-align:center!important}
+  [data-ui="v2"] table.ux-list td[data-as=all]:not(.ux-none){padding:26px 0}
+}
+@media print{.ux-bar,.ux-plus,.ux-tabs,.ux-sheet,.ux-ask,.ux-finder,.ux-find{display:none!important}}

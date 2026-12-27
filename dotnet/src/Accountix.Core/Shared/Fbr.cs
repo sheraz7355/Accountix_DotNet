@@ -49,4 +49,7 @@ public interface IInvoicePrintBlock
 
     /// <summary>The block for one invoice; "" when it has none.</summary>
     Task<string> HtmlAsync(int invoiceId, CancellationToken ct = default);
+
+    /// <summary>The same block with its parts, for the PDF and the workbook; null when it has none.</summary>
+    Task<PrintMark?> MarkAsync(int invoiceId, CancellationToken ct = default);
 }

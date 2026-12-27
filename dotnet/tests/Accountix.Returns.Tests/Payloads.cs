@@ -6,6 +6,9 @@ public static class Payloads
     public sealed record Line(int ProductId, double Qty, double OriginalQty, double Price, double TaxPct = 0, double WhtPct = 0,
                               double DiscountPct = 0, double Freight = 0, string Description = "Part");
 
+    /// <summary>The lookup as Python answered it: without the invoice's document-level figures, which only .NET sends.</summary>
+    public static string LineFigures(string json) => System.Text.RegularExpressions.Regex.Replace(json, "\"document\": ?\\{[^}]*\\}, ?", "");
+
     private static double R2(double v) => Math.Round(v, 2, MidpointRounding.ToEven);
 
     /// <summary>The sales form: credit note value = gross − discount + charges + sales tax.</summary>

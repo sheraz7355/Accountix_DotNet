@@ -87,8 +87,10 @@ public class BulkPrintTests
 
     /// <summary>The documents in a documents page.</summary>
     private static List<string> PageDocs(string html) =>
-        Regex.Matches(html, "<div class=\"doc\">(.*?)</div>\\s*(?=<div class=\"doc\">|</div>\\s*<div class=\"reg-progress)", RegexOptions.Singleline)
-            .Select(m => m.Groups[1].Value).ToList();
+        Regex.Matches(html, "<article class=\"paper.*?</article>", RegexOptions.Singleline)
+            .Select(m => m.Value).ToList();
+
+    private static string NumberOf(string doc) => Regex.Match(doc, @"BP\d-GOLD").Value;
 
     private static string[] DocUrls(DateTime day) =>
     [
@@ -141,7 +143,28 @@ public class BulkPrintTests
         var bodies = new List<byte[]>();
         foreach (string url in urls)
             bodies.Add(await (await c.GetAsync(url)).Content.ReadAsByteArrayAsync());
-        Golden.Match("BulkPrintDocs", DocsShape(bodies));
+        // The document has a new layout: which invoices each answer carries, and their figures, are Python's.
+        var golden = Golden.Load("BulkPrintDocs");
+        var mine = Golden.ToNode(DocsShape(bodies));
+        List<string> python = [.. golden["documents"]!.AsArray().Select(d => (string)d!)], ours = [.. mine["documents"]!.AsArray().Select(d => (string)d!)];
+        List<string> Carried(System.Text.Json.Nodes.JsonNode g, List<string> docs) =>
+            [.. g["chunks"]!.AsArray().Select(x => $"{x!["total"]}/{x["rows"]}/{x["offset"]}/{x["limit"]}: " + string.Join(",", x["docs"]!.AsArray().Select(i => NumberOf(docs[(int)i!])))),
+             .. g["pages"]!.AsArray().Select(x => string.Join(",", x!.AsArray().Select(i => NumberOf(docs[(int)i!]))))];
+        Assert.Equal(Carried(golden, python), Carried(mine, ours));
+        foreach (string doc in ours)
+        {
+            string was = python.First(d => NumberOf(d) == NumberOf(doc));
+            foreach (string figure in new[] { "31,250.50", "9,999.99", "3,125.05", NumberOf(doc) == "BP1-GOLD" ? "22,687.85" : "24,644.65", "Solar panel 550W", "Installation &amp; wiring" })
+            {
+                Assert.Contains(figure, was);
+                Assert.Contains(figure, doc);
+            }
+            // The same total; the freight in it, which Python did not name, has its line, so the figures add up.
+            Assert.Contains("1,500.00", doc);
+            Assert.Contains(NumberOf(doc) == "BP1-GOLD" ? "161,064.79" : "163,021.59", doc);
+            Assert.Contains(NumberOf(doc) == "BP1-GOLD" ? "161,064.79" : "163,021.59", was);
+        }
+        Assert.Contains("Deliver &lt;before&gt; Friday &amp; call", ours.Single(d => NumberOf(d) == "BP2-GOLD"));
 
         // The pages: the same count and toolbar.
         for (int i = 3; i < 5; i++)

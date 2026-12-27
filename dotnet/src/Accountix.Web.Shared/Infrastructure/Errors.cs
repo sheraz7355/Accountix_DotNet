@@ -127,6 +127,7 @@ public static class NotYetPortedServices
         s.AddScoped<IPeriods>(_ => Proxy<IPeriods>.Create("Financial periods (Accounting)"));
         s.AddScoped<IStockCosting>(_ => Proxy<IStockCosting>.Create("Stock costing (Inventory)"));
         s.AddScoped<IReportExport>(_ => Proxy<IReportExport>.Create("Report export (Finance)"));
+        s.AddScoped<IDocumentExport>(_ => Proxy<IDocumentExport>.Create("Document export (Finance)"));
         s.AddScoped<IAuditTrail>(_ => Proxy<IAuditTrail>.Create("Audit trail (Platform)"));
         s.AddScoped<IPaymentTracking>(_ => Proxy<IPaymentTracking>.Create("Invoice tracking (Parties)"));
     }

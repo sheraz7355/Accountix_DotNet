@@ -85,7 +85,7 @@ public sealed class LeaveController(AccountixDbContext db, CompanyClock clock, L
         }
         entries.AddRange(holidays.Select(h => new Dictionary<string, object?>
         {
-            ["date"] = HttpDate(h.HolidayDate), ["title"] = $"&#127775; {h.Name}", ["type"] = "holiday",
+            ["date"] = HttpDate(h.HolidayDate), ["title"] = h.Name, ["type"] = "holiday",
         }));
         return Json(new Dictionary<string, object?> { ["entries"] = entries, ["month"] = month, ["year"] = year });
     }

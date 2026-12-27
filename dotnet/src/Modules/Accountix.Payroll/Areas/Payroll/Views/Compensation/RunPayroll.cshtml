@@ -10,8 +10,8 @@
 <div class="page-header">
     <h1>Run Monthly Payroll</h1>
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <a href="/compensation/download-template" class="btn btn-outline">&#128196; Download Template</a>
-        <button type="button" class="btn btn-outline" onclick="document.getElementById('bulk-upload-input').click()">&#128228; Upload Data</button>
+        <a href="/compensation/download-template" class="btn btn-outline">Download Template</a>
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('bulk-upload-input').click()">Upload Data</button>
         <input type="file" id="bulk-upload-input" accept=".xlsx,.csv" style="display:none">
     </div>
 </div>
@@ -140,7 +140,7 @@
     <input type="hidden" name="adjustments" id="adjustments-json" value="{}">
     <input type="hidden" name="replace_ids" id="replace-ids-json" value="[]">
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="submit" class="btn btn-accent">&#9889; Run Payroll</button>
+        <button type="submit" class="btn btn-accent">Run Payroll</button>
         <a href="/compensation/" class="btn btn-secondary">Cancel</a>
     </div>
 </form>

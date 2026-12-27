@@ -18,9 +18,11 @@ public static class E2EEnv
 #pragma warning restore CA2255
 
     /// <summary>The app under test (reference e2e copy). 5315–5320 belong to this suite.</summary>
-    public const int AppPort = 5315;
+    /// <summary>ACCOUNTIX_E2E_PORT moves the block, so parts of the suite can run side by side,
+    /// each on its own copy of the database (docs/E2E.md).</summary>
+    public static int AppPort { get; } = int.TryParse(Environment.GetEnvironmentVariable("ACCOUNTIX_E2E_PORT"), out int p) ? p : 5315;
     /// <summary>The app on the full-year speed-test database (read-only).</summary>
-    public const int PerfPort = 5316;
+    public static int PerfPort => AppPort + 1;
 
     public static string DbKey => Environment.GetEnvironmentVariable("ACCOUNTIX_TEST_DB") ?? "e2e";
 

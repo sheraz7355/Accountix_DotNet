@@ -144,7 +144,7 @@ public sealed class ReportFixture : IAsyncLifetime
         // P2 is shown 7 on hand while its ledger says 0: the dashboard brings it back.
         var p1 = Product("A", 8.5m, 10, true);
         var p2 = Product("B", 7m, 0, true);
-        var p3 = Product("C", 0m, 0, false);
+        var p3 = Product("C", -1m, 5, false);   // the emptiest of all, but no longer sold
         db.AddRange(p1, p2, p3);
         var sup = new InvSupplier { Name = $"Rpt Supplier {Tag}" };
         db.Add(sup);

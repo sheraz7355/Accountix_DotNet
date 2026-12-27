@@ -116,8 +116,9 @@ public class FbrLockTests
         string html = await (await c.GetAsync(page)).Content.ReadAsStringAsync();
         Assert.Contains("fbrLocked: true", html);
         Assert.Contains($"/fbr/invoices/for/{id}", html);
-        Assert.Contains("fbr-print-block", html);                                    // the QR code is on the company's own print
-        Assert.Contains(doc.FbrInvoiceNumber!, html);
+        string printed = await (await c.GetAsync(page + "/print")).Content.ReadAsStringAsync();
+        Assert.Contains("fbr-print-block", printed);                                 // the QR code is on the company's own print
+        Assert.Contains(doc.FbrInvoiceNumber!, printed);
         var (st, un) = await PostAsync(c, $"/inventory/invoices/unapprove/{id}", new { }, page);
         Assert.Equal(HttpStatusCode.BadRequest, st);
         Assert.Contains($"reported to FBR as {doc.FbrInvoiceNumber}", un.GetProperty("error").GetString());

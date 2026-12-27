@@ -379,7 +379,7 @@ public sealed partial class TwcfReports(FinanceData data)
                 foreach (var (idx, amount) in LineWeekValues(Spec(line), weeks))
                     values[idx] += amount;
             }
-            rows.Add(new TwcfRow { Key = $"{direction}_{cat}", Kind = "account", Label = cat, Values = values.Select(v => (double?)v).ToArray() });
+            rows.Add(new TwcfRow { Key = $"{direction}_{cat}", Kind = "account", Label = Twcf.CategoryLabels.GetValueOrDefault(cat, cat), Values = values.Select(v => (double?)v).ToArray() });
         }
         return rows;
     }

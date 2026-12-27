@@ -141,7 +141,7 @@ public sealed class NavigationService(IEnumerable<IAccountixModule> modules)
                     active = false;
                 if (active && item.Tab is not null)
                     active = tab == item.Tab;
-                output.Add(new Link(item.LabelFor?.Invoke(http) ?? item.Label, url, item.Icon, item.Svg, active));
+                output.Add(new Link(item.LabelFor?.Invoke(http) ?? item.Label, url, item.Icon, Icons.NameFor(item.Svg, item.Label, url), active));
             }
             return output;
         }

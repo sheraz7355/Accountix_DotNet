@@ -132,7 +132,57 @@ public sealed class FbrInvoicesController(AccountixDbContext db, FbrConfigs conf
         if (doc is null) return NotFound();
         if (FbrInvoice.Read(doc.RequestJson) is not { } sent || string.IsNullOrEmpty(doc.FbrInvoiceNumber))
             return this.Back(FbrResult.Refused("The FBR invoice can be printed once it is uploaded."), $"/fbr/invoices/{id}");
-        return View("Print", (doc, sent, await configs.GetAsync(ct)));
+        return View("PrintPreview", PrintPreview.Of(await PaperAsync(doc, sent, ct), $"/fbr/invoices/{id}/export", $"/fbr/invoices/{id}"));
+    }
+
+    [HttpGet("invoices/{id:int}/export")]
+    [Right(Section, Rights.View)]
+    public async Task<IActionResult> Export(int id, string? fmt, [FromServices] IDocumentExport export, CancellationToken ct)
+    {
+        var doc = await db.Set<FbrDocument>().AsNoTracking().FirstOrDefaultAsync(d => d.Id == id, ct);
+        if (fmt is not (null or "pdf" or "excel") || doc is null || string.IsNullOrEmpty(doc.FbrInvoiceNumber) || FbrInvoice.Read(doc.RequestJson) is not { } sent)
+            return NotFound();
+        var file = export.Export(fmt ?? "pdf", await PaperAsync(doc, sent, ct));
+        return File(file.Content, file.ContentType, file.FileName);
+    }
+
+    /// <summary>The invoice exactly as FBR has it. A tax that no line carries gets no column; the totals name every one that is charged.</summary>
+    private async Task<PrintDoc> PaperAsync(FbrDocument d, FbrInvoice p, CancellationToken ct)
+    {
+        var config = await configs.GetAsync(ct);
+        (string Header, Func<FbrItem, decimal> Of)[] rare =
+            [("ST withheld", x => x.StWithheld), ("Extra tax", x => x.ExtraTax ?? 0), ("Further tax", x => x.FurtherTax), ("FED", x => x.Fed), ("Discount", x => x.Discount)];
+        var shown = rare.Where(r => p.Items.Any(x => r.Of(x) != 0)).ToList();
+        bool sro = p.Items.Any(x => $"{x.SroSchedule}{x.SroItem}".Trim().Length > 0);
+        List<PrintColumn> columns = [new("#", PrintKind.Index), new("HS code"), new("Description", Wide: true), new("UoM"), new("Qty", PrintKind.Quantity),
+            new("Value excl. ST", PrintKind.Money), new("Rate"), new("Sales tax", PrintKind.Money), .. shown.Select(r => new PrintColumn(r.Header, PrintKind.Money))];
+        if (sro) columns.Add(new("SRO / serial"));
+        columns.Add(new("Total", PrintKind.Money));
+        List<object?> Row(object? first, FbrItem? x, Func<Func<FbrItem, decimal>, decimal> figure)
+        {
+            List<object?> c = [first, x?.HsCode ?? "", x is null ? "Total" : x.ProductDescription, x?.Uom ?? "", x?.Quantity, figure(i => i.ValueExclSt), x?.Rate ?? "", figure(i => i.SalesTax)];
+            c.AddRange(shown.Select(r => (object?)figure(r.Of)));
+            if (sro) c.Add($"{x?.SroSchedule} {x?.SroItem}".Trim());
+            c.Add(figure(i => i.TotalValues));
+            return c;
+        }
+        bool cancelled = d.Status == FbrStatus.Cancelled;
+        string at = d.FbrDate is { TimeOfDay.Ticks: > 0 } time ? time.ToString(" HH:mm", CultureInfo.InvariantCulture) : "";
+        return new PrintDoc
+        {
+            Title = (p.InvoiceType == FbrLists.DebitNote ? "Debit note" : "Sales tax invoice") + (cancelled ? " (CANCELLED)" : ""),
+            Number = d.InvoiceNumber ?? "", Date = d.FbrDate ?? d.InvoiceDate, Status = cancelled ? "Cancelled" : "Uploaded to FBR",
+            Company = new Letterhead
+            {
+                Name = p.SellerBusinessName, Address = Letterhead.Join(", ", p.SellerAddress, p.SellerProvince),
+                TaxId = Letterhead.Join("  •  STRN ", p.SellerNtnCnic, config.SellerStrn), Design = "letterhead",
+            },
+            PartyTitle = "Buyer", PartyName = p.BuyerBusinessName,
+            PartyLines = [Letterhead.Join(", ", p.BuyerAddress, p.BuyerProvince), $"NTN / CNIC: {(p.BuyerNtnCnic == "" ? "None" : p.BuyerNtnCnic)} ({p.BuyerRegistrationType})"],
+            Facts = [("Date", p.InvoiceDate + at), ("Tax period", (d.FbrDate ?? d.InvoiceDate)?.ToString("MMMM yyyy", CultureInfo.InvariantCulture) ?? ""), ("Reference", p.InvoiceRefNo)],
+            Columns = columns, Rows = p.Items.Select((x, i) => (IReadOnlyList<object?>)Row(i + 1, x, f => f(x))).ToList(), FootRow = Row(null, null, f => p.Items.Sum(f)),
+            Marks = [FbrPrint.Mark(d.FbrInvoiceNumber!, d.FbrDated, d.Environment, config, d.OfflineAt)],
+        };
     }
 
     [HttpGet("invoices/{id:int}/payload.json")]

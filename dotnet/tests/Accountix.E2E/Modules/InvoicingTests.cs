@@ -24,16 +24,11 @@ public sealed class InvoicingTests(FullApp app) : IClassFixture<FullApp>
     private Task<UiSession> AdminAsync(Viewport vp, [System.Runtime.CompilerServices.CallerMemberName] string test = "") =>
         app.SessionAsync(vp, E2EEnv.SuperAdmin, E2EEnv.DefaultCompany, test: test);
 
-    /// <summary>A new invoice opens on the source gate: take the blank path (select blank, Continue).</summary>
-    private static async Task DismissGateAsync(IPage p)
+    /// <summary>A new invoice opens straight on its form, with a first line ready.</summary>
+    private static async Task FormReadyAsync(IPage p)
     {
-        var gate = p.Locator("#gateBlank");
-        if (await gate.CountAsync() > 0 && await gate.IsVisibleAsync())
-            await gate.ClickAsync();
-        var go = p.Locator("#gateContinue");
-        if (await go.CountAsync() > 0 && await go.IsVisibleAsync())
-            await go.ClickAsync();
         await Expect(p.Locator("#itemsBody tr").First).ToBeAttachedAsync();
+        await Expect(p.Locator(".overlay.open,.modal.open")).ToHaveCountAsync(0);
     }
 
     // ── Purchase invoice (AGENTS.md: form, add/clear items, pill toggles, calculations, global inputs) ──
@@ -44,7 +39,7 @@ public sealed class InvoicingTests(FullApp app) : IClassFixture<FullApp>
         await using var s = await AdminAsync(Viewport.Desktop);
         await s.GoAsync(PurchaseInvoice);
         var p = s.Page;
-        await DismissGateAsync(p);
+        await FormReadyAsync(p);
         foreach (string id in new[] { "#supplierSearch", "#itemsBody", "#addLineBtn", "#clearAllBtn", "#saveBtn" })
             await Expect(p.Locator(id)).ToBeVisibleAsync();
         await Expect(p.Locator("#gleFab")).ToHaveCountAsync(1);   // the Accounting-entry button
@@ -58,11 +53,81 @@ public sealed class InvoicingTests(FullApp app) : IClassFixture<FullApp>
         await using var s = await AdminAsync(Viewport.Desktop);
         await s.GoAsync(PurchaseInvoice);
         var p = s.Page;
-        await DismissGateAsync(p);
+        await FormReadyAsync(p);
         int before = await p.Locator("#itemsBody tr").CountAsync();
         await p.Locator("#addLineBtn").ClickAsync();
         await Expect(p.Locator("#itemsBody tr")).ToHaveCountAsync(before + 1);
         await s.AssertCleanAsync();
+    }
+
+    [E2EFact("Invoicing")]
+    public async Task Pressing_a_blank_ruled_row_makes_it_a_line()
+    {
+        await using var s = await AdminAsync(Viewport.Desktop);
+        await s.GoAsync(PurchaseInvoice);
+        var p = s.Page;
+        await FormReadyAsync(p);
+        int lines = await p.Locator("#itemsBody tr").CountAsync(), blank = await p.Locator(".grid-blank tr").CountAsync();
+        Assert.True(blank > 0);
+        await p.Locator(".grid-blank tr").First.ClickAsync();
+        await Expect(p.Locator("#itemsBody tr")).ToHaveCountAsync(lines + 1);
+        await Expect(p.Locator(".grid-blank tr")).ToHaveCountAsync(Math.Max(1, blank - 1));
+        await s.AssertCleanAsync();
+    }
+
+    [E2EFact("Invoicing")]
+    public async Task Rows_copied_from_a_spreadsheet_paste_as_lines_and_the_bar_shows_the_total()
+    {
+        await using var s = await AdminAsync(Viewport.Desktop);
+        await s.GoAsync(SalesInvoice);
+        var p = s.Page;
+        await FormReadyAsync(p);
+        // X-1 is a product only the server knows (the page holds the first 20); X-2 is nobody's.
+        await p.RouteAsync("**/invoices/api/products?q=x-*", r => r.FulfillAsync(new() { ContentType = "application/json", Body = r.Request.Url.EndsWith("x-1")
+            ? """[{"id":987654,"sku":"X-1","name":"Catalogue name","unit":"box","unit_price":9,"current_stock":5,"weight":0}]""" : "[]" }));
+        await p.Locator("#itemsBody [data-col='code']").First.EvaluateAsync("""
+            box => { const d = new DataTransfer(); d.setData('text/plain', 'X-1\tFirst thing\t2\t1,500\nX-2\tSecond thing\t3\t100\n');
+                     box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }
+            """);
+        var rows = p.Locator("#itemsBody tr");
+        await Expect(rows).ToHaveCountAsync(2);
+        await Expect(rows.Nth(0).Locator("[data-col='unit_price']")).ToHaveValueAsync(new System.Text.RegularExpressions.Regex(@"^1,?500(\.0+)?$"));
+        await Expect(rows.Nth(1).Locator("[data-col='description']")).ToHaveValueAsync("Second thing");
+        // The code finds its product; the pasted words and price stay.
+        await Expect(rows.Nth(0)).ToHaveAttributeAsync("data-product-id", "987654");
+        await Expect(rows.Nth(0).Locator("[data-col='description']")).ToHaveValueAsync("First thing");
+        await Expect(rows.Nth(0).Locator("[data-col='unit_price']")).ToHaveValueAsync(new System.Text.RegularExpressions.Regex(@"^1,?500(\.0+)?$"));
+        await Expect(rows.Nth(1).Locator("[data-col='quantity']")).ToHaveValueAsync(new System.Text.RegularExpressions.Regex(@"^3(\.0+)?$"));
+        string total = await p.Locator("#summaryNetTotal").InnerTextAsync();
+        Assert.Matches("[1-9]", total);
+        await Expect(p.Locator(".doc-total span")).ToHaveTextAsync(total);
+        await s.AssertCleanAsync();
+    }
+
+    /// <summary>The paper: it starts at the party, delivery is a tab beside the lines, the steps say where it stands and the buttons stay in reach.</summary>
+    [E2ETheory("Invoicing")]
+    [InlineData("/inventory/invoices/", "#customerSearch", "#settingsTransporter")]
+    [InlineData("/inventory/purchase-invoice/", "#supplierSearch", "#driverName")]
+    public async Task A_new_invoice_starts_at_the_party_and_keeps_delivery_in_its_own_tab(string path, string party, string delivery)
+    {
+        foreach (var size in new[] { Viewport.Desktop, Viewport.Phone320 })
+        {
+            await using var s = await AdminAsync(size);
+            await s.GoAsync(path);
+            var p = s.Page;
+            await FormReadyAsync(p);
+            await Expect(p.Locator(party)).ToBeFocusedAsync();
+            await Expect(p.Locator(".doc-steps [aria-current=step]")).ToHaveTextAsync("Draft");
+            await Expect(p.Locator("#saveBtn")).ToBeInViewportAsync();
+            await Expect(p.Locator(delivery)).ToBeHiddenAsync();
+            await p.GetByRole(AriaRole.Tab, new() { Name = "Delivery" }).ClickAsync();
+            await p.Locator(delivery).FillAsync("Bilal Transport");
+            await Expect(p.Locator("#itemsBody")).ToBeHiddenAsync();
+            await p.GetByRole(AriaRole.Tab, new() { Name = "Items" }).ClickAsync();
+            await Expect(p.Locator("#itemsBody tr")).ToHaveCountAsync(1);
+            await Expect(p.Locator("#logisticsToggle")).ToHaveClassAsync("has");   // the dot: something is filled in there
+            await s.AssertCleanAsync();
+        }
     }
 
     [E2EFact("Invoicing")]
@@ -71,7 +136,7 @@ public sealed class InvoicingTests(FullApp app) : IClassFixture<FullApp>
         await using var s = await AdminAsync(Viewport.Desktop);
         await s.GoAsync(PurchaseInvoice);
         var p = s.Page;
-        await DismissGateAsync(p);
+        await FormReadyAsync(p);
         await p.Locator("#addLineBtn").ClickAsync();
         await p.Locator("#addLineBtn").ClickAsync();
         await p.Locator("#itemsBody [data-col='quantity']").First.FillAsync("3");
@@ -92,7 +157,7 @@ public sealed class InvoicingTests(FullApp app) : IClassFixture<FullApp>
         await using var s = await AdminAsync(Viewport.Desktop);
         await s.GoAsync(PurchaseInvoice);
         var p = s.Page;
-        await DismissGateAsync(p);
+        await FormReadyAsync(p);
         // The scope pills live in the Additional Settings slide-over, which starts closed.
         await p.Locator(".bsm-settings").First.ClickAsync();
         var pills = p.Locator("#discountMode .pill-b");
@@ -118,7 +183,7 @@ public sealed class InvoicingTests(FullApp app) : IClassFixture<FullApp>
         await using var s = await AdminAsync(Viewport.Desktop);
         await s.GoAsync(PurchaseInvoice);
         var p = s.Page;
-        await DismissGateAsync(p);
+        await FormReadyAsync(p);
         await p.Locator("#itemsBody [data-col='quantity']").First.FillAsync("10");
         await p.Locator("#itemsBody [data-col='unit_price']").First.FillAsync("100");
         await Expect(p.Locator("#summarySubtotal")).ToBeVisibleAsync();
@@ -133,7 +198,7 @@ public sealed class InvoicingTests(FullApp app) : IClassFixture<FullApp>
         await using var s = await AdminAsync(Viewport.Desktop);
         await s.GoAsync(PurchaseInvoice);
         var p = s.Page;
-        await DismissGateAsync(p);
+        await FormReadyAsync(p);
         await p.Locator("#itemsBody [data-col='quantity']").First.FillAsync("10");
         await p.Locator("#itemsBody [data-col='unit_price']").First.FillAsync("100");
         // The combined discount by percentage (the default); its box sits in the summary.
@@ -154,7 +219,7 @@ public sealed class InvoicingTests(FullApp app) : IClassFixture<FullApp>
         await using var s = await AdminAsync(Viewport.Named(viewport));
         await s.GoAsync(PurchaseInvoice);
         var p = s.Page;
-        await DismissGateAsync(p);
+        await FormReadyAsync(p);
         await Expect(p.Locator("#supplierSearch")).ToBeVisibleAsync();
         await Expect(p.Locator(".tb-w")).ToBeVisibleAsync();
         await p.Locator("#addLineBtn").ClickAsync();
@@ -200,7 +265,7 @@ public sealed class InvoicingTests(FullApp app) : IClassFixture<FullApp>
         await using var s = await AdminAsync(Viewport.Desktop, "discount_" + (editor == SalesInvoice ? "si" : "pi"));
         await s.GoAsync(editor);
         var p = s.Page;
-        await DismissGateAsync(p);
+        await FormReadyAsync(p);
 
         await p.EvaluateAsync(Setup, new[] { "general", "pct" });
         var r = await p.EvaluateAsync<JsonElement>(Read);
@@ -228,7 +293,7 @@ public sealed class InvoicingTests(FullApp app) : IClassFixture<FullApp>
         s.AcceptDialogs = true;
         await s.GoAsync(SalesInvoice);
         var p = s.Page;
-        await DismissGateAsync(p);
+        await FormReadyAsync(p);
         // Nothing posted yet: the Accounting-entry panel says so.
         await p.Locator("#gleFab").ClickAsync();
         await Expect(p.Locator("#glePanel")).ToBeVisibleAsync();
@@ -288,7 +353,7 @@ public sealed class InvoicingTests(FullApp app) : IClassFixture<FullApp>
         await using var s = await AdminAsync(Viewport.Desktop);
         var a = s.Page;
         await s.GoAsync(SalesInvoice);
-        await DismissGateAsync(a);
+        await FormReadyAsync(a);
         await SeedLineAsync(a);
         await SaveDraftAsync(a);
         await Qty(a).FillAsync("2");
@@ -352,7 +417,7 @@ public sealed class InvoicingTests(FullApp app) : IClassFixture<FullApp>
         await using var s = await AdminAsync(Viewport.Desktop);
         await s.GoAsync(SalesInvoice);
         var p = s.Page;
-        await DismissGateAsync(p);
+        await FormReadyAsync(p);
         await SeedLineAsync(p);
         await p.Locator("#saveApproveBtn").ClickAsync();
         await p.Locator("#confirmOkBtn").ClickAsync();

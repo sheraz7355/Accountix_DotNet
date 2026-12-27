@@ -10,7 +10,7 @@ namespace Accountix.Accounting.Controllers;
 [Route("accounting")]
 public sealed partial class VouchersController(
     AccountixDbContext db, ILedger ledger, IVoucherNumbers numbers, CompanyClock clock,
-    IPaymentTracking tracking, ILogger<VouchersController> log) : Controller
+    IPaymentTracking tracking, Letterheads letterheads, ILogger<VouchersController> log) : Controller
 {
     public static readonly IReadOnlyDictionary<string, string> Labels = new Dictionary<string, string>
     {

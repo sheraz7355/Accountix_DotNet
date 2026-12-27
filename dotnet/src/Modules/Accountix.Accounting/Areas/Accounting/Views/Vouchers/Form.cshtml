@@ -105,8 +105,8 @@
 .vab{display:flex;gap:10px;justify-content:flex-end;align-items:center;padding:14px 18px;border-top:1px solid var(--v2-line);flex-wrap:wrap}
 .vbtn{padding:9px 20px;border:1px solid transparent;font-size:13px;font-weight:500;cursor:pointer;border-radius:8px;transition:background .12s,border-color .12s,color .12s;font-family:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 .vbtn:disabled{opacity:.45;cursor:not-allowed}
-.vbtn-s{background:var(--v2-ink);color:var(--v2-ground);border-color:var(--v2-ink)}
-.vbtn-s:hover:not(:disabled){background:var(--v2-ink-2);border-color:var(--v2-ink-2)}
+.vbtn-s{background:var(--v2-accent);color:var(--v2-ground);border-color:var(--v2-accent)}
+.vbtn-s:hover:not(:disabled){background:var(--v2-accent-ink);border-color:var(--v2-accent-ink)}
 .vbtn-p,.vbtn-o,.vbtn-e{background:var(--v2-surface);color:var(--v2-ink);border-color:var(--v2-line-2)}
 .vbtn-p:hover:not(:disabled),.vbtn-o:hover,.vbtn-e:hover{background:var(--v2-hover);border-color:var(--v2-faint)}
 .vbtn-d{background:var(--v2-surface);color:var(--v2-neg);border-color:var(--v2-line-2)}
@@ -341,7 +341,7 @@
   <div class="vtype-pills" role="group" aria-label="Voucher type">
     @foreach (var (vt, vn, vd) in new[] { ("CPV", "Cash Payment", "Pay out of cash"), ("CRV", "Cash Receipt", "Receive into cash"), ("BPV", "Bank Payment", "Pay from a bank account"), ("BRV", "Bank Receipt", "Receive into a bank account"), ("JV", "Journal", "Any debit / credit") })
     {
-    <button type="button" class="vtype-pill @(vt == vtype ? "active" : "")" data-type="@vt" aria-pressed="@(vt == vtype ? "true" : "false")" title="@vd">@vt<small>@vn</small></button>
+    <button type="button" class="vtype-pill @(vt == vtype ? "active" : "")" data-type="@vt" aria-pressed="@(vt == vtype ? "true" : "false")" title="@vd">@vt <small>@vn</small></button>
     }
   </div>
   }

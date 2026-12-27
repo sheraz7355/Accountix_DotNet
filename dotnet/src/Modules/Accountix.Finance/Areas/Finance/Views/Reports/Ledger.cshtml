@@ -16,7 +16,7 @@
 @section Actions {
 <a href="@(baseUrl + "&format=excel")" class="btn btn-outline btn-sm"><i class="fas fa-file-excel"></i> Excel</a>
 <a href="@(baseUrl + "&format=pdf")" class="btn btn-outline btn-sm"><i class="fas fa-file-pdf"></i> PDF</a>
-<button onclick="window.print()" class="btn btn-outline btn-sm"><i class="fas fa-print"></i> Print</button>
+<button type="button" data-print class="btn btn-outline btn-sm"><i class="fas fa-print"></i> Print</button>
 }
 <style>
 .acc-opt{display:flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--v2-line-2);border-radius:8px;cursor:pointer;transition:background .12s,border-color .12s;background:var(--v2-surface);color:var(--v2-ink);margin:0}

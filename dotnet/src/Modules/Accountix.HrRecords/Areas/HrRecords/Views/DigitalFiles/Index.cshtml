@@ -50,7 +50,7 @@
                     <td>@(f.ExpiryDate is null ? "-" : Py.Date(f.ExpiryDate))
                         @if (f.ExpiryDate is DateOnly e && e < Model.Now) {<span class="badge badge-danger">Expired</span>}
                     </td>
-                    <td>@if (f.IsVerified) {@Html.Raw("&#10004;")} else {<span class="badge badge-warning">Pending</span>}</td>
+                    <td>@if (f.IsVerified) {<span class="badge badge-success">Verified</span>} else {<span class="badge badge-warning">Pending</span>}</td>
                     <td>@Py.DMonY(f.UploadedAt)</td>
                     <td>
                         <a href="/digital-files/download/@f.Id" class="btn btn-sm btn-outline">Download</a>

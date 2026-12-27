@@ -192,7 +192,7 @@ public sealed class ExecutiveController(ExecutiveReports reports, BooksIntegrity
             foreach (var l in chrono)
             {
                 bal += l.Debit - l.Credit;
-                string voucher = string.Join(" ", new[] { l.VoucherType, l.VoucherNumber }.Where(x => !string.IsNullOrEmpty(x)));
+                string voucher = PrintText.Voucher(l.VoucherType, l.VoucherNumber);
                 data.Add(new ReportRow([l.Date, voucher, l.Description, l.Debit, l.Credit, bal]));
             }
             data.Add(new ReportRow(["", "", "Balance", row.Debit, row.Credit, row.Amount], "grand"));

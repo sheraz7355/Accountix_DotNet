@@ -15,7 +15,7 @@
 
 @if (Model.Violations.Count > 0)
 {
-<div class="flash-warning">&#9888; Policy Violations: @string.Join(", ", Model.Violations)</div>
+<div class="flash-warning">Policy Violations: @string.Join(", ", Model.Violations)</div>
 }
 
 <div class="stats-grid">
@@ -83,8 +83,8 @@
                     <td>@(r.ClockIn is null ? "-" : Py.Hms(r.ClockIn))</td>
                     <td>@(r.ClockOut is null ? "-" : Py.Hms(r.ClockOut))</td>
                     <td><span class="badge badge-@(r.Status == "present" ? "success" : r.Status == "half-day" ? "warning" : "info")">@r.Status</span></td>
-                    <td>@if (r.IsLate == true) {<text>&#10060;</text>} else {<text>&#10004;</text>}</td>
-                    <td>@if (r.IsHalfDay == true) {<text>&#10060;</text>} else {<text>&#10004;</text>}</td>
+                    <td>@if (r.IsLate == true) {<span class="badge badge-warning">Late</span>} else {<text>No</text>}</td>
+                    <td>@if (r.IsHalfDay == true) {<span class="badge badge-warning">Half day</span>} else {<text>No</text>}</td>
                 </tr>
                 }
                 @if (Model.Records.Count == 0)

@@ -119,7 +119,11 @@ public static class AuditSearch
 
     /// <summary>The CSV/Excel "Changes" cell: "field: old -> new" or "field: new", joined by "; ".</summary>
     public static string ChangesText(AuditLog row) =>
-        string.Join("; ", DecodeChanges(row).Select(c => c.HasOld ? $"{c.Field}: {c.Old} -> {c.New}" : $"{c.Field}: {c.New}"));
+        string.Join("; ", DecodeChanges(row).Select(c => c.HasOld ? $"{c.Field}: {Whole(c.Old)} -> {Whole(c.New)}" : $"{c.Field}: {Whole(c.New)}"));
+
+    /// <summary>A whole number was logged as "89.0"; the file says 89.</summary>
+    private static string Whole(object? v) =>
+        System.Text.RegularExpressions.Regex.Replace(Convert.ToString(v, CultureInfo.InvariantCulture) ?? "", @"^(-?\d+)\.0$", "$1");
 }
 
 /// <summary>shared/tenancy.py login_change_refusal: why this company may not change a person's login, or null.</summary>

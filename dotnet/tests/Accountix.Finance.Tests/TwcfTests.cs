@@ -31,6 +31,23 @@ public class TwcfTests(ITestOutputHelper output)
     private const string FormStart = "2026-09-07";
     private const string FormUrl = "/finance/twcf?start=" + FormStart;
 
+    /// <summary>Python printed a forecast row under its key ("other_in"); it is named now ("Other receipts"). The fixture with that one change.</summary>
+    private static JsonNode Named(JsonNode? node)
+    {
+        switch (node)
+        {
+            case JsonObject o:
+                return new JsonObject(o.Select(kv => KeyValuePair.Create(kv.Key, kv.Value is null ? null : kv.Key == "source" ? kv.Value.DeepClone() : (JsonNode?)Named(kv.Value))));
+            case JsonArray a:
+                return new JsonArray([.. a.Select(x => x is null ? null : Named(x))]);
+            default:
+                return node!.GetValueKind() == System.Text.Json.JsonValueKind.String ? JsonValue.Create(Named((string)node!))! : node.DeepClone();
+        }
+    }
+
+    private static string Named(string text) =>
+        Regex.Replace(text, "^(other_in|payroll|rent|taxes|capex|debt|other_out)(?= plan$|$)", m => Twcf.CategoryLabels[m.Value]);
+
     private static int Owner => TwcfWorld.Owner;
 
     private static AccountixDbContext Db() => TwcfWorld.Db();
@@ -138,7 +155,7 @@ public class TwcfTests(ITestOutputHelper output)
         {
             string start = (string)w!["start"]!, today = (string)w["today"]!;
             var m = await MatrixAsync(db, start, today);
-            Golden.Equal(w["matrix"], Shape(m), $"TwcfMatrices {start}", tolerance: 0);
+            Golden.Equal(Named(w["matrix"]), Shape(m), $"TwcfMatrices {start}", tolerance: 0);
         }
         // The seeded window carries actuals, variance, payroll and a FIFO advance.
         var past = await MatrixAsync(db, "2026-09-07", "2026-10-29");
@@ -160,7 +177,7 @@ public class TwcfTests(ITestOutputHelper output)
         {
             await using var db = Db();
             var m = await MatrixAsync(db, (string)g["start"]!, (string)g["today"]!);
-            Golden.Equal(g["matrix"], Shape(m), "TwcfMatrices floor", tolerance: 0);
+            Golden.Equal(Named(g["matrix"]), Shape(m), "TwcfMatrices floor", tolerance: 0);
             Assert.Equal(["floor", "headroom"], m.Rows.TakeLast(2).Select(r => r.Key));
         }
         finally
@@ -216,7 +233,7 @@ public class TwcfTests(ITestOutputHelper output)
 
         Golden.Equal(Golden.Node(new
             {
-                cells = Cells(MatrixTable(pyHtml)), classes = CellClasses(MatrixTable(pyHtml)), kpis = Kpis(pyHtml), lines = LinesTable(pyHtml),
+                cells = Cells(MatrixTable(pyHtml)).Select(Named), classes = CellClasses(MatrixTable(pyHtml)), kpis = Kpis(pyHtml), lines = LinesTable(pyHtml),
             }),
             new { cells = Cells(MatrixTable(html)), classes = CellClasses(MatrixTable(html)), kpis = Kpis(html), lines = LinesTable(html) },
             "TwcfPage");
@@ -286,7 +303,7 @@ public class TwcfTests(ITestOutputHelper output)
                 // Numbers to 15 significant digits: ClosedXML stores no more (openpyxl stores 16).
                 bool same = a.Value.IsNumber && b.Value.IsNumber
                     ? Math.Abs(a.Value.GetNumber() - b.Value.GetNumber()) <= 1e-12 * Math.Max(1, Math.Abs(a.Value.GetNumber()))
-                    : a.Value.Equals(b.Value);
+                    : a.Value.IsText ? Named(a.Value.GetText()) == b.Value.ToString() : a.Value.Equals(b.Value);
                 Assert.True(same, $"{b.Address}: Python '{a.Value}' vs .NET '{b.Value}'");
                 if (a.Value.IsNumber)
                     Assert.True(a.Style.NumberFormat.Format == b.Style.NumberFormat.Format, $"{b.Address} format");
@@ -334,7 +351,7 @@ public class TwcfTests(ITestOutputHelper output)
         await using var db = Db();
         var m = await MatrixAsync(db, PageStart, "2026-10-29");
         var t = Accountix.Finance.Controllers.TwcfController.PdfTable(m, DateOnly.Parse(PageStart, Inv), "en");
-        Golden.Equal(p["table"], new
+        Golden.Equal(Named(p["table"]), new
         {
             title = t.Title,
             subtitle = t.Period,
@@ -585,7 +602,7 @@ public class TwcfTests(ITestOutputHelper output)
         company.Set(Perf.CompanyId);
         await using var db = Perf.NewDb(company);
         for (int i = 0; i < starts.Length; i++)
-            Golden.Equal(windows[i]!["matrix"], Shape(await new TwcfReports(new FinanceData(db)).BuildMatrixAsync(starts[i], today)),
+            Golden.Equal(Named(windows[i]!["matrix"]), Shape(await new TwcfReports(new FinanceData(db)).BuildMatrixAsync(starts[i], today)),
                          $"TwcfPerfMatrices {starts[i]:yyyy-MM-dd}", tolerance: 0);
     }
 

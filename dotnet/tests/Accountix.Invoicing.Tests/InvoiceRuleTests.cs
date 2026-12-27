@@ -285,6 +285,12 @@ public class InvoiceRuleTests
         string list = await (await c.GetAsync("/inventory/purchase-invoice/list?month=2026-05")).Content.ReadAsStringAsync();
         Assert.Contains($"href=\"/inventory/purchase-invoice/{pid}\"", list);
         Assert.Contains(p.Tag, list);
+        // The status box filters: the first draft ("new") is unapproved, not approved, and unpaid.
+        async Task<bool> ShownAsync(string status) =>
+            (await (await c.GetAsync("/inventory/purchase-invoice/list?month=2026-05&status=" + status)).Content.ReadAsStringAsync()).Contains($"href=\"/inventory/purchase-invoice/{pid}\"");
+        Assert.True(await ShownAsync("unapproved"));
+        Assert.True(await ShownAsync("unpaid"));
+        Assert.False(await ShownAsync("approved"));
 
         var products = JsonDocument.Parse(await (await c.GetAsync($"/inventory/invoices/api/products?q={p.Tag}")).Content.ReadAsStringAsync()).RootElement;
         Assert.Equal(2, products.GetArrayLength());

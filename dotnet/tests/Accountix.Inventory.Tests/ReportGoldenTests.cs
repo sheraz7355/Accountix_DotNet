@@ -68,10 +68,14 @@ public class ReportGoldenTests
 
         await using var host = await ReportKit.HostAsync();
         var c = host.ClientFor(ReportKit.OwnerB, int.Parse(values["company"], Inv));
-        foreach (var step in Steps)
+        foreach (var step in Steps.Where(s => s[0] != "preview"))   // the previews have a new layout: ReportPageTests
         {
             string url = Regex.Replace(step[2], @"\$\{(\w+)\}", m => values[m.Groups[1].Value]);
-            Golden.Match("reports", Norm(step[0], await StepLinesAsync(c, step[0], url), values), step[1]);
+            Golden.Match("reports", Norm(step[0], await StepLinesAsync(c, step[0], url), values), step[1],
+                // The dashboard's letters standing in for icons are drawings now.
+                // A stock ledger line names its voucher once: "SI-0001", not "SI SI-0001".
+                redesigned: l => (step[1].StartsWith("stock_ledger") || step[1].StartsWith("product_ledger")) && !step[1].Contains("_page") ? Regex.Replace(l, @"\b([A-Z]+) (?=\1-)", "") : step[1] != "dashboard" ? l
+                    : Regex.Replace(l, @"(?:^|(?<= ))[PC$!VSAT] (?=[\d,.]+ (?:Products|Categories|Stock Value|Low Stock|Pending Vouchers|Consumptions|Scraps|Adjustments|Stock Takes))", ""));
         }
     }
 
@@ -119,10 +123,8 @@ public class ReportGoldenTests
                 return page.Contains("<tbody>")
                     ? ReportKit.Rows(page, "<tbody>", "</tbody>")
                     : ["empty " + ReportKit.Text(page, "<p class=\"text-muted\"", "</p>")];
-            case "preview":
-                return [ReportKit.Text(page, "<title>", "</title>"), ReportKit.Text(page, "<div class=\"voucher-header\">", "<div class=\"actions\">")];
             case "dashboard":
-                return [ReportKit.Text(page, "<div class=\"stats-grid\">", "<!-- Alerts -->"), ReportKit.Text(page, "<!-- Voucher Stats -->", "<style>")];
+                return [ReportKit.Text(page, "<div class=\"stats-grid\">", "<!-- Alerts -->"), ReportKit.Text(page, "<!-- Voucher Stats -->", "<script")];
             default:
                 throw new ArgumentException(kind);
         }

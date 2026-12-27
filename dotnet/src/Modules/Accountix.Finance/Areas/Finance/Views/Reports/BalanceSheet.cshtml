@@ -17,7 +17,7 @@
 @section Head { <partial name="_FinanceHead" /> }
 @section Actions {
 <partial name="_ExportLinks" model="(Model.Period, Model.Loaded, false)" />
-<button onclick="window.print()" class="btn btn-outline btn-sm"><i class="fas fa-print"></i> Print</button>
+<button type="button" data-print class="btn btn-outline btn-sm"><i class="fas fa-print"></i> Print</button>
 }
 <partial name="_ViewForm" model="Model.Period.FilterModel(Model.Loaded)" />
 

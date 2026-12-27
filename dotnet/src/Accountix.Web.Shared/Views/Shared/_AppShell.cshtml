@@ -14,7 +14,17 @@
     var blocks = Nav.For(moduleKey, Context);
     var company = access?.Company;
     string title = ViewData["Title"] as string ?? meta.Label;
-    string heading = ViewData["Heading"] as string ?? title;
+    // The topbar says where you are: the page's own name without the product's ("Leaves - Accountix ERP"),
+    // or, when it has none, the name its menu link has.
+    string? menuName = blocks.SelectMany(b => b.Items).FirstOrDefault(i => i.Active)?.Label;
+    string heading = ViewData["Heading"] as string
+        ?? (ViewData["Title"] is string t0 && !t0.StartsWith("Accountix", StringComparison.Ordinal)
+            ? t0.Replace(" - Accountix ERP", "", StringComparison.Ordinal).Replace(" - Accounting", "", StringComparison.Ordinal) : menuName ?? title);
+    var thumb = Shortcuts.Thumb(moduleKey, blocks);
+    var jobs = Shortcuts.For(moduleKey, access, blocks);
+    // The pages beside this one, for the phone's tabs: its menu group, or the flat list when it is in none.
+    var beside = blocks.FirstOrDefault(b => b.IsGroup && b.Items.Any(i => i.Active))?.Items
+        ?? blocks.Where(b => !b.IsGroup).SelectMany(b => b.Items).ToList();
     string numberFormat = access?.NumberFormat ?? "en";
     string currencySymbol = access?.Profile?.CurrencySymbol ?? "Rs.";
     string path = Context.Request.Path + Context.Request.QueryString;
@@ -30,18 +40,24 @@
     string companyInitial = Initial(company?.Name);
 }
 <!DOCTYPE html>
-<html lang="en" data-ui="v2">
+<html lang="en" data-ui="v2" data-mod="@(moduleKey ?? "hr")">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#121314" media="(prefers-color-scheme: dark)">
     <title>@title</title>
     <partial name="_Antiforgery" />
     <script>(function(){try{var t=localStorage.getItem("ax-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
     <link rel="stylesheet" href="/static/css/app.css">
+@* Pages move into each other (css/ux.css). The browser reads this before it shows the page, so it is here and not in a stylesheet; when it skips a move, that is not an error. *@
+<style>@@view-transition{navigation:auto}</style>
+<script>addEventListener("unhandledrejection",function(e){if(e.reason&&/transition was (aborted|skipped)/i.test(e.reason.message))e.preventDefault()})</script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@@14..32,400..700&display=swap">
     <link rel="stylesheet" href="/static/css/ui.css">
+    <link rel="stylesheet" href="/static/css/ux.css">
     <style>
         .sidebar-footer { margin-top: auto; padding: 10px 12px 14px; border-top: 1px solid rgba(255,255,255,.08); }
         .sidebar { display: flex; flex-direction: column; }
@@ -74,7 +90,9 @@
         @@media (max-width: 768px) { body { overflow-x: hidden; } }
     </style>
     @await RenderSectionAsync("Head", required: false)
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232B7263'/><text x='16' y='22' font-size='18' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'>A</text></svg>">
+    @* After the page's own <style>: what this file decides holds on every page. *@
+    <link rel="stylesheet" href="/static/css/sheet.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2317191A'/><text x='16' y='22' font-size='18' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'>A</text></svg>">
 </head>
 <body>
 @if (access is not null)
@@ -86,7 +104,7 @@
                 <div class="brand-icon" style="background:@meta.Brand;">@meta.Letter</div>
                 <div class="brand-text">
                     <h2 title="@(company?.Name ?? "No company")">@(company?.Name ?? "No company")</h2>
-                    <span class="brand-sub">@meta.Badge</span>
+                    <span class="brand-sub">@meta.Label</span>
                 </div>
             </div>
             <div class="sidebar-user">
@@ -128,11 +146,39 @@
                 <a href="/auth/logout" class="nav-item" style="color:rgba(255,255,255,.62);"><span class="nav-icon">@Icons.Svg("logout")</span><span>Logout</span></a>
             </div>
         </aside>
+    @* Phones only: ux.js puts these on the page when the screen is narrow. As a template they are not part
+       of the page anywhere else: no second copy of a link for a screen reader or the tab key. *@
+    <template id="ux-phone">
+        @if (beside.Count > 1)
+        {
+        <nav class="ux-tabs" aria-label="Pages of this section">
+            @foreach (var i in beside) { <a href="@i.Url" class="@(i.Active ? "on" : "")" aria-current="@(i.Active ? "page" : null)">@i.Label</a> }
+        </nav>
+        }
+        <nav class="ux-bar" aria-label="Main">
+            <a href="/hub">@Icons.Svg("hub")<span>Home</span></a>
+            @foreach (var i in thumb) { <a href="@i.Url" class="@(i.Active ? "on" : "")">@Icons.Svg(i.Svg)<span>@i.Label</span></a> }
+            <button type="button" data-finder>@Icons.Svg("search")<span>Find</span></button>
+            <button type="button" data-menu>@Icons.Svg("menu")<span>Menu</span></button>
+        </nav>
+        @if (jobs.Count > 0)
+        {
+        <button type="button" class="ux-plus" data-jobs aria-label="Shortcuts">@Icons.Svg("plus")</button>
+        <dialog class="ux-sheet" id="ux-jobs" aria-labelledby="ux-jobs-t">
+            <h2 id="ux-jobs-t">Start something new</h2>
+            @foreach (var j in jobs) { <a href="@j.Url"><span class="ux-chip">@Icons.Svg(j.Svg)</span>@j.Label</a> }
+        </dialog>
+        }
+    </template>
         <main class="main-content">
             <header class="topbar">
-                <button class="sidebar-toggle" id="sidebar-toggle" aria-label="Toggle navigation">&#9776;</button>
-                <h2 class="page-title" style="font-size:16px;font-weight:600;flex:1;margin:0 16px;">@heading</h2>
+                <button class="sidebar-toggle" id="sidebar-toggle" aria-label="Toggle navigation">@Icons.Svg("menu")</button>
+                <span class="crumb" aria-hidden="true">@meta.Label</span>
+                <h2 class="page-title" style="flex:1;">@heading</h2>
                 <div class="topbar-right">
+                    <button type="button" class="ux-find" data-finder aria-label="Find a page or job" aria-keyshortcuts="Control+K Meta+K">
+                        @Icons.Svg("search")<span>Find a page or job</span><kbd data-finder-key>Ctrl K</kbd>
+                    </button>
                     <button type="button" class="theme-toggle" id="theme-toggle" data-theme-toggle aria-label="Switch between light and dark theme" title="Light / dark">
                         <span class="t-light">@Icons.Svg("moon")</span><span class="t-dark">@Icons.Svg("sun")</span>
                     </button>
@@ -187,7 +233,11 @@ else
         @RenderBody()
     </div>
 }
+@if (access is not null)
+{
+}
     <script src="/static/js/app.js"></script>
+    <script src="/static/js/ux.js"></script>
     <script>
         window.__numberFormat = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(numberFormat));
         window.__currencySymbol = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(currencySymbol));
@@ -223,6 +273,7 @@ else
         })();
     </script>
     @await RenderSectionAsync("Scripts", required: false)
+    <script src="/static/js/grid.js"></script>
     <script src="/static/js/theme.js"></script>
 </body>
 </html>

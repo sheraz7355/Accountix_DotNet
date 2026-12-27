@@ -7,32 +7,15 @@
 }
 @section Head {
 <style>
-.lbl{display:block;font-size:11.5px;font-weight:500;color:var(--v2-muted);margin-bottom:4px}
-.inp,.sel{width:100%;padding:8px 10px;font-size:13px;border:1px solid var(--v2-line-2);border-radius:8px;background:var(--v2-surface);outline:none;font-family:inherit;color:var(--v2-ink)}
-.inp:focus,.sel:focus{outline:2px solid var(--v2-ink);outline-offset:2px}
-.inp[readonly]{background:var(--v2-sunk);color:var(--v2-body);cursor:not-allowed}
-/* The generated code is the one thing on this form the user is here to see, so
-   it is the only accent on the page. */
-.code-preview{background:var(--v2-accent-soft);border:1px dashed var(--v2-accent);border-radius:8px;padding:12px 16px;margin:14px 0;display:none}
-.code-preview .cp-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:18px;font-weight:600;color:var(--v2-accent-ink);font-variant-numeric:tabular-nums}
-.code-preview .cp-level{font-size:12px;color:var(--v2-muted);margin-top:2px}
-.tag-help{font-size:11.5px;color:var(--v2-muted);margin-top:4px;line-height:1.5}
-.form-note{background:var(--v2-accent-soft);color:var(--v2-accent-ink);padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:16px}
-.level-label{padding:4px 0;font-weight:500;color:var(--v2-ink)}
-.path-label{padding:4px 0;font-size:12px;color:var(--v2-muted)}
-.fieldset-rule{border-top:1px solid var(--v2-line);margin:18px 0 14px;padding-top:14px}
-.fieldset-title{font-size:11.5px;font-weight:500;color:var(--v2-muted);margin-bottom:10px}
-.fgroup{margin-bottom:14px}
-@@media(max-width:560px){
-  .tags-grid{grid-template-columns:1fr!important}
-}
+.code-preview{grid-column:1/-1;padding:12px 16px;border:1px solid var(--v2-line-2);border-radius:6px;background:var(--v2-sunk);display:none}
+.code-preview .cp-code{font-size:18px;font-weight:600;color:var(--v2-ink);font-variant-numeric:tabular-nums}
+.code-preview .cp-level,.tag-help{font-size:12.5px;color:var(--v2-muted);margin-top:4px;line-height:1.5}
+.form-note{padding:12px 24px;background:var(--v2-sunk);font-size:13px}
+.coa-fact{padding:8px 0;color:var(--v2-ink);font-variant-numeric:tabular-nums}
 </style>
 }
-<div class="wrap">
-  <div class="card" style="max-width:640px;">
-    <div class="card-h">@(account is not null ? "Edit" : "Add New") Account</div>
-    <div class="card-b">
-      <form method="POST">
+<div class="card form-sheet">
+  <form method="POST" class="form">
         @if (account is { IsFixed: true })
         {
         <div class="form-note">
@@ -40,44 +23,43 @@
         </div>
         }
 
+        <section class="fs">
+        <header><h3>@(account is not null ? "Edit" : "New") account</h3><p>@(account is not null ? "Its place in the chart stays as it is." : "Choose the head it belongs under; its code follows.")</p></header>
+        <div class="fg">
         @if (account is not null)
         {
-        <div class="fgroup">
-          <label class="lbl">Level</label>
-          <div class="level-label">@levels.GetValueOrDefault(account.Level, "")</div>
+        <div class="form-group">
+          <label>Level</label>
+          <div class="coa-fact">@levels.GetValueOrDefault(account.Level, "")</div>
         </div>
-        <div class="fgroup">
-          <label class="lbl">Code</label>
-          <div style="padding:4px 0;font-family:monospace;font-size:15px;">@account.Code</div>
+        <div class="form-group">
+          <label>Code</label>
+          <div class="coa-fact">@account.Code</div>
         </div>
-        <div class="fgroup">
-          <label class="lbl">Full Path</label>
-          <div class="path-label">@Model.Path</div>
+        <div class="form-group w12">
+          <label>Full Path</label>
+          <div class="coa-fact">@Model.Path</div>
         </div>
-        <div class="fgroup">
-          <label class="lbl">Account Name</label>
-          <input type="text" name="name" class="inp" value="@account.Name" readonly="@(account.IsFixed == true)"
-                 style="width:100%;@(account.IsFixed == true ? "background:var(--v2-sunk);cursor:not-allowed;" : "")">
+        <div class="form-group">
+          <label>Account Name</label>
+          <input type="text" name="name" class="form-control" value="@account.Name" readonly="@(account.IsFixed == true)">
         </div>
-        <div class="fgroup">
-          <label class="lbl">Description</label>
-          <textarea name="description" class="inp" style="width:100%;min-height:60px;" readonly="@(account.IsFixed == true)">@(account.Description ?? "")</textarea>
+        <div class="form-group w12">
+          <label>Description</label>
+          <textarea name="description" class="form-control" readonly="@(account.IsFixed == true)">@(account.Description ?? "")</textarea>
         </div>
         @if (account.IsFixed != true)
         {
-        <div class="fgroup">
-          <label class="lbl">
-            <input type="checkbox" name="is_active" value="1" checked="@(account.IsActive == true)">
-            Active
-          </label>
+        <div class="form-group">
+          <label class="chk"><input type="checkbox" name="is_active" value="1" checked="@(account.IsActive == true)"> Active</label>
         </div>
         }
         }
         else
         {
-        <div class="fgroup">
-          <label class="lbl">Level 1 — Account Class</label>
-          <select id="sel1" class="sel" style="width:100%;">
+        <div class="form-group">
+          <label>Level 1 — Account Class</label>
+          <select id="sel1" class="form-control">
             <option value="">-- Select class --</option>
             @foreach (var a in Model.L1)
             {
@@ -85,17 +67,17 @@
             }
           </select>
         </div>
-        <div class="fgroup" id="grp2" style="display:none;">
-          <label class="lbl">Level 2 — Sub-Group</label>
-          <select id="sel2" class="sel" style="width:100%;"></select>
+        <div class="form-group" id="grp2" style="display:none;">
+          <label>Level 2 — Sub-Group</label>
+          <select id="sel2" class="form-control"></select>
         </div>
-        <div class="fgroup" id="grp3" style="display:none;">
-          <label class="lbl">Level 3 — Parent Head</label>
-          <select id="sel3" class="sel" style="width:100%;"></select>
+        <div class="form-group" id="grp3" style="display:none;">
+          <label>Level 3 — Parent Head</label>
+          <select id="sel3" class="form-control"></select>
         </div>
-        <div class="fgroup" id="grp4" style="display:none;">
-          <label class="lbl">Level 4 — Child Account</label>
-          <select id="sel4" class="sel" style="width:100%;"></select>
+        <div class="form-group" id="grp4" style="display:none;">
+          <label>Level 4 — Child Account</label>
+          <select id="sel4" class="form-control"></select>
         </div>
 
         <div class="code-preview" id="codePreview">
@@ -103,23 +85,25 @@
           <div class="cp-level" id="cpLevel"></div>
         </div>
 
-        <div class="fgroup">
-          <label class="lbl">Account Name</label>
-          <input type="text" name="name" id="acctName" class="inp" placeholder="Enter account name" style="width:100%;">
+        <div class="form-group">
+          <label>Account Name</label>
+          <input type="text" name="name" id="acctName" class="form-control" placeholder="Enter account name">
         </div>
-        <div class="fgroup">
-          <label class="lbl">Description</label>
-          <textarea name="description" class="inp" style="width:100%;min-height:60px;"></textarea>
+        <div class="form-group w12">
+          <label>Description</label>
+          <textarea name="description" class="form-control"></textarea>
         </div>
         <input type="hidden" name="parent_id" id="parentIdInput" value="@(Model.ParentId?.ToString() ?? "")">
         }
 
-        <div class="fieldset-rule">
-          <div class="fieldset-title">Report tags</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;" class="tags-grid">
-            <div class="fgroup">
-              <label class="lbl">Cash-Flow Activity</label>
-              <select name="cash_flow_activity" class="sel" style="width:100%;">
+        </div>
+        </section>
+        <section class="fs">
+          <header><h3>Report tags</h3><p>Where the account appears in the cash flow and the profit and loss.</p></header>
+          <div class="fg">
+            <div class="form-group">
+              <label>Cash-Flow Activity</label>
+              <select name="cash_flow_activity" class="form-control">
                 <option value="">Inherit from parent</option>
                 @foreach (var cf in Accountix.Accounting.Controllers.CoaController.CfActivities)
                 {
@@ -128,9 +112,9 @@
               </select>
               <div class="tag-help">Where this account's movements appear in the cash-flow statement. "Cash" marks cash &amp; equivalent accounts themselves.</div>
             </div>
-            <div class="fgroup">
-              <label class="lbl">P&amp;L Section</label>
-              <select name="pl_section" class="sel" style="width:100%;">
+            <div class="form-group">
+              <label>P&amp;L Section</label>
+              <select name="pl_section" class="form-control">
                 <option value="">Inherit from parent</option>
                 @foreach (var pl in Accountix.Accounting.Controllers.CoaController.PlSections)
                 {
@@ -139,23 +123,20 @@
               </select>
               <div class="tag-help">Which Profit &amp; Loss section this account reports under (revenue/expense accounts only).</div>
             </div>
-          </div>
           @if (account is not null)
           {
-          <div class="tag-help">
+          <div class="tag-help w12">
             Effective now: cash-flow = <strong>@(Model.EffectiveCf ?? "—")</strong>,
             P&amp;L section = <strong>@((Model.EffectivePl ?? "—").Replace('_', ' '))</strong>.
           </div>
           }
-        </div>
-
-        <div style="display:flex;gap:10px;margin-top:20px;">
+          </div>
+        </section>
+        <div class="form-actions">
           <button type="submit" class="btn btn-primary">@(account is not null ? "Update" : "Create")</button>
           <a href="/accounting/coa/" class="btn btn-outline">Cancel</a>
         </div>
-      </form>
-    </div>
-  </div>
+  </form>
 </div>
 @if (account is null)
 {
