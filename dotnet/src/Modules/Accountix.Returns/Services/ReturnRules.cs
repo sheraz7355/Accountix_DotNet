@@ -110,6 +110,22 @@ public static class ReturnRules
     }
 
     /// <summary>
+    /// What earlier returns took of one invoice line. They are kept per product, so where a product stands on several
+    /// lines they fill those in order (the last takes the rest); each line used to be charged with all of them.
+    /// </summary>
+    public static double Previously<T>(T line, IReadOnlyList<T> lines, double returned, Func<T, int?> product, Func<T, double> quantity) where T : class
+    {
+        var same = lines.Where(l => product(l) == product(line)).ToList();
+        foreach (var l in same)
+        {
+            double here = ReferenceEquals(l, same[^1]) ? returned : Math.Min(quantity(l), returned);
+            if (ReferenceEquals(l, line)) return here;
+            returned -= here;
+        }
+        return returned;
+    }
+
+    /// <summary>
     /// What the invoice carries on the whole document and not on its lines: a return takes back its share of these too
     /// (static/js/return_rates.js). Without them a return of an invoice with one discount and one tax rate credited neither.
     /// </summary>

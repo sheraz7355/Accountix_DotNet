@@ -50,7 +50,8 @@ public sealed class SalesReturnsController(
                 : null;
             model.Saved = new(ret.GrossReturnValue ?? 0, Math.Abs(ret.TotalDiscount ?? 0), ret.TotalCharges ?? 0, ret.TotalTax ?? 0, 0, ret.NetReturnAmount ?? 0);
             model.Items = await db.Set<InvSalesReturnItem>().AsNoTracking().Where(i => i.ReturnId == ret.Id)
-                .OrderBy(i => i.Id).Select(i => new ReturnFormModel.SavedItem(i.ProductId, i.CurrentReturnQty, i.ProportionalDiscount ?? 0, i.ProportionalSalesTax ?? 0, i.NetReturnValue ?? 0)).ToListAsync(ct);
+                .OrderBy(i => i.Id).Select(i => new ReturnFormModel.SavedItem(i.ProductId, i.CurrentReturnQty, i.ProportionalDiscount ?? 0, i.ProportionalSalesTax ?? 0, i.NetReturnValue ?? 0,
+                    i.UnitPrice ?? 0, i.OriginalQuantity ?? 0, i.Description)).ToListAsync(ct);
         }
         // Every approved sales invoice, newest first, as "<number> - <customer> (<date>)".
         model.Invoices = await db.Set<InvInvoice>().AsNoTracking()
@@ -104,7 +105,7 @@ public sealed class SalesReturnsController(
         var items = lines.Select(orig =>
         {
             // SUM over rows WHERE product_id = orig.product_id (NULL matches nothing).
-            double previously = orig.ProductId is int pid ? F(returned.FirstOrDefault(r => r.ProductId == pid)?.Qty) : 0.0;
+            double previously = ReturnRules.Previously(orig, lines, orig.ProductId is int pid ? F(returned.FirstOrDefault(r => r.ProductId == pid)?.Qty) : 0.0, l => l.ProductId, l => F(l.Quantity));
             double maxQty = F(orig.Quantity) - previously;
             return (object)new Dictionary<string, object?>
             {
@@ -499,10 +500,12 @@ public sealed class SalesReturnsController(
             .Include(x => x.CreatedByNavigation).Include(x => x.ApprovedByNavigation).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (r is null) return null;
         var items = await db.Set<InvSalesReturnItem>().AsNoTracking().Where(i => i.ReturnId == id && i.CurrentReturnQty > 0).OrderBy(i => i.Id)
-            .Select(i => new { Sku = i.Product!.Sku, Name = i.Product!.Name, i.Description, Qty = i.CurrentReturnQty ?? 0, i.Unit, Price = i.UnitPrice ?? 0 }).ToListAsync(ct);
+            .Select(i => new ReturnPaper.Line(i.Product!.Sku, i.Product!.Name, i.Description, i.CurrentReturnQty ?? 0, i.Unit, i.UnitPrice ?? 0,
+                i.ProportionalDiscount ?? 0, (i.ProportionalSalesTax ?? 0), i.NetReturnValue ?? 0)).ToListAsync(ct);
         var head = await HttpContext.RequestServices.GetRequiredService<Letterheads>().CurrentAsync(ct);
         decimal total = r.NetReturnAmount ?? 0;
         bool approved = r.ApprovedAt is not null || r.Status == "approved";
+        var (columns, rows) = ReturnPaper.Table(items, total);
         return new PrintDoc
         {
             Title = "Credit note", Number = r.ReturnNumber, Date = r.ReturnDate, Status = ViewHelpers.Title(r.Status ?? ""), Draft = !approved,
@@ -517,13 +520,7 @@ public sealed class SalesReturnsController(
                 ("Date", PrintText.Date(r.ReturnDate)), ("Against invoice", r.OriginalInvoice?.InvoiceNumber ?? ""),
                 ("Invoice date", PrintText.Date(r.OriginalInvoice?.InvoiceDate)),
             ],
-            Columns =
-            [
-                new("#", PrintKind.Index), new("Code"), new("Description", Wide: true), new("Qty returned", PrintKind.Quantity), new("Unit"),
-                new("Rate", PrintKind.Money), new("Amount", PrintKind.Money),
-            ],
-            Rows = items.Select((i, n) => (IReadOnlyList<object?>)
-                [n + 1, i.Sku ?? "", string.IsNullOrWhiteSpace(i.Description) ? i.Name ?? "" : i.Description, i.Qty, i.Unit ?? "", i.Price, Money.Round2(i.Qty * i.Price)]).ToList(),
+            Columns = columns, Rows = rows,
             Totals = PaperTotals.Of(r.GrossReturnValue ?? 0, total, "Other adjustments", ("Discount", -Math.Abs(r.TotalDiscount ?? 0)),
                 ("Charges", r.ReverseCharges == true ? r.TotalCharges ?? 0 : 0), ("Sales tax", r.TotalTax ?? 0)),
             AmountInWords = AmountWords.Of(total, head.Currency, Access.NumberFormat), Notes = r.Notes ?? "",

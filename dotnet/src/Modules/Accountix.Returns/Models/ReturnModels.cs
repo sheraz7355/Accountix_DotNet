@@ -6,7 +6,8 @@ public enum ReturnSide { Sales, Purchase }
 public sealed class ReturnFormModel
 {
     public sealed record InvoiceOption(int Id, string Number, string? PartyName, DateTime? Date);
-    public sealed record SavedItem(int? ProductId, decimal? CurrentReturnQty, decimal Discount = 0, decimal Tax = 0, decimal Net = 0);
+    public sealed record SavedItem(int? ProductId, decimal? CurrentReturnQty, decimal Discount = 0, decimal Tax = 0, decimal Net = 0,
+                                   decimal UnitPrice = 0, decimal Original = 0, string? Description = null);
     public sealed record SavedTotals(decimal Gross, decimal Discount, decimal Charges, decimal Tax, decimal Wht, decimal Net);
 
     public ReturnSide Side { get; init; }
@@ -35,7 +36,7 @@ public sealed class ReturnFormModel
 
     /// <summary>
     /// The form's "auto-load if editing" block as the Jinja loop renders it: load the
-    /// invoice, then put each saved line's quantity back on its product's row.
+    /// invoice, then put each saved line back on its own row (static/js/return_rates.js).
     /// </summary>
     public string InitScript()
     {
@@ -44,34 +45,19 @@ public sealed class ReturnFormModel
         sb.Append("var sel = document.getElementById('originalInvoiceSelect');\n");
         sb.Append("  if (sel.value) {\n");
         sb.Append("    await loadInvoiceData(sel.value);\n");
-        foreach (var item in Items)
+        sb.Append("    restoreReturn(").Append(System.Text.Json.JsonSerializer.Serialize(Items.Select(i => new
         {
-            sb.Append("    var rows = document.querySelectorAll('#itemsBody tr');\n");
-            sb.Append("    for (var i = 0; i < rows.length; i++) {\n");
-            sb.Append("      if (rows[i].dataset.productId == '").Append(PyStr(item.ProductId)).Append("') {\n");
-            sb.Append("        var inp = rows[i].querySelector('[data-col=\"return_qty\"]');\n");
-            sb.Append("        if (inp) { inp.value = ").Append(PyFloat(item.CurrentReturnQty)).Append("; }\n");
-            sb.Append("        break;\n");
-            sb.Append("      }\n");
-            sb.Append("    }\n");
-        }
-        sb.Append("    recalc();\n");
+            product_id = i.ProductId, qty = i.CurrentReturnQty ?? 0, price = i.UnitPrice, original = i.Original, description = i.Description ?? "",
+            discount = i.Discount, tax = i.Tax, net = i.Net,
+        }))).Append(");\n");
         if (IsApproved && Saved is { } t)   // what was posted, not a fresh calculation
             sb.Append("    showSavedReturn(").Append(System.Text.Json.JsonSerializer.Serialize(new
             {
                 gross = t.Gross, discount = t.Discount, charges = t.Charges, tax = t.Tax, wht = t.Wht, net = t.Net,
-                lines = Items.Where(i => i.ProductId is not null).GroupBy(i => i.ProductId!.Value)
-                    .ToDictionary(g => g.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), g => new { discount = g.First().Discount, tax = g.First().Tax, net = g.First().Net }),
             })).Append(");\n");
         sb.Append("  }");
         return sb.ToString();
     }
-
-    /// <summary>{{ x }} of an id: the number, or "None".</summary>
-    public static string PyStr(int? v) => v?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "None";
-
-    /// <summary>{{ x }} of a Money column (a float in Python): repr, or "None".</summary>
-    public static string PyFloat(decimal? v) => v is decimal d ? Accountix.Invoicing.Services.Py.Repr(Accountix.Invoicing.Services.Py.F(d)) : "None";
 }
 
 /// <summary>What list_return.html reads.</summary>

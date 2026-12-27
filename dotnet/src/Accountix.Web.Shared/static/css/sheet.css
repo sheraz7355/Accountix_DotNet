@@ -730,6 +730,37 @@ html:has(.doc-bar){scroll-padding-bottom:90px}
 [data-ui="v2"] .vbody .vtb tbody td .ri{width:100%}
 }
 @media screen{[data-ui="v2"] body>.wrap,[data-ui="v2"]>body>.wrap{padding-inline:max(16px,calc((100vw - 1180px)/2))}}
+/* ── Returns (sales and purchase): one heading row, then only the columns a return needs ── */
+[data-ui="v2"] .ret .off,[data-ui="v2"] .ret .no-prev .c-prev,[data-ui="v2"] .ret .no-wht .c-wht{display:none!important}
+.ret-draft{margin-bottom:14px;padding:10px 16px;border-radius:8px;background:var(--v2-warn-bg);color:var(--v2-warn);font-size:13px}
+[data-ui="v2"] .ret .ab{border:0;padding:0}
+.ret-head{display:grid;grid-template-columns:minmax(0,2fr) minmax(150px,1fr) minmax(140px,auto);gap:16px 24px;align-items:start;padding:20px 28px 22px}
+[data-ui="v2"] .ret-head .lbl{font-size:13px;line-height:18px;margin:0 0 6px}
+[data-ui="v2"] .ret-head :is(.sel,.inp){width:100%;height:40px;min-height:40px;margin:0}
+.ret-fig{display:block;font-size:15px;font-weight:600;line-height:40px;white-space:nowrap;font-variant-numeric:tabular-nums}
+[data-ui="v2"] .ret .sheet #originalInvoiceRef{text-align:right;margin:0!important;padding:0!important;border:0!important;background:none!important}
+[data-ui="v2"] .ret .tb-w::after{content:none!important;display:none!important}
+[data-ui="v2"] .ret-done .ret-head :is(.sel,.inp):disabled{appearance:none;-webkit-appearance:none;border-color:transparent;background:none;padding:0;opacity:1;color:var(--v2-ink);-webkit-text-fill-color:var(--v2-ink);font-weight:600}
+[data-ui="v2"] .ret .sheet .card-h{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;padding-block:8px}
+.ret-acts{display:flex;gap:8px}
+[data-ui="v2"] .ret .tb td{font-size:13.5px;padding:10px 10px;white-space:nowrap;color:var(--v2-ink)}
+[data-ui="v2"] .ret .tb td.num,[data-ui="v2"] .ret .tb th.num{text-align:right;padding-right:10px;font-variant-numeric:tabular-nums}
+[data-ui="v2"] .ret .tb td.ret-d{white-space:normal;overflow-wrap:anywhere}
+[data-ui="v2"] .ret .tb tr>:last-child,[data-ui="v2"] .ret .tb .ret-net,[data-ui="v2"] .ret .tb th.w-t{padding-right:28px!important}
+[data-ui="v2"] .ret .tb .ret-net{font-weight:600}
+[data-ui="v2"] .ret:not(.ret-done) .tb tr.ret-zero td:not(:has(.rqty)){color:var(--v2-muted);font-weight:400}
+[data-ui="v2"] .ret .tb .ret-full td{opacity:.55}
+[data-ui="v2"] .ret .sheet .tb td .ri.rqty{width:96px;min-height:36px;padding:6px 10px;border:1px solid var(--v2-line-2);border-radius:6px;background:var(--v2-surface);text-align:right;font-weight:600}
+[data-ui="v2"] .ret .sheet .tb td .ri.rqty:disabled{width:auto;max-width:90px;border-color:transparent;background:none;padding:0;opacity:1;color:var(--v2-ink);-webkit-text-fill-color:var(--v2-ink);-moz-appearance:textfield;appearance:textfield}
+.ret-none{padding:44px 20px;text-align:center;color:var(--v2-muted);font-size:14px}
+[data-ui="v2"] .ret .cost-note{margin-top:12px;padding:0;border:0;background:none;color:var(--v2-muted);font-size:12.5px;line-height:18px}
+@media screen and (max-width:768px){
+.ret .ap-b{display:block}.ret .ap-b .ap-t{display:block}
+.ret-head{grid-template-columns:minmax(0,1fr) auto;padding:14px 16px 16px;gap:14px 16px}.ret-inv{grid-column:1/-1}
+[data-ui="v2"] .ret .sheet .card-h{padding:8px 16px}
+[data-ui="v2"] .ret .sheet .tb td .ri.rqty{width:100%}
+[data-ui="v2"] .ret .tb tr>:last-child,[data-ui="v2"] .ret .tb .ret-net{padding-right:0!important}
+}
 /* Paper stands still: printing restarts an entrance animation at its first frame, which is an empty page. */
 @media print{*,*::before,*::after{animation:none!important;transition:none!important;view-transition-name:none!important}}
 /* A page printed from the browser: every column on the paper, totals once, after the last row. */

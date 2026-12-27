@@ -32,18 +32,57 @@
     };
   };
 
+  /** Puts each saved line back on its own row: an invoice may carry one product on several lines. */
+  window.restoreReturn = function (lines) {
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#itemsBody tr')), same = function (a, b) { return Math.abs(n(a) - n(b)) < 0.0001; };
+    lines.forEach(function (l) {
+      var mine = rows.filter(function (r, i) {
+        var item = itemsData[i];
+        return item && !r.savedLine && (l.product_id ? item.product_id === l.product_id : !item.product_id && (item.description || '') === l.description);
+      });
+      var row = mine.find(function (r) { var it = itemsData[rows.indexOf(r)]; return same(it.unit_price, l.price) && same(it.original_quantity, l.original) && (it.description || '') === l.description; }) || mine[0];
+      if (!row) return;
+      row.savedLine = l;
+      row.querySelector('[data-col="return_qty"]').value = l.qty;
+    });
+    recalc();
+  };
+
   /** An approved return shows what was posted, never a fresh calculation. */
   window.showSavedReturn = function (s) {
-    var f = function (v) { return window.formatAmount(v, 2); };
+    var f = function (v) { return window.formatAmount(v, 2); }, shown = 0;
     document.querySelectorAll('#itemsBody tr').forEach(function (tr) {
-      var l = s.lines[tr.dataset.productId] || { discount: 0, tax: 0, net: 0 };
+      // Only what was returned, as the printed note lists it.
+      if (!tr.savedLine) { tr.hidden = true; return; }
+      tr.cells[0].textContent = ++shown;
+      var l = tr.savedLine || { discount: 0, tax: 0, net: 0 };
       [['prop_discount', l.discount], ['prop_tax', l.tax], ['net_return', l.net]].forEach(function (c) {
-        var el = tr.querySelector('[data-col="' + c[0] + '"]'); if (el) el.value = c[1].toFixed(2);
+        var el = tr.querySelector('[data-col="' + c[0] + '"]'); if (!el) return; el.value = c[1].toFixed(2);
+        if (c[0] === 'net_return') el.nextElementSibling.textContent = f(c[1]);
       });
     });
-    [['summaryGrossReturn', f(s.gross)], ['summaryDiscount', '-' + f(s.discount)], ['summaryCharges', f(s.charges)], ['summaryExpenses', f(s.charges)],
-     ['summarySalesTax', f(s.tax)], ['summaryWithholdingTax', '-' + f(s.wht)], ['summaryNetReturn', 'Rs. ' + f(s.net)]].forEach(function (c) {
+    document.getElementById('itemsTitle').textContent = 'Items returned (' + shown + ' of the ' + itemsData.length + ' on the invoice)';
+    [['summaryGrossReturn', f(s.gross)], ['summaryDiscount', (s.discount > 0 ? '-' : '') + f(s.discount)], ['summaryCharges', f(s.charges)], ['summaryExpenses', f(s.charges)],
+     ['summarySalesTax', f(s.tax)], ['summaryWithholdingTax', (s.wht > 0 ? '-' : '') + f(s.wht)], ['summaryNetReturn', 'Rs. ' + f(s.net)]].forEach(function (c) {
       var el = document.getElementById(c[0]); if (el) el.textContent = c[1];
     });
   };
+
+  /** Saved, approved or unapproved: the page opens again as the return now stands, with its number and the buttons it allows. */
+  window.openReturn = function (base, id, message) {
+    try { sessionStorage.setItem('returnMessage', message || ''); } catch (e) { /* private mode: no message */ }
+    location.replace(base + '/' + id);
+  };
+  // Print shows the saved return, so changes on screen are saved first (the invoice form asks the same).
+  var changed = false;
+  document.addEventListener('input', function (e) { if (e.target.closest('.sheet')) changed = true; });
+  document.addEventListener('change', function (e) { if (e.target.closest('.sheet')) changed = true; });
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[onclick="returnAll()"],[onclick="resetQuantities()"]')) changed = true;
+    if (changed && e.target.closest('#printBtn')) { e.preventDefault(); toast('Save your changes before printing', 'error'); }
+  }, true);
+
+  window.addEventListener('DOMContentLoaded', function () {
+    try { var m = sessionStorage.getItem('returnMessage'); sessionStorage.removeItem('returnMessage'); if (m) toast(m, 'success'); } catch (e) { /* nothing kept */ }
+  });
 })();

@@ -49,6 +49,16 @@ Parties 10 / Orders 20 / Invoicing 30), hidden without the section's view right,
 `OrderLinkage` (`LockOrderLinesAsync`, `ApplyReturnWritebackAsync`, `Tally`). `ReturnsModule` `TryAdd`s the three
 services so the module also runs without `InvoicingModule`.
 
+## Changed after the port (28 Dec 2026)
+
+- **Document-level figures.** The lookup also answers `document`: the invoice's own discount, charges, tax and withholding
+  (`ReturnRules.Document`). `static/js/return_rates.js` gives each returned line its share. Not covered: further tax.
+- **After save, approve or unapprove the form opens again** at `/<id>`, so its number and buttons are the saved return's.
+  Before, a saved return had no Approve button until it was reopened. Print asks for unsaved changes to be saved first.
+- **One product on several lines:** each saved quantity goes back to its own line, and what was returned earlier is spread
+  over those lines once (`ReturnRules.Previously`).
+- Browser tests: `ReturnFiguresTests`.
+
 ## Fixed in both apps (29 Oct, coordinator's decision)
 
 - **A return being edited no longer counts itself as "previously returned".** The form's lookup
