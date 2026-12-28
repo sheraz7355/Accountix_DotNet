@@ -109,7 +109,8 @@ public sealed class PurchaseInvoicesController(
         if (inv is null) return NotFound();
         string? nf = Access.Profile?.NumberFormat;
         var template = await print.TemplateForAsync("purchase", ct);
-        var doc = await print.PurchaseDocAsync(inv, ct, template: template, templateGiven: true, numberFormat: nf);
+        var doc = await print.PurchaseDocAsync(inv, ct, template: template, templateGiven: true, numberFormat: nf,
+            copy: await print.CopyAsync(Request.Query["cols"], null, inv.PurchaseOrderId, inv.LabelId, ct));
         // A custom template keeps its own page; the PDF and the workbook use the standard layout.
         string? own = InvoicePaper.IsDesigned(template) ? null
             : await print.PurchaseAsync(inv, ct, template: template, templateGiven: true, numberFormat: nf);
@@ -123,7 +124,8 @@ public sealed class PurchaseInvoicesController(
         if (fmt is not (null or "pdf" or "excel")) return NotFound();
         var inv = await db.Set<InvPurchaseInvoice>().AsNoTracking().Include(i => i.Supplier).FirstOrDefaultAsync(i => i.Id == id, ct);
         if (inv is null) return NotFound();
-        var file = export.Export(fmt ?? "pdf", await print.PurchaseDocAsync(inv, ct, numberFormat: Access.Profile?.NumberFormat));
+        var file = export.Export(fmt ?? "pdf", await print.PurchaseDocAsync(inv, ct, numberFormat: Access.Profile?.NumberFormat,
+            copy: await print.CopyAsync(Request.Query["cols"], null, inv.PurchaseOrderId, inv.LabelId, ct)));
         return File(file.Content, file.ContentType, file.FileName);
     }
 

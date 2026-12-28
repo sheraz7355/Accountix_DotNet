@@ -321,19 +321,7 @@ body{background:var(--bg);font-family:Inter,-apple-system,BlinkMacSystemFont,'Se
 .sp-overlay.show{display:block}
 
 /* ---------- panel accordions ---------- */
-.accordion{border:0;border-top:1px solid var(--border-soft);border-radius:0;margin-bottom:0;overflow:hidden;background:transparent;box-shadow:none}
-.accordion:first-of-type{border-top:0}
-.acc-h{padding:13px 10px;background:transparent;color:var(--text);cursor:pointer;font-size:13px;font-weight:500;display:flex;align-items:center;justify-content:space-between;user-select:none;letter-spacing:0;gap:10px;border-radius:8px;transition:background .14s,color .14s}
-.acc-h:hover{background:var(--bg-top)}
-.acc-h .arrow{transition:transform .2s;font-size:10px;order:2;color:var(--light);flex:none}
-.acc-h.open{color:var(--text);font-weight:600;box-shadow:none}
-.acc-h.open:hover{background:var(--bg-top)}
-.acc-h.open .arrow{transform:rotate(90deg)}
-.acc-h.open .acc-sum:empty:after{content:'open';font-weight:700;text-transform:lowercase}
 .acc-sum{font-size:11px;font-weight:500;color:var(--light);text-transform:none;letter-spacing:0;margin-left:auto;text-align:right;background:var(--bg-top);padding:2px 9px;border-radius:9999px;white-space:nowrap}
-.acc-h.open .acc-sum{color:var(--muted);background:var(--bg-top);border:1px solid var(--border-soft)}
-.acc-b{padding:4px 10px 16px;display:none;border-top:0;background:transparent}
-.acc-b.open{display:block}
 .flex-row{display:flex;gap:8px;align-items:center}
 .flex-1{flex:1}
 .tgl{position:relative;display:inline-block;width:36px;height:20px;vertical-align:middle;flex:none}
@@ -630,11 +618,7 @@ body{background:var(--card);font-size:10px}
       </div>
       <div class="tool-actions">
         @{if (Model.Editable) {<text>
-        <button type="button" class="bsm" id="fromOrdersBtn" title="Import items from approved sales orders">Import from order</button>
-        <!-- The charges button carries its count and running total, so the
-             charge position is readable without opening anything. -->
-        <button type="button" class="bsm bsm-charges" id="chargesBtn">Charges <span id="chargesCount"></span></button>
-        <button type="button" class="bsm bsm-settings" onclick="openSidePanel()">Invoice options</button>
+        <button type="button" class="bsm bsm-settings" onclick="openSidePanel()" title="Import from an order, charges, discount, taxes, columns and printing">Invoice options</button>
         </text>}}
         <!-- Scope toggles live in the Additional Settings panel (§13: "all
              configuration lives in the right-hand slide-over"). The grid header
@@ -725,49 +709,47 @@ body{background:var(--card);font-size:10px}
     <div class="doc-summary btm"><div class="btm-r">
           <h2 class="sum-h">Summary</h2>
           <div class="sl"><span class="sll">Subtotal</span><span class="slv" id="summarySubtotal">0.00</span></div>
-          <div class="sl sl-memo" id="absorbMemoRow" style="display:none;"><span class="sll">Charges included in item prices</span><span class="slv" id="summaryAbsorb" style="width:70px;text-align:right;min-width:auto;">0.00</span></div>
+          <div class="sl sl-memo" id="absorbMemoRow" style="display:none;"><span class="sll">Charges included in item prices</span><span class="slv" id="summaryAbsorb">0.00</span></div>
           <div class="sl">
-            <span class="sll">Total discount <span class="mbadge" id="badgeDiscount"></span></span>
-            <span style="display:flex;align-items:center;gap:4px;">
-              <span style="color:var(--muted);font-size:11px;" id="globalDiscPctSign">%</span>
+            <span class="sll">Discount</span>
+            <span class="sum-in">
+              <span class="sum-pct" id="globalDiscPctSign">%</span>
               <input type="number" class="sli sli-pct" id="globalDiscPct" placeholder="%" step="0.01" min="0" max="100" value="@(inv != null ? M(inv.GlobalDiscountPct) : "0")" @(Dis())>
               <input type="number" class="sli sli-amt" id="globalDiscVal" placeholder="Val" step="0.01" min="0" value="@(inv != null ? M(inv.GlobalDiscountValue) : "0")" @(Dis())>
-              <span class="slv" id="summaryDiscount" style="color:var(--danger);width:70px;text-align:right;min-width:auto;">-0.00</span>
+              <span class="slv" id="summaryDiscount">-0.00</span>
             </span>
           </div>
-          <div class="sl" style="border-top:1px dashed var(--border);padding-top:6px;margin-top:2px;align-items:flex-start;">
-            <span class="sll" style="font-weight:700;">Taxable value
+          <div class="sl sum-base">
+            <span class="sll">Taxable value
               <!-- Figure 6 spells the derivation out under the row rather than
                    hiding it in a tooltip — it is the number everything keys off. -->
               <span class="sl-formula" id="taxableFormula"></span></span>
-            <span class="slv" id="summaryTaxableValue" style="font-weight:700;">0.00</span></div>
+            <span class="slv" id="summaryTaxableValue">0.00</span></div>
           <div class="sl">
-            <span class="sll">Sales tax <span class="mbadge" id="badgeTax"></span></span>
-            <span style="display:flex;align-items:center;gap:4px;">
-              <span style="color:var(--muted);font-size:11px;">%</span>
+            <span class="sll">Sales tax</span>
+            <span class="sum-in">
+              <span class="sum-pct">%</span>
               <input type="number" class="sli sli-pct" id="globalSalesTaxPct" placeholder="%" step="0.01" min="0" max="100" value="@(inv != null ? M(inv.GlobalSalesTaxPct) : "0")" @(Dis())>
-              <span class="slv" id="summarySalesTax" style="width:70px;text-align:right;min-width:auto;">0.00</span>
+              <span class="slv" id="summarySalesTax">0.00</span>
             </span>
           </div>
           <div id="chargesSummaryContainer"></div>
-          <div class="sum-add">
-            <button type="button" class="sum-link" id="sumAddCharge">+ Add charge</button>
-            <button type="button" class="sum-link" id="sumAddTax">+ Further tax or withholding</button>
-          </div>
+          <div class="sl sum-opt"><span class="sll">Other charges</span><button type="button" class="sum-link" id="sumAddCharge">Add</button><span class="slv">&ndash;</span></div>
+          <div class="sl sum-opt" id="sumTaxRow"><span class="sll">Other taxes</span><button type="button" class="sum-link" id="sumAddTax">Set</button><span class="slv">&ndash;</span></div>
           <div class="sl" id="furtherTaxRow" style="display:none;">
             <span class="sll">Further tax</span>
-            <span style="display:flex;align-items:center;gap:4px;">
-              <span style="color:var(--muted);font-size:11px;">%</span>
+            <span class="sum-in">
+              <span class="sum-pct">%</span>
               <input type="number" class="sli sli-pct" id="furtherTaxPct" placeholder="%" step="0.01" min="0" max="100" value="@(inv != null ? M(inv.FurtherTaxPct) : "0")" @(Dis())>
-              <span class="slv" id="summaryFurtherTax" style="width:70px;text-align:right;min-width:auto;">0.00</span>
+              <span class="slv" id="summaryFurtherTax">0.00</span>
             </span>
           </div>
           <div class="sl sl-deduct" id="withholdingTaxRow" style="display:none;">
             <span class="sll">Withholding tax</span>
-            <span style="display:flex;align-items:center;gap:4px;">
-              <span style="color:var(--muted);font-size:11px;">%</span>
+            <span class="sum-in">
+              <span class="sum-pct">%</span>
               <input type="number" class="sli sli-pct" id="withholdingTaxPct" placeholder="%" step="0.01" min="0" max="100" value="@(inv != null ? M(inv.WithholdingTaxPct) : "0")" @(Dis())>
-              <span class="slv" id="summaryWithholdingTax" style="color:var(--danger);width:70px;text-align:right;min-width:auto;">-0.00</span>
+              <span class="slv" id="summaryWithholdingTax">-0.00</span>
             </span>
           </div>
           <div class="sl sl-net"><span class="sll">Total due</span><span class="slv" id="summaryNetTotal">0.00</span></div>
@@ -786,115 +768,36 @@ body{background:var(--card);font-size:10px}
   </div>
 </div>
 
-<!-- ADDITIONAL CHARGES MODAL -->
-<!-- Figure 4: titled dark bar, the charges themselves, and a standing
-     explainer of the three treatments beside them. -->
-<div class="modal-o" id="chargesModal">
-  <div class="chg-shell">
-    <div class="chg-main">
-      <div class="chg-head">
-        <span>Charges <span class="chg-sub" id="chgHeadInv">this invoice</span></span>
-        <button type="button" class="chg-x" onclick="closeChargesModal()" title="Close">&times;</button>
-      </div>
-      <div class="chg-body">
-        <p class="chg-intro">Add freight, installation or any other charge, then choose who pays for it and how it is taxed.</p>
-        <p style="font-size:12px;color:var(--warning-dark);margin:0 0 14px;">Further tax has no switch of its own &mdash; when applied to the invoice, it is always computed on the sales-tax base.</p>
-        <div class="chg-wrap">
-          <div id="chargesList"></div>
+<!-- INVOICE OPTIONS: everything that is not a line or a header field, in one panel. static/js/doc_form.js opens it at a section. -->
+<div class="side-panel opt-panel" id="sidePanel" role="dialog" aria-modal="true" aria-label="Invoice options">
+  <div class="sp-h"><span>Invoice options</span><button type="button" onclick="closeSidePanel()" aria-label="Close">&times;</button></div>
+  <div class="opt-b">
+    <div class="opt-nav" role="tablist" aria-label="Invoice options" aria-orientation="vertical">
+      <button type="button" role="tab" id="optTab-orders" data-sec="orders" aria-controls="opt-orders" aria-selected="true"><b>Import from order</b><span class="opt-sum" id="optSumOrders">Bring in open orders</span></button>
+      <button type="button" role="tab" id="optTab-charges" data-sec="charges" aria-controls="opt-charges" aria-selected="false" tabindex="-1"><b>Charges</b><span class="acc-sum opt-sum" id="accSumCharges"></span></button>
+      <button type="button" role="tab" id="optTab-discount" data-sec="discount" aria-controls="opt-discount" aria-selected="false" tabindex="-1"><b>Discount</b><span class="acc-sum opt-sum" id="accSumDiscount"></span></button>
+      <button type="button" role="tab" id="optTab-taxes" data-sec="taxes" aria-controls="opt-taxes" aria-selected="false" tabindex="-1"><b>Taxes</b><span class="acc-sum opt-sum" id="accSumTaxes"></span></button>
+      <button type="button" role="tab" id="optTab-columns" data-sec="columns" aria-controls="opt-columns" aria-selected="false" tabindex="-1"><b>Columns &amp; print</b><span class="acc-sum opt-sum" id="accSumColumns"></span></button>
+    </div>
+    <div class="opt-panes">
+      <section class="opt-pane" role="tabpanel" id="opt-orders" aria-labelledby="optTab-orders">
+        <h3>Import from order</h3>
+        <p class="opt-help">Tick one or more open sales orders. Their lines, prices, discounts and taxes are copied in; each quantity is capped at what is still to be invoiced.</p>
+        <div id="ordersList"></div>
+        <div class="opt-acts" id="orderActs" hidden>
+          <span id="orderPickSummary"></span>
+          <button type="button" class="btn btn-s" id="loadOrdersBtn">Import selected</button>
         </div>
-        <div class="chg-actions">
-          <button type="button" class="bsm" id="addChargeBtn">+ Add another charge</button>
+      </section>
+      <section class="opt-pane" role="tabpanel" id="opt-charges" aria-labelledby="optTab-charges" hidden>
+        <h3>Charges</h3>
+        <p class="opt-help">Freight, installation, packing or anything else. Choose who pays for each one and how it is taxed.</p>
+        <div id="chargesList"></div>
+        <div class="opt-acts">
+          <button type="button" class="bsm" id="addChargeBtn">+ Add a charge</button>
           <div class="chg-foot" id="chargesFoot"></div>
         </div>
-        <div class="modal-acts" style="margin-top:14px;">
-          <button type="button" class="btn btn-o" onclick="closeChargesModal()">Cancel</button>
-          <button type="button" class="btn btn-s" onclick="closeChargesModal()">Save</button>
-        </div>
-      </div>
-    </div>
-    <aside class="chg-aside">
-      <div class="chg-head chg-head-alt">Treatment &mdash; 3 options</div>
-      <div class="chg-aside-b">
-        <div class="tcard tcard-bill">
-          <h4>1 &middot; Bill to customer</h4>
-          <p>Charge prints on the invoice and adds to net payable. Its switches decide whether it enters the sales-tax / W-H / extra tax base; the further-tax base always equals the sales-tax base.</p>
-        </div>
-        <div class="tcard tcard-absorb">
-          <h4>2 &middot; Absorb into item values</h4>
-          <p>Charge is spread pro-rata into the line Amounts (carriage-inward style). No separate line prints; it is inside every tax base automatically.</p>
-        </div>
-        <div class="tcard tcard-expense">
-          <h4>3 &middot; Expense ledger only</h4>
-          <p>Customer is not billed. Amount posts as Dr expense ledger / Cr charges payable alongside the invoice. Tax-base switches are disabled.</p>
-        </div>
-        <div class="tnote">Every charge saved here is listed by name in the invoice totals panel, directly below the Sales tax line, with badges for its scope and treatment.</div>
-      </div>
-    </aside>
-  </div>
-</div>
-
-<div class="modal-o" id="orderModal">
-  <div class="modal-b modal-big" style="padding:0;overflow:hidden;">
-    <div class="chg-head">
-      <span>Create Sales Invoice &mdash; choose source</span>
-      <button type="button" class="chg-x" onclick="closeOrderModal()" title="Close">&times;</button>
-    </div>
-    <div style="padding:16px 18px;max-height:78vh;overflow-y:auto;">
-      <!-- §4.1: the source choice is the first decision — load from orders, or
-           start blank. A blank invoice carries no order link and no Order ref. -->
-      <div class="src-choice">
-        <span class="modes-lbl">Source</span>
-        <label class="src-opt"><input type="radio" name="invSource" value="orders" checked>
-          <span><b>Load from sales orders</b><em>pick one or more open orders; lines, prices, discounts, charges and tax settings copy in</em></span></label>
-        <label class="src-opt"><input type="radio" name="invSource" value="blank">
-          <span><b>Blank invoice</b><em>no order link &mdash; every line typed by hand; the Order ref column stays hidden</em></span></label>
-      </div>
-      <p style="font-size:11px;color:var(--muted);margin:10px 0 12px;">Only open and partially-invoiced orders for this customer are selectable; fully-invoiced ones are shown greyed.</p>
-      <div id="ordersList" style="max-height:44vh;overflow-y:auto;">
-        <p style="color:var(--light);font-size:13px;text-align:center;padding:24px;">Select a customer first, then click "From Orders"</p>
-      </div>
-      <div class="ord-bar">
-        <span id="orderPickSummary">Nothing selected</span>
-        <span style="flex:1;"></span>
-        <button type="button" class="btn btn-o" onclick="closeOrderModal()">Cancel</button>
-        <button type="button" class="btn btn-s" id="loadOrdersBtn">Load selected</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ADDITIONAL SETTINGS SIDE PANEL -->
-<div class="side-panel" id="sidePanel">
-  <div class="sp-h">
-    <span>Invoice options</span>
-    <button onclick="closeSidePanel()">&times;</button>
-  </div>
-  <div class="sp-b">
-    <!-- 1 · DISCOUNT -->
-    <div class="accordion">
-      <div class="acc-h open" onclick="toggleAccordion(this)">
-        <span>1 &middot; Discount</span><span class="acc-sum" id="accSumDiscount"></span><span class="arrow">&#9654;</span>
-      </div>
-      <div class="acc-b open">
-        <div class="lbl">Scope</div>
-        <div class="pill" id="discountMode" data-panel-mode="discount" style="display:inline-flex;">
-          <button type="button" class="pill-b @(inv == null || inv.DiscountMode == "general" ? "active" : "")" data-value="general" @(Dis())>Combined</button>
-          <button type="button" class="pill-b @(inv?.DiscountMode == "individual" ? "active" : "")" data-value="individual" @(Dis())>Per line</button>
-        </div>
-        <div class="lbl" style="margin-top:10px;">Method</div>
-        <select class="inp inp-sm" id="settingsDiscountMethod" @(Dis())>
-          <option value="pct">By percentage</option>
-          <option value="amount">By amount</option>
-        </select>
-        <div class="chg-none" style="margin-top:6px;" id="discMethodNote"></div>
-      </div>
-    </div>
-    <!-- 2 · ADDITIONAL CHARGES -->
-    <div class="accordion">
-      <div class="acc-h" onclick="toggleAccordion(this)">
-        <span>2 &middot; Additional charges</span><span class="acc-sum" id="accSumCharges"></span><span class="arrow">&#9654;</span>
-      </div>
-      <div class="acc-b">
+        <details class="opt-more"><summary>Defaults for new charges</summary>
         <div class="lbl">Default scope for new charges</div>
         <select class="inp inp-sm" id="settingsChargeScope" @(Dis())>
           <option value="general">Combined</option>
@@ -920,19 +823,28 @@ body{background:var(--card);font-size:10px}
           <label class="tgl"><input type="checkbox" id="settingsChargeExtraDefault" @(Dis())><span class="tgl-s"></span></label>
           <span style="font-size:12px;color:var(--muted);">Extra tax</span>
         </div>
-        <!-- Figure: the panel lists the charges actually on the document and
-             foots them, so the total can be read without opening the form. -->
-        <div class="sp-inset" id="panelChargeList"></div>
-        <button type="button" class="bsm bsm-charges" id="manageChargesBtn" style="margin-top:12px;width:100%;">Manage charges <span id="panelChargeCount"></span> &rarr;</button>
-        <div style="font-size:10px;color:var(--light);margin-top:6px;">Per-charge overrides live in the charges form (§6).</div>
-      </div>
-    </div>
-    <!-- 3 · TAXES -->
-    <div class="accordion">
-      <div class="acc-h" onclick="toggleAccordion(this)">
-        <span>3 &middot; Taxes</span><span class="acc-sum" id="accSumTaxes"></span><span class="arrow">&#9654;</span>
-      </div>
-      <div class="acc-b">
+
+        </details>
+      </section>
+      <section class="opt-pane" role="tabpanel" id="opt-discount" aria-labelledby="optTab-discount" hidden>
+        <h3>Discount</h3>
+        <p class="opt-help">Give one discount on the whole invoice, or a discount on each line.</p>
+        <div class="lbl">Scope</div>
+        <div class="pill" id="discountMode" data-panel-mode="discount" style="display:inline-flex;">
+          <button type="button" class="pill-b @(inv == null || inv.DiscountMode == "general" ? "active" : "")" data-value="general" @(Dis())>Combined</button>
+          <button type="button" class="pill-b @(inv?.DiscountMode == "individual" ? "active" : "")" data-value="individual" @(Dis())>Per line</button>
+        </div>
+        <div class="lbl" style="margin-top:10px;">Method</div>
+        <select class="inp inp-sm" id="settingsDiscountMethod" @(Dis())>
+          <option value="pct">By percentage</option>
+          <option value="amount">By amount</option>
+        </select>
+        <div class="chg-none" style="margin-top:6px;" id="discMethodNote"></div>
+      
+      </section>
+      <section class="opt-pane" role="tabpanel" id="opt-taxes" aria-labelledby="optTab-taxes" hidden>
+        <h3>Taxes</h3>
+        <p class="opt-help">Sales tax for the whole invoice or line by line, plus further tax and withholding.</p>
         <div class="lbl">Sales tax scope</div>
         <div class="pill" id="taxMode" data-panel-mode="tax" style="display:inline-flex;">
           <button type="button" class="pill-b @(inv == null || inv.TaxMode == "general" ? "active" : "")" data-value="general" @(Dis())>Combined</button>
@@ -960,33 +872,25 @@ body{background:var(--card);font-size:10px}
         </div>
         <div class="lbl" style="margin-top:8px;">WHT %</div>
         <input type="number" class="inp inp-sm" id="settingsWHTaxPct" step="0.01" min="0" max="100" value="@(inv != null ? M(inv.WithholdingTaxPct) : "0")" @(Dis())>
-      </div>
-    </div>
-    <!-- 4 · COLUMNS & FIELDS -->
-    <div class="accordion">
-      <div class="acc-h" onclick="toggleAccordion(this)">
-        <span>4 &middot; Columns &amp; fields</span><span class="acc-sum" id="accSumColumns"></span><span class="arrow">&#9654;</span>
-      </div>
-      <div class="acc-b">
-        <div class="flex-row" style="margin-bottom:6px;">
-          <label class="tgl"><input type="checkbox" id="settingsPerOrderSubtotals" @(Dis())><span class="tgl-s"></span></label>
-          <span style="font-size:12px;color:var(--muted);">Per-order subtotals (order-sourced)</span>
+      
+      </section>
+      <section class="opt-pane" role="tabpanel" id="opt-columns" aria-labelledby="optTab-columns" hidden>
+        <h3>Columns &amp; print</h3>
+        <p class="opt-help">Switch a column and the items behind this panel change at once. Print, PDF and Excel show the same columns.</p>
+        <div class="col-list">
+          <label class="col-row"><span><b>Product code</b><small>On the form and the print</small></span><span class="tgl"><input type="checkbox" data-col-switch="code" @(Dis())><span class="tgl-s"></span></span></label>
+          <label class="col-row"><span><b>Unit</b><small>On the form and the print</small></span><span class="tgl"><input type="checkbox" data-col-switch="unit" @(Dis())><span class="tgl-s"></span></span></label>
+          <label class="col-row"><span><b>Discount on each line</b><small>Otherwise one discount for the whole invoice</small></span><span class="tgl"><input type="checkbox" data-col-switch="discount" @(Dis())><span class="tgl-s"></span></span></label>
+          <label class="col-row"><span><b>Sales tax on each line</b><small>Otherwise one rate for the whole invoice</small></span><span class="tgl"><input type="checkbox" data-col-switch="tax" @(Dis())><span class="tgl-s"></span></span></label>
         </div>
-        <div class="flex-row" style="margin-bottom:6px;">
-          <label class="tgl"><input type="checkbox" id="settingsShowTransport" checked @(Dis())><span class="tgl-s"></span></label>
-          <span style="font-size:12px;color:var(--muted);">Transport / logistics block</span>
+        <div class="col-list" style="margin-top:20px">
+          <label class="col-row"><span><b>Subtotal for each order</b><small>When the lines come from more than one order</small></span><span class="tgl"><input type="checkbox" id="settingsPerOrderSubtotals" @(Dis())><span class="tgl-s"></span></span></label>
+          <label class="col-row"><span><b>Delivery details</b><small>The Delivery tab beside the items</small></span><span class="tgl"><input type="checkbox" id="settingsShowTransport" checked @(Dis())><span class="tgl-s"></span></span></label>
         </div>
-        <!-- The transport fields themselves moved to the Logistics & Delivery
-             card in the header: they are document data, not settings. This
-             toggle keeps its §11.3 job of showing or hiding that card. -->
-        <div id="transportBlock" style="display:none;"></div>
-        <div class="lbl" style="margin-top:10px;">Invoice Template</div>
-        <select class="inp inp-sm" id="settingsTemplate"><option value="">Default</option></select>
-        <div class="lbl" style="margin-top:8px;">Copies</div>
-        <input type="number" class="inp inp-sm" id="settingsCopies" value="1" min="1" max="10">
-      </div>
+      </section>
     </div>
   </div>
+  <div class="opt-f"><span>Invoice total <b id="optTotal">0.00</b></span><button type="button" class="btn btn-s" onclick="closeSidePanel()">Done</button></div>
 </div>
 
 <!-- CHARGE BREAKDOWN POPOVER -->
@@ -1047,14 +951,9 @@ async function loadAccounts(q){return fetchJSON('/inventory/invoices/api/account
 // ============================================================
 // SIDE PANEL
 // ============================================================
-function openSidePanel(){document.getElementById('spOverlay').classList.add('show');document.getElementById('sidePanel').classList.add('open');syncPanelFromPills();updatePanelSummaries()}
-function closeSidePanel(){document.getElementById('spOverlay').classList.remove('show');document.getElementById('sidePanel').classList.remove('open')}
-// Strict accordion: exactly one section open at a time
-function toggleAccordion(h){var wasOpen=h.classList.contains('open');qsa('#sidePanel .acc-h').forEach(function(x){x.classList.remove('open');var b=x.nextElementSibling;if(b)b.classList.remove('open')});if(!wasOpen){h.classList.add('open');var b=h.nextElementSibling;if(b)b.classList.add('open')}}
+// openSidePanel(section) / closeSidePanel(): static/js/doc_form.js
 
 // Mirror the panel scope pills <-> the toolbar pills
-// The panel pills ARE the scope control now — nothing to mirror from.
-function syncPanelFromPills(){}
 qsa('#sidePanel .pill[data-panel-mode] .pill-b').forEach(function(b){b.addEventListener('click',function(){
   if(this.disabled)return;
   var g=this.closest('.pill'),name=g.dataset.panelMode,newMode=this.dataset.value,oldMode=getMode(name);
@@ -1074,14 +973,14 @@ function setScopeMode(name,val){var g=document.getElementById(name+'Mode');if(!g
 function updatePanelSummaries(){
   var dm=getMode('discount'),cm=getMode('charges'),tm=getMode('tax');
   var dLabel=(discMethod()==='pct')?'by %':'by amount';
-  var sd=document.getElementById('accSumDiscount');if(sd)sd.textContent=(dm==='individual'?('Per line · '+dLabel):('Combined · '+dLabel));
+  var sd=document.getElementById('accSumDiscount');if(sd)sd.textContent=(dm==='individual'?'On each line':dLabel);
   var perItem=charges.filter(function(c){return c.scope==='individual'}).length;
-  var sc=document.getElementById('accSumCharges');if(sc)sc.textContent=(charges.length?(perItem+' of '+charges.length+' per item'):'None');
+  var sc=document.getElementById('accSumCharges');if(sc)sc.textContent=(charges.length?(charges.length+(charges.length===1?' charge':' charges')):'None');
   var pc=document.getElementById('panelChargeCount');if(pc)pc.textContent=charges.length?('('+charges.length+')'):'';
   var ft=document.getElementById('settingsApplyFurtherTax'),wh=document.getElementById('settingsApplyWHT');
-  var st=document.getElementById('accSumTaxes');if(st)st.textContent=(tm==='individual'?'Per line':'Combined')+' · Further: '+(ft&&ft.checked?'On':'Off')+' · W/H: '+(wh&&wh.checked?'On':'Off');
+  var st=document.getElementById('accSumTaxes');if(st)st.textContent=[tm==='individual'?'On each line':'One rate',ft&&ft.checked?'further tax':null,wh&&wh.checked?'withholding':null].filter(Boolean).join(', ');
   var pos=document.getElementById('settingsPerOrderSubtotals'),tr=document.getElementById('settingsShowTransport');
-  var sco=document.getElementById('accSumColumns');if(sco)sco.textContent=[pos&&pos.checked?'Order subtotals':null,tr&&tr.checked?'Transport':null].filter(Boolean).join(' · ')||'Defaults';
+  var sco=document.getElementById('accSumColumns');if(sco)sco.textContent='Choose what shows';
   renderPanelChargeList();
 }
 // The charge roll-up inside the panel. Only charges that carry an amount are
@@ -1113,6 +1012,8 @@ function renderChargesCount(){
   el.textContent='('+n+') · '+fmt(total);
 }
 function renderChips(){
+  // A rate set on each line has no single box in the totals: only its amount shows.
+  var ds=document.querySelector('.doc-summary');if(ds)ds.classList.toggle('tax-lines',getMode('tax')==='individual');
   var box=document.getElementById('modeChips');if(!box)return;
   var dm=getMode('discount'),cm=getMode('charges'),tm=getMode('tax');
   var dLabel=(discMethod()==='pct')?'by %':'by amount';
@@ -1479,16 +1380,6 @@ function setupChargeAcct(inp,idx){
 function addChargeRow(){charges.push(chgDefaults());renderCharges()}
 function removeCharge(i){charges.splice(i,1);renderCharges();recalc();updatePanelSummaries()}
 document.getElementById('addChargeBtn')?.addEventListener('click',addChargeRow);
-// Nothing in the charges form depends on the customer — the ledger search and
-// the amounts stand alone — so it no longer refuses to open without one. The
-// old gate made the button look dead.
-function openChargesModal(){if(!editable)return;
-  var h=document.getElementById('chgHeadInv');
-  if(h)h.textContent=document.getElementById('invNumber')?.value||'this invoice';
-  renderCharges();document.getElementById('chargesModal').classList.add('show')}
-document.getElementById('chargesBtn')?.addEventListener('click',openChargesModal);
-document.getElementById('manageChargesBtn')?.addEventListener('click',openChargesModal);
-function closeChargesModal(){document.getElementById('chargesModal').classList.remove('show');refreshCols();recalc();updatePanelSummaries()}
 // Itemise every charge in the totals panel, directly below Sales tax (§6.5 / §9)
 function recalcChargeSummary(){
   var container=document.getElementById('chargesSummaryContainer');if(!container)return;container.innerHTML='';
@@ -1499,7 +1390,7 @@ function recalcChargeSummary(){
     var tr=chg.treatment||'bill',label=chargeName(chg);
     var d=document.createElement('div');d.className='sl';
     if(tr==='bill'){billed+=amt;var badges=[chg.scope==='individual'?'per line':'combined'];if(chg.st_taxable)badges.push('ST');if(chg.wht_taxable)badges.push('WHT');
-      d.innerHTML='<span class="sll">'+esc(label)+' <span style="font-size:9px;color:var(--light);">('+badges.join(' · ')+')</span></span><span class="slv" style="width:70px;text-align:right;min-width:auto;">'+fmt(amt)+'</span>';}
+      d.innerHTML='<span class="sll">'+esc(label)+' <span class="sum-tag">('+badges.join(' · ')+')</span></span><span class="slv" style="width:70px;text-align:right;min-width:auto;">'+fmt(amt)+'</span>';}
     else if(tr==='absorb'){absorb+=amt;
       d.innerHTML='<span class="sll" style="color:var(--light);">'+esc(label)+' <span style="font-size:9px;">included in item values</span></span><span class="slv" style="width:70px;text-align:right;min-width:auto;color:var(--light);">'+fmt(amt)+'</span>';}
     else{expense+=amt;
@@ -1565,24 +1456,12 @@ document.addEventListener('click',function(e){var pop=document.getElementById('c
 // ORDER SOURCING (multi-select, per-line partial qty)
 // ============================================================
 var _fetchedOrders=[];
-// §4.1 / Figure 2 — the source choice is the FIRST decision on a new invoice,
-// not something reached by pressing a button on an already-blank one. Opening
-// it needs no customer: the picker below simply stays empty until one is
-// chosen, and "Blank invoice" is answerable straight away.
-async function openSourceModal(){
-  if(!editable)return;
-  var cid=parseInt(document.getElementById('customerId').value);
-  if(cid){
-    try{_fetchedOrders=await fetchJSON('/inventory/invoices/api/orders/'+cid)||[]}catch(e){_fetchedOrders=[]}
-  }else{_fetchedOrders=[]}
+// The panel's import section calls this each time it is shown, so the list follows the chosen customer.
+async function loadOrderList(){
+  var cid=parseInt(document.getElementById('customerId').value);_fetchedOrders=[];
+  if(cid){try{_fetchedOrders=await fetchJSON('/inventory/invoices/api/orders/'+cid)||[]}catch(e){_fetchedOrders=[]}}
   renderOrderPicker();
-  document.getElementById('orderModal').classList.add('show');
 }
-document.getElementById('fromOrdersBtn')?.addEventListener('click',function(){
-  var cid=parseInt(document.getElementById('customerId').value);
-  if(!cid){toast('Select a customer first','error');return}
-  openSourceModal();
-});
 // §4.2 picker: order value, what is still uninvoiced, and a status badge.
 // A fully-invoiced order stays visible but greyed and unselectable.
 function statusBadge(s){
@@ -1593,13 +1472,12 @@ function statusBadge(s){
   return'<span class="ord-badge" style="color:'+m[1]+';background:'+m[2]+';">'+m[0]+'</span>';
 }
 function renderOrderPicker(){
+  document.getElementById('orderActs').hidden=!_fetchedOrders.length;
   var container=document.getElementById('ordersList');container.innerHTML='';
   if(!_fetchedOrders.length){
-    // Opened as the first step there may be no customer yet, which is a
-    // different thing from a customer having no orders — say which.
     var noCust=!parseInt(document.getElementById('customerId').value);
-    container.innerHTML='<p style="color:var(--light);font-size:13px;text-align:center;padding:24px;">'+
-      (noCust?'Select a customer to list their open orders':'No approved orders for this customer')+'</p>';
+    container.innerHTML=noCust?'<div class="chg-empty"><b>No customer yet</b><span>Choose the customer on the invoice first; their open orders are listed here.</span></div>'
+      :'<div class="chg-empty"><b>No open orders</b><span>This customer has no approved order waiting to be invoiced.</span></div>';
     return}
   _fetchedOrders.forEach(function(o,oi){
     var open=o.selectable!==false;
@@ -1645,19 +1523,7 @@ function updateOrderPickSummary(){
                        :'Nothing selected';
 }
 // §4.1: choosing "blank" means no order link at all, so the list is stood down.
-qsa('input[name="invSource"]').forEach(function(r){r.addEventListener('change',function(){
-  var blank=this.value==='blank',list=document.getElementById('ordersList');
-  if(list){list.style.opacity=blank?'.4':'1';list.style.pointerEvents=blank?'none':'auto'}
-  var btn=document.getElementById('loadOrdersBtn');
-  if(btn)btn.textContent=blank?'Start blank invoice':'Load selected';
-})});
 document.getElementById('loadOrdersBtn')?.addEventListener('click',function(){
-  // §4.1: a blank invoice simply closes the picker — no link, no Order ref.
-  var src=document.querySelector('input[name="invSource"]:checked');
-  if(src&&src.value==='blank'){
-    loadedOrderIds=[];loadedSalesOrderId=null;
-    qsa('#itemsBody tr').forEach(function(tr){tr.dataset.sourceOrderId='';tr.dataset.sourceOrderItemId='';tr.dataset.orderRef=''});
-    closeOrderModal();refreshCols();recalc();toast('Blank invoice — no order link','info');return}
   var picked=[];qsa('#ordersList .ord-chk').forEach(function(chk){if(chk.checked&&!chk.disabled)picked.push(parseInt(chk.dataset.o))});
   if(!picked.length){toast('Tick at least one order','error');return}
   var rowsToAdd=[],soIds=[],soNums=[],pools=[];
@@ -1729,10 +1595,9 @@ function loadOrderRows(rowsToAdd,soIds,soNums,pools){
   }
   loadedOrderIds=soIds.slice();loadedSalesOrderId=soIds.length?soIds[0]:null;
   var refBox=document.getElementById('refSO');if(refBox&&soNums.length)refBox.value=soNums.join(', ');
-  closeOrderModal();renumberRows();refreshCols();recalc();
+  closeSidePanel();renumberRows();refreshCols();recalc();
   toast('Loaded '+rowsToAdd.length+' line(s) from '+soIds.length+' order(s)','success');
 }
-function closeOrderModal(){document.getElementById('orderModal').classList.remove('show')}
 
 // ============================================================
 // CALCULATIONS (v3 §6/§8/§9)
@@ -1790,7 +1655,7 @@ function recalc(){
   }
   else{lineData.forEach(function(l){totalDisc+=(l.amt-l.net)})}
   totalDisc=Math.round(totalDisc*100)/100;
-  document.getElementById('summaryDiscount').textContent='-'+fmt(totalDisc);
+  document.getElementById('summaryDiscount').textContent=(totalDisc>0?'-':'')+fmt(totalDisc);
   // Charge treatment pools
   var absorbTotal=0,billedTotal=0,expenseTotal=0,stChargeTotal=0,whtChargeTotal=0;
   charges.forEach(function(chg){normalizeCharge(chg);var amt=parseFloat(chg.amount)||0;if(!(amt>0))return;var tr=chg.treatment||'bill';if(tr==='absorb'){absorbTotal+=amt}else if(tr==='expense'){expenseTotal+=amt}else{billedTotal+=amt;if(chg.st_taxable)stChargeTotal+=amt;if(chg.wht_taxable)whtChargeTotal+=amt}});
@@ -1912,7 +1777,7 @@ function recalc(){
   var whtBase=Math.round((effectiveSubtotal-totalDisc+whtChargeTotal)*100)/100;
   var wht=0,whtRow=document.getElementById('withholdingTaxRow');
   if(whtRow.style.display!=='none'){var whPct=parseFloat(document.getElementById('withholdingTaxPct').value)||0;wht=Math.round(whtBase*whPct/100*100)/100}
-  document.getElementById('summaryWithholdingTax').textContent='-'+fmt(wht);
+  document.getElementById('summaryWithholdingTax').textContent=(wht>0?'-':'')+fmt(wht);
   // Net payable
   var netPayable=effectiveSubtotal-totalDisc+billedTotal+salesTax+furtherTax-wht;
   document.getElementById('summaryNetTotal').textContent='Rs. '+fmt(netPayable);
@@ -2278,7 +2143,7 @@ function doPrint(){
   // Printing mid-edit would paper over numbers that were never committed.
   if(formDirty&&editable){toast('Save your changes before printing','warning');return}
   if(!document.getElementById('invoiceId').value){toast('Save the invoice before printing','warning');return}
-  window.open('/inventory/invoices/'+document.getElementById('invoiceId').value+'/print','_blank');
+  window.open('/inventory/invoices/'+document.getElementById('invoiceId').value+'/print'+(window.printCols?printCols():''),'_blank');
 }
 
 document.addEventListener('keydown',function(e){
@@ -2302,7 +2167,7 @@ document.addEventListener('keydown',function(e){
 function escapeLayer(){
   var pop=document.getElementById('chgPopover');
   if(pop&&pop.classList.contains('show')){closeChgPopover();return}
-  var mods=[['chargesModal',closeChargesModal],['orderModal',closeOrderModal],['confirmModal',closeConfirm]];
+  var mods=[['confirmModal',closeConfirm]];
   for(var i=0;i<mods.length;i++){
     var m=document.getElementById(mods[i][0]);
     if(m&&m.classList.contains('show')){mods[i][1]();return}

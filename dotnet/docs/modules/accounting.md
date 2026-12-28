@@ -86,3 +86,7 @@ Every page of the module stays at or under 14 queries; `Voucher_pages_run_a_fixe
 - Six vouchers saved at the same instant: six consecutive numbers (gapless), each posted once.
 - (Until 29 Oct also the Python app and the .NET app approving one voucher at the same instant: one journal. Dropped
   with the Python app.)
+
+## Voucher text (28 Dec 2026)
+
+Vouchers have line descriptions only: no narration box and no entry preview on the form. `notes` already stored stay in the table (a save that does not post `notes` keeps them); the list and the print show line descriptions.

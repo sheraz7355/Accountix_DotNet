@@ -1,8 +1,9 @@
 @model SettingsController.SettingsPage
 @{ var t = (SettingsController.AuditTab)Model.TabModel!; }
-<div class="set-card">
-  <h3>Audit Log</h3>
-  <p class="hint">Every change to a business record in this company — who did it, when, from where, and what changed. Entries are written automatically and cannot be edited or deleted.</p>
+<div class="card form-sheet">
+    <section class="fs fs-wide">
+      <header><div><h3>Audit log</h3><p>Every change to a record: who, when, from where and what. It cannot be edited.</p></div></header>
+      <div>
 
   <form method="GET" action="/settings/" class="al-filter">
     <input type="hidden" name="tab" value="audit">
@@ -82,6 +83,8 @@
     @if (t.Page < t.Pages) {<a class="btn" href="@t.Url("/settings/", ("page", (t.Page + 1).ToString()))">Older →</a>}
   </div>
   }
+      </div>
+    </section>
 </div>
 <style>
   .al-filter{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:6px 0 10px}

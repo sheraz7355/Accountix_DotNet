@@ -42,7 +42,7 @@
   .voucher-table td,.voucher-table tbody tr:first-child td{display:block;padding:0;border:0;background:none!important}
   .voucher-table td[data-label="Amount"]{grid-area:1/2;font-weight:600}.voucher-table td[data-label="Voucher #"]{grid-area:1/1}
   .voucher-table td[data-label="Status"]{grid-area:2/2;text-align:right}.voucher-table td[data-label="Date"]{grid-area:2/1;color:var(--v2-body)}
-  .voucher-table td[data-label="Narration"],.voucher-table td[data-label="Cash / Bank"]{grid-column:1/-1}.voucher-table td[data-label="Approved by"]{display:none!important}
+  .voucher-table td[data-label="Description"],.voucher-table td[data-label="Cash / Bank"]{grid-column:1/-1}.voucher-table td[data-label="Approved by"]{display:none!important}
   .voucher-table td.voucher-empty{grid-column:1/-1}
 }
 </style>
@@ -89,7 +89,7 @@
       <table class="voucher-table">
         <thead>
           <tr>
-            <th>Voucher #</th><th>Date</th><th class="ux-wide">Cash / Bank</th><th>Narration</th><th class="ux-num">Amount</th><th>Status</th><th class="ux-wide">Approved by</th>
+            <th>Voucher #</th><th>Date</th><th class="ux-wide">Cash / Bank</th><th>Description</th><th class="ux-num">Amount</th><th>Status</th><th class="ux-wide">Approved by</th>
           </tr>
         </thead>
         <tbody>
@@ -99,7 +99,7 @@
             <td data-label="Voucher #"><a href="/accounting/vouchers/@v.Id" class="voucher-link">@v.VoucherNumber</a><span class="voucher-type">@TypeName(v.VoucherType)</span></td>
             <td data-label="Date"><span class="voucher-date">@v.VoucherDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</span></td>
             <td data-label="Cash / Bank" class="ux-wide">@(v.CashBankAccount?.Name ?? "-")</td>
-            <td data-label="Narration"><span class="voucher-note voucher-muted" title="@v.Notes">@v.Notes</span></td>
+            <td data-label="Description"><span class="voucher-note voucher-muted" title="@Model.Descriptions.GetValueOrDefault(v.Id)">@Model.Descriptions.GetValueOrDefault(v.Id)</span></td>
             <td data-label="Amount" class="ux-num">@Html.Amount(Model.Amounts.GetValueOrDefault(v.Id))</td>
             <td data-label="Status">
               @if (v.Status == "unapproved") { <span class="voucher-status voucher-status-unapproved">Unapproved</span> }

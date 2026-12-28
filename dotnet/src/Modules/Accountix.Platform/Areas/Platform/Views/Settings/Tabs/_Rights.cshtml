@@ -1,8 +1,9 @@
 @model SettingsController.SettingsPage
 @{ var t = (SettingsController.RightsTab)Model.TabModel!; }
-<div class="set-card">
-  <h3>Rights &amp; Access</h3>
-  <p class="hint">HR creates users; here you decide which modules they reach and what they may do inside each section. A user with no rights row configured has unrestricted section access within the modules they can open.</p>
+<div class="card form-sheet">
+    <section class="fs fs-wide">
+      <header><div><h3>Rights &amp; access</h3><p>Which modules a person can open, and what they may do in each part. Without rights set, a person can use everything in their modules.</p></div></header>
+      <div>
 
   <div class="tbl-scroll">
     <table class="stbl rights-tbl">
@@ -63,6 +64,8 @@
       </tbody>
     </table>
   </div>
+      </div>
+    </section>
 </div>
 <style>
   .r-acts { display: flex; flex-wrap: nowrap; gap: 6px; justify-content: flex-end; }

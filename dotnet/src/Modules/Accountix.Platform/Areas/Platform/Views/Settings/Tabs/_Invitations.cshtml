@@ -1,8 +1,9 @@
 @model SettingsController.SettingsPage
 @{ var t = (IReadOnlyList<(CompanyInvitation Inv, string? Company, string Role)>)Model.TabModel!; }
-<div class="set-card">
-  <h3>Invitations</h3>
-  <p class="hint">Companies have invited you to join as a member. Accepting switches your active company to theirs.</p>
+<div class="card form-sheet">
+    <section class="fs fs-wide">
+      <header><div><h3>Invitations</h3><p>Companies that asked you to join. Accepting one also switches you to it.</p></div></header>
+      <div>
 
   @if (t.Count > 0) {
   <div class="tbl-scroll">
@@ -35,8 +36,10 @@
     </table>
   </div>
   } else {
-  <p style="color:var(--muted);font-size:13px;padding:8px 0;">You have no pending invitations.</p>
+  <p class="set-empty">You have no pending invitations.</p>
   }
+      </div>
+    </section>
 </div>
 <style>
   .m-acts { display: flex; flex-wrap: wrap; gap: 6px; }

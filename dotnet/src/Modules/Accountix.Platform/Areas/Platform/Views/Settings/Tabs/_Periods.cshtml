@@ -1,44 +1,12 @@
 @model SettingsController.SettingsPage
 @{ var t = (SettingsController.PeriodsTab)Model.TabModel!; }
-<div class="set-card">
-  <h3>Fiscal Year Rule</h3>
-  <p class="hint">Set the start month and day for all financial periods. Every fiscal year will follow this pattern (e.g., 1 July to 30 June, or 1 January to 31 December). Changing this rule will regenerate all periods retroactively.</p>
-  <form method="POST" asp-antiforgery="true" action="/settings/periods/rule">
-    <div class="fgrid" style="grid-template-columns:1fr 1fr;">
-      <div class="fgroup">
-        <label class="lbl">Start Month</label>
-        <select name="start_month" class="inp">
-          @for (int m = 1; m <= 12; m++) {
-          <option value="@m" selected="@(t.Rule.StartMonth == m)">@SettingsController.Months[m - 1]</option>
-          }
-        </select>
-      </div>
-      <div class="fgroup">
-        <label class="lbl">Start Day</label>
-        <select name="start_day" class="inp">
-          @for (int d = 1; d <= 28; d++) {
-          <option value="@d" selected="@(t.Rule.StartDay == d)">@d</option>
-          }
-        </select>
-      </div>
-    </div>
-    <div class="set-actions">
-      <button type="submit" class="btn btn-p" onclick="return confirm('This will regenerate ALL financial periods. Existing periods and their open/closed status will be reset. Continue?')">Save &amp; Regenerate Periods</button>
-    </div>
-  </form>
-  <p class="hint" style="margin-top:8px;">
-    Each financial year runs <strong>@(t.ExStart.Day + " " + t.ExStart.ToString("MMMM", System.Globalization.CultureInfo.InvariantCulture))</strong> &rarr;
-    <strong>@(t.ExEnd.Day + " " + t.ExEnd.ToString("MMMM", System.Globalization.CultureInfo.InvariantCulture))</strong>.
-    The current one is @J.Dmy(t.ExStart) &ndash; @J.Dmy(t.ExEnd).
-  </p>
-</div>
-
-<div class="set-card" style="margin-top:16px;">
-  <h3>Generated Periods</h3>
-  <p class="hint">Closing a period prevents new postings in that date range. Periods are auto-generated from the fiscal year rule above.</p>
+<div class="card form-sheet">
+    <section class="fs fs-wide">
+      <header><div><h3>Financial years</h3><p>Close a year to stop new entries in it.</p></div></header>
+      <div>
   @{ var rp = t.Review is null ? null : t.Periods.FirstOrDefault(p => p.Id == t.Review.Id); }
   @if (t.Review is not null && rp is not null && rp.IsClosed != true) {
-  <div class="set-card" style="margin:10px 0;border-color:var(--warning, #b45309);">
+  <div class="set-warn">
     <strong>Still open in @rp.PeriodName</strong>
     <ul style="margin:6px 0 10px 18px;">
       @foreach (var line in t.Review.Issues) {<li>@line</li>}
@@ -85,4 +53,36 @@
       </tbody>
     </table>
   </div>
+      </div>
+    </section>
+</div>
+<div class="card form-sheet">
+  <form method="POST" asp-antiforgery="true" action="/settings/periods/rule">
+    <section class="fs">
+      <header><div><h3>When a year starts</h3><p>Each financial year runs <strong>@(t.ExStart.Day + " " + t.ExStart.ToString("MMMM", System.Globalization.CultureInfo.InvariantCulture))</strong> &rarr;
+    <strong>@(t.ExEnd.Day + " " + t.ExEnd.ToString("MMMM", System.Globalization.CultureInfo.InvariantCulture))</strong>.
+    The current one is @J.Dmy(t.ExStart) &ndash; @J.Dmy(t.ExEnd). Changing this builds all years again and opens them.</p></div></header>
+      <div class="fg">
+      <div class="fgroup">
+        <label class="lbl">Start Month</label>
+        <select name="start_month" class="inp">
+          @for (int m = 1; m <= 12; m++) {
+          <option value="@m" selected="@(t.Rule.StartMonth == m)">@SettingsController.Months[m - 1]</option>
+          }
+        </select>
+      </div>
+      <div class="fgroup">
+        <label class="lbl">Start Day</label>
+        <select name="start_day" class="inp">
+          @for (int d = 1; d <= 28; d++) {
+          <option value="@d" selected="@(t.Rule.StartDay == d)">@d</option>
+          }
+        </select>
+      </div>
+      </div>
+    </section>
+    <div class="set-actions">
+      <button type="submit" class="btn btn-p" onclick="return confirm('This will regenerate ALL financial periods. Existing periods and their open/closed status will be reset. Continue?')">Save &amp; rebuild years</button>
+    </div>
+  </form>
 </div>

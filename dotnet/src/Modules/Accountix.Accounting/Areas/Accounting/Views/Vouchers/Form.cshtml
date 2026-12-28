@@ -161,7 +161,7 @@
   .vinp{border:none;background:transparent}
 }
 /* ── Voucher layout v3: header + actions, type picker, fields, entries,
-   summary rail with a live entry preview. ── */
+   totals. ── */
 .vwrap{max-width:1320px}
 .vhead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:4px 0 16px}
 .vhead-id{min-width:0}
@@ -199,7 +199,7 @@
 .vtype-pill.active{background:var(--v2-surface);border-color:var(--v2-line-2)!important;box-shadow:var(--v2-shadow)}
 .vtype-pill:hover:not(.active){background:var(--v2-hover)}
 
-/* two columns: work on the left, totals and the entry preview on the right */
+/* two columns: work on the left, totals on the right */
 .vbody{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
 @@media (min-width:1340px){
   .vbody{grid-template-columns:minmax(0,1fr) 340px}
@@ -230,19 +230,6 @@
 .vrail .vsum-line .a{min-width:0}
 .vrail .contra-line{justify-content:space-between}
 .vsum-diff{border-top:1px solid var(--v2-line);margin-top:4px;padding-top:8px!important}
-.vpre-sub{margin:0 0 10px;font-size:12px;color:var(--v2-muted)}
-.vpre{display:flex;flex-direction:column;font-size:12.5px}
-.vpre-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:6px;padding:6px 0;border-top:1px solid var(--v2-line);align-items:baseline}
-.vpre-row:first-child{border-top:0}
-.vpre-side{font-size:11px;font-weight:600;color:var(--v2-muted)}
-.vpre-row.cr .vpre-acc{padding-left:14px}
-.vpre-acc{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--v2-ink)}
-.vpre-acc small{color:var(--v2-faint);font-family:ui-monospace,monospace;margin-right:6px}
-.vpre-amt{font-variant-numeric:tabular-nums;font-weight:600}
-.vpre-tot{display:flex;justify-content:space-between;padding-top:8px;margin-top:2px;border-top:1.5px solid var(--v2-ink);font-weight:650;font-variant-numeric:tabular-nums}
-.vpre-ok{margin-top:6px;font-size:12px;color:var(--v2-pos)}
-.vpre-bad{margin-top:6px;font-size:12px;color:var(--v2-neg)}
-.vpre-empty{font-size:12.5px;color:var(--v2-muted);padding:8px 0}
 
 /* in-page confirm */
 .vmodal{position:fixed;inset:0;z-index:3500;background:rgba(9,11,13,.45);display:flex;align-items:center;justify-content:center;padding:16px}
@@ -384,10 +371,6 @@
           </div>
           }
         </div>
-        <div style="margin-top:12px">
-          <label class="vlbl" for="notes">Narration <span class="vlbl-sub">prints on the voucher</span></label>
-          <textarea name="notes" class="vinp" id="notes" rows="2" placeholder="What is this voucher for?" @Dis()>@(v?.Notes ?? "")</textarea>
-        </div>
       </div>
     </section>
 
@@ -451,13 +434,6 @@
           <div class="vsum-line vsum-diff"><span class="l">Difference</span><span class="a" id="sumDiff">0.00</span></div>
           }
         </div>
-      </div>
-    </section>
-    <section class="vcard vpreview">
-      <div class="vcard-b">
-        <h2 class="vsum-h">@(Model.IsApproved ? "Posted entry" : "Entry preview")</h2>
-        <p class="vpre-sub">@(Model.IsApproved ? "What this voucher posted to the general ledger." : "What will post to the general ledger on approval.")</p>
-        <div id="jePreview" class="vpre"><div class="vpre-empty">Add an account and an amount to see the entry.</div></div>
       </div>
     </section>
   </aside>
@@ -831,7 +807,7 @@ qs('#voucherForm').addEventListener('submit',function(e){
 </script>
 <script>
 // ================= voucher UI v3 =================
-// Live entry preview, cash/bank balance before → after, the More menu, and
+// Cash/bank balance before → after, the More menu, and
 // in-page confirm / error messages instead of the browser's alert/confirm.
 (function () {
   var IS_APPROVED = @(Model.IsApproved ? "true" : "false");
@@ -896,45 +872,6 @@ qs('#voucherForm').addEventListener('submit',function(e){
     });
   }, true);
 
-  // ── entry preview ──
-  function rowsData() {
-    return qsa('#entriesBody tr').map(function (tr) {
-      var name = (qs('.acct-input', tr) || {}).value || '', code = (qs('.code-display', tr) || {}).value || '';
-      var dr = 0, cr = 0;
-      if (IS_CB) {
-        var a = parseFloat((qs('.amt-input', tr) || {}).value) || 0;
-        if (IS_RECEIPT) cr = a; else dr = a;
-      } else {
-        dr = parseFloat((qs('.dr-input', tr) || {}).value) || 0;
-        cr = parseFloat((qs('.cr-input', tr) || {}).value) || 0;
-      }
-      return { name: name, code: code, dr: dr, cr: cr };
-    }).filter(function (r) { return r.name && (r.dr || r.cr); });
-  }
-  function previewRow(side, code, name, amt) {
-    return '<div class="vpre-row ' + side + '"><span class="vpre-side">' + (side === 'dr' ? 'Dr' : 'Cr') + '</span>' +
-      '<span class="vpre-acc">' + (code ? '<small>' + esc(code) + '</small>' : '') + esc(name) + '</span>' +
-      '<span class="vpre-amt">' + fmt(amt) + '</span></div>';
-  }
-  function renderPreview() {
-    var box = qs('#jePreview'); if (!box) return;
-    var rows = rowsData(), lines = [], total = 0;
-    rows.forEach(function (r) { total += r.dr + r.cr; });
-    if (!rows.length) { box.innerHTML = '<div class="vpre-empty">Add an account and an amount to see the entry.</div>'; return; }
-    var cbName = (qs('#cbSearch') || {}).value || (IS_CB ? 'Cash / bank account' : '');
-    if (IS_CB && IS_RECEIPT) lines.push(previewRow('dr', '', cbName, total));
-    rows.forEach(function (r) { if (r.dr) lines.push(previewRow('dr', r.code, r.name, r.dr)); });
-    rows.forEach(function (r) { if (r.cr) lines.push(previewRow('cr', r.code, r.name, r.cr)); });
-    if (IS_CB && !IS_RECEIPT) lines.push(previewRow('cr', '', cbName, total));
-    var dr = 0, cr = 0;
-    if (IS_CB) { dr = cr = total; } else rows.forEach(function (r) { dr += r.dr; cr += r.cr; });
-    var ok = Math.abs(dr - cr) < 0.005;
-    box.innerHTML = lines.join('') +
-      '<div class="vpre-tot"><span>Total</span><span>Dr ' + fmt(dr) + ' · Cr ' + fmt(cr) + '</span></div>' +
-      (ok ? '<div class="vpre-ok">✓ Balanced</div>' : '<div class="vpre-bad">Out of balance by ' + fmt(Math.abs(dr - cr)) + '</div>') +
-      (IS_CB && !qs('#cbAccountId').value ? '<div class="vpre-bad">Choose the ' + (IS_RECEIPT ? 'account the money goes into' : 'account it is paid from') + '.</div>' : '');
-  }
-
   // ── cash / bank balance: now → after this voucher ──
   var balFor = null, bal = null;
   function renderBalance() {
@@ -960,18 +897,18 @@ qs('#voucherForm').addEventListener('submit',function(e){
 
   if (typeof window.recalc === 'function') {
     var _rc = window.recalc;
-    window.recalc = function () { var r = _rc.apply(this, arguments); renderPreview(); renderBalance(); return r; };
+    window.recalc = function () { var r = _rc.apply(this, arguments); renderBalance(); return r; };
   }
   // Rows wire their inputs to the recalc they saw when they were built, so
-  // the preview also follows typing directly.
+  // the balance also follows typing directly.
   ['input', 'change'].forEach(function (ev) {
     document.addEventListener(ev, function (e) {
       if (e.target.closest && (e.target.closest('#entriesBody') || e.target.id === 'cbSearch')) {
-        setTimeout(function () { renderPreview(); renderBalance(); }, 0);
+        setTimeout(function () { renderBalance(); }, 0);
       }
     });
   });
-  renderPreview(); renderBalance();
+  renderBalance();
 })();
 </script>
 }

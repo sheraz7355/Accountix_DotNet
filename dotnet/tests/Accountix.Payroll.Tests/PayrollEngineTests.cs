@@ -148,7 +148,7 @@ public sealed class PayrollEngineTests(EngineHarness h) : IClassFixture<EngineHa
     public async Task S09_payroll_settings_page_validates_and_saves()
     {
         string page = await (await h.C.GetAsync("/compensation/tax-settings")).Content.ReadAsStringAsync();
-        Assert.Contains("Payroll settings", page);
+        Assert.Contains("Tax &amp; Payroll Settings", page);
         Assert.Contains("Surcharge", page);
         var bad = await h.PostAsync("/compensation/tax-settings", ("action", "policy"), ("overtime_multiplier", "9"),
             ("overtime_hours_basis", "160"), ("eobi_wage_base", "37000"), ("eobi_employee_pct", "1"), ("eobi_employer_pct", "5"),

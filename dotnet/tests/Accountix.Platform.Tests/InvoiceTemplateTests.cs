@@ -31,7 +31,7 @@ public class InvoiceTemplateTests
     private static List<(string Design, string Doc, string Accent, string Set)> BodyCases()
     {
         var cases = new List<(string Design, string Doc, string Accent, string Set)>();
-        foreach (var (design, _, _) in InvoiceDesigns.Designs)
+        foreach (string design in new[] { "classic", "modern", "minimal", "bold", "letterhead" })   // the five Python had; later ones have no HTML body of their own
             foreach (string doc in new[] { "sales", "purchase" })
                 foreach (var (set, _) in OptionSets)
                     cases.Add((design, doc, design == "bold" ? "#b91c1c" : "#0f766e", set));
@@ -129,5 +129,47 @@ public class InvoiceTemplateTests
         Assert.Equal("<p>{{invoice_no}}</p>", (await check.Set<InvoiceTemplate>().AsNoTracking().SingleAsync(t => t.Name == "Hand made")).BodyHtml);
         string editPage = await (await c.GetAsync($"/settings/templates/edit/{netId}")).Content.ReadAsStringAsync();
         AuthPortalTests.AssertScriptsClean("template editor", editPage);
+    }
+
+    [ReferenceFact]
+    public async Task One_press_makes_a_format_the_one_that_prints_even_over_an_older_pick()
+    {
+        await using var host = await P.HostAsync();
+        var (cid, admin) = await P.FreshCompanyAsync(host);
+        var c = host.ClientFor(admin, cid);
+        const string tab = "/settings/?tab=templates";
+        foreach (string type in new[] { "sales", "purchase" })
+        {
+            await P.PostAsync(c, "/settings/templates/use", tab, ("type", type), ("design", "classic"));
+            await using var db = P.Db(cid);
+            int old = await db.Set<InvoiceTemplate>().Where(t => t.Type == type && t.Design == "classic").Select(t => t.Id).FirstAsync();
+            // The older setting on the Sales / Purchase tab would otherwise win over the default.
+            await P.PostAsync(c, $"/settings/documents/{type}/select-template", $"/settings/?tab={type}", ("template_id", old.ToString()));
+            for (int i = 0; i < 2; i++)
+            {
+                string page = await P.FollowAsync(c, await P.PostAsync(c, "/settings/templates/use", tab, ("type", type), ("design", "executive")));
+                Assert.Contains("invoices now print with", page);
+            }
+            var rows = await db.Set<InvoiceTemplate>().AsNoTracking().Where(t => t.Type == type).ToListAsync();
+            Assert.Equal("executive", Assert.Single(rows, t => t.IsDefault == true).Design);
+            Assert.Single(rows, t => t.Design == "executive");      // pressed twice, saved once
+            var settings = await db.Set<ReportSetting>().AsNoTracking().FirstAsync();
+            Assert.Null(type == "sales" ? settings.SalesTemplateId : settings.PurchaseTemplateId);
+        }
+        Assert.Equal(HttpStatusCode.NotFound, (await P.PostAsync(c, "/settings/templates/use", tab, ("type", "sales"), ("design", "nonsense"))).StatusCode);
+    }
+
+    [ReferenceFact]
+    public async Task Six_presses_at_once_leave_one_design_in_use()
+    {
+        await using var host = await P.HostAsync();
+        var (cid, admin) = await P.FreshCompanyAsync(host);
+        var c = host.ClientFor(admin, cid);
+        await c.GetAsync("/settings/?tab=templates");
+        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ =>
+            P.PostAsync(c, "/settings/templates/use", "/settings/?tab=templates", ("type", "sales"), ("design", "commercial"))));
+        await using var db = P.Db(cid);
+        Assert.Equal(1, await db.Set<InvoiceTemplate>().CountAsync(t => t.Type == "sales" && t.Design == "commercial"));
+        Assert.Equal(1, await db.Set<InvoiceTemplate>().CountAsync(t => t.Type == "sales" && t.IsDefault == true));
     }
 }

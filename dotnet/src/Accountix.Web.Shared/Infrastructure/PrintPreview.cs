@@ -18,6 +18,10 @@ public sealed partial class PrintPreview
     /// <summary>The document's export route; the page adds ?fmt=.</summary>
     public required string ExportUrl { get; init; }
     public required string BackUrl { get; init; }
+    /// <summary>Columns to switch on this copy; empty for a document that has none, or that keeps its own HTML.</summary>
+    public IReadOnlyList<PrintOption> Options { get; init; } = [];
+    /// <summary>The choice on show, for the PDF and Excel links.</summary>
+    public string Cols { get; init; } = "";
     public string BackLabel { get; init; } = "Back";
 
     /// <summary>The number inside a CSS string (printed at the foot of each page): only harmless characters.</summary>
@@ -29,7 +33,8 @@ public sealed partial class PrintPreview
     public static PrintPreview Of(PrintDoc doc, string exportUrl, string backUrl, string? html = null) => new()
     {
         Title = doc.Title, Number = doc.Number, Status = doc.Status, Draft = doc.Draft, Html = html ?? PaperHtml.Render(doc),
-        ExportUrl = exportUrl, BackUrl = backUrl,
+        ExportUrl = exportUrl, BackUrl = backUrl, Options = html is null ? doc.Options : [],
+        Cols = doc.Options.Count == 0 ? "" : "&cols=" + string.Join(",", doc.Options.Where(o => o.On).Select(o => o.Key)),
     };
 }
 
@@ -41,7 +46,7 @@ public sealed class Letterheads(AccountixDbContext db, IHttpContextAccessor http
         Name = First(p?.CompanyName, c?.Name, "My Company"),
         Address = Letterhead.Join(", ", First(p?.Address, c?.Address), First(p?.City, c?.City)),
         Contact = Letterhead.Join("  •  ", First(p?.Phone, c?.Phone), First(p?.Email, c?.Email), First(p?.Website, c?.Website)),
-        TaxId = First(p?.TaxId, c?.TaxId),
+        TaxId = First(p?.TaxId, c?.TaxId), Registration = p?.RegistrationNumber?.Trim() ?? "",
         LogoUrl = First(p?.LogoUrl, c?.LogoUrl),
         Currency = First(p?.Currency, "PKR"),
     };

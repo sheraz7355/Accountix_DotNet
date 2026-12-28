@@ -1,10 +1,9 @@
 @model SettingsController.SettingsPage
 @{ var t = (SettingsController.ReportsTab)Model.TabModel!; }
-<div class="set-card">
-  <h3>Report structure</h3>
-  <p class="hint">The rows of your Profit &amp; Loss statement, top to bottom. Move rows and rename them as you like; which accounts feed each section comes from each account's P&amp;L tag in the <a href="/accounting/coa/" style="color:var(--link);">chart of accounts</a>.</p>
-
+<div class="card form-sheet">
   <form method="POST" asp-antiforgery="true" action="/settings/reports" id="rsForm">
+    <section class="fs fs-wide">
+      <header><div><h3>Profit &amp; loss rows</h3><p>Top to bottom, as the statement prints them. Move or rename a row; the accounts in it are set in the <a href="/accounting/coa/">chart of accounts</a>.</p></div></header>
     <div class="tbl-scroll">
       <table class="stbl" id="rsTable">
         <thead>
@@ -40,17 +39,19 @@
       </table>
     </div>
 
-    <div class="fgrid" style="margin-top:18px;">
-      <div class="fgroup">
-        <label class="lbl" for="plDetailRows">Accounts listed per section</label>
-        <input type="number" id="plDetailRows" name="pl_detail_rows" class="inp" style="width:120px;"
-               value="@J.Or(t.Settings.PlDetailRows, "10")" min="1" max="100">
-        <div class="help">Accounts beyond this number are grouped into one "Others" row.</div>
+    </section>
+    <section class="fs">
+      <header><div><h3>Detail</h3></div></header>
+      <div class="fg">
+        <div class="fgroup">
+          <label class="lbl" for="plDetailRows">Accounts listed in a section</label>
+          <input type="number" id="plDetailRows" name="pl_detail_rows" class="inp" value="@J.Or(t.Settings.PlDetailRows, "10")" min="1" max="100">
+          <div class="help">The rest are added together as &ldquo;Others&rdquo;.</div>
+        </div>
       </div>
-    </div>
-
+    </section>
     <div class="set-actions">
-      <button type="submit" class="btn btn-p">Save report structure</button>
+      <button type="submit" class="btn btn-p">Save report rows</button>
       <button type="submit" name="reset_pl" value="1" class="btn"
               onclick="return confirm('Put the P&L rows back to the standard order and names?')">Reset to standard</button>
     </div>

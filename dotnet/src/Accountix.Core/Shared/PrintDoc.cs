@@ -30,7 +30,12 @@ public sealed class PrintDoc
     /// <summary>A totals row closing the table (vouchers: debit and credit); null for none.</summary>
     public IReadOnlyList<object?>? FootRow { get; init; }
 
+    /// <summary>Columns the reader can switch on or off in the preview; the PDF and the workbook take the same choice.</summary>
+    public IReadOnlyList<PrintOption> Options { get; init; } = [];
+
     public IReadOnlyList<PrintTotal> Totals { get; init; } = [];
+    /// <summary>Sales tax by rate: taxable value and tax. Empty when the lines cannot show it exactly.</summary>
+    public IReadOnlyList<PrintTax> Taxes { get; init; } = [];
     public string AmountInWords { get; init; } = "";
     public IReadOnlyList<(string Label, string Value)> Bank { get; init; } = [];
     public string Notes { get; init; } = "";
@@ -49,9 +54,12 @@ public sealed class Letterhead
     public string Address { get; init; } = "";
     public string Contact { get; init; } = "";
     public string TaxId { get; init; } = "";
+    public string Registration { get; init; } = "";
     public string LogoUrl { get; init; } = "";
     public string Currency { get; init; } = "PKR";
-    /// <summary>classic | modern | minimal | bold | letterhead.</summary>
+    /// <summary>"NTN 123  •  Reg. no. 456"; empty when neither is known.</summary>
+    public string TaxLine => Join("  •  ", TaxId.Length > 0 ? "NTN " + TaxId : "", Registration.Length > 0 ? "Reg. no. " + Registration : "");
+    /// <summary>One of <see cref="PaperHtml.Designs"/>.</summary>
     public string Design { get; init; } = "letterhead";
     public string Accent { get; init; } = "#161616";
 
@@ -61,7 +69,7 @@ public sealed class Letterhead
 
     public Letterhead With(string design, string accent, bool logo = true, bool taxId = true) => new()
     {
-        Name = Name, Address = Address, Contact = Contact, TaxId = taxId ? TaxId : "", LogoUrl = logo ? LogoUrl : "",
+        Name = Name, Address = Address, Contact = Contact, TaxId = taxId ? TaxId : "", Registration = taxId ? Registration : "", LogoUrl = logo ? LogoUrl : "",
         Currency = Currency, Design = design, Accent = accent,
     };
 }
@@ -73,6 +81,16 @@ public sealed record PrintColumn(string Header, PrintKind Kind = PrintKind.Text,
 {
     public bool Right => Kind is PrintKind.Quantity or PrintKind.Money or PrintKind.Percent;
 }
+
+/// <summary>A column that can be switched: its key in ?cols=, its name, and whether it is on this copy.</summary>
+public sealed record PrintOption(string Key, string Label, bool On)
+{
+    /// <summary>"code,unit" → the set asked for; null when nothing was asked, so the document decides.</summary>
+    public static IReadOnlySet<string>? Parse(string? cols) =>
+        cols is null ? null : cols.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet();
+}
+
+public sealed record PrintTax(decimal Rate, decimal Taxable, decimal Tax);
 
 public sealed record PrintTotal(string Label, decimal Amount, bool Grand = false);
 
@@ -177,12 +195,28 @@ public static class PaperHtml
 {
     private static string E(string? s) => System.Net.WebUtility.HtmlEncode(s ?? "");
 
-    private static readonly HashSet<string> Designs = ["classic", "modern", "minimal", "bold", "letterhead"];
+    /// <summary>The formats a document can wear, listed with their descriptions in InvoiceDesigns.Designs.</summary>
+    public static readonly IReadOnlyList<(string Key, string Label)> Designs =
+        [("tax", "Tax invoice"), ("commercial", "Commercial"), ("corporate", "Corporate"), ("executive", "Executive"), ("striped", "Striped"), ("letterhead", "Letterhead"), ("classic", "Classic"), ("modern", "Modern"),
+         ("minimal", "Minimal"), ("bold", "Bold"), ("compact", "Compact")];
+    public static bool IsDesign(string? key) => Designs.Any(x => x.Key == key);
+    /// <summary>These have an opening of their own in place of the one framed box.</summary>
+    public static bool Strip(string design) => design is "tax" or "corporate" or "commercial" or "executive";
+    /// <summary>The company stands beside the other party, not in the head.</summary>
+    public static bool Beside(string design) => design is "tax" or "commercial" or "executive";
+    /// <summary>Lines without rules between the columns.</summary>
+    public static bool Open(string design) => design is "corporate" or "executive" or "striped";
+    /// <summary>What is to be paid: the balance once something is settled, else the total.</summary>
+    public static PrintTotal? Due(PrintDoc d) => d.Totals.Count == 0 ? null : d.Totals[^1];
+    public static List<(string Label, string Value)> Cells(PrintDoc d) =>
+        d.Facts.Prepend(("Number", d.Number)).Where(f => !string.IsNullOrWhiteSpace(f.Item2)).ToList();
+    /// <summary>Cells in one row of the strip.</summary>
+    public static int PerRow(int n) => n <= 5 ? Math.Max(n, 1) : (n + 1) / 2;
 
     public static string Render(PrintDoc d)
     {
         var c = d.Company;
-        string design = Designs.Contains(c.Design) ? c.Design : "letterhead";
+        string design = IsDesign(c.Design) ? c.Design : "letterhead";
         string accent = System.Text.RegularExpressions.Regex.IsMatch(c.Accent, "^#[0-9a-fA-F]{6}$") ? c.Accent : "#161616";
         var h = new StringBuilder(4096);
         void Line(string cls, string text) { if (text.Length > 0) h.Append($"<div class=\"{cls}\">").Append(E(text)).Append("</div>"); }
@@ -190,13 +224,66 @@ public static class PaperHtml
         h.Append($"<article class=\"paper paper-{design}\" style=\"--pa:{accent}\"><header class=\"pp-head\"><div class=\"pp-co\">");
         if (c.LogoUrl.Length > 0) h.Append($"<img class=\"pp-logo\" src=\"{E(c.LogoUrl)}\" alt=\"\">");
         h.Append("<div class=\"pp-co-t\">");
+        if (!Beside(design))
+        {
         Line("pp-name", c.Name);
         Line("pp-sub", c.Address);
         Line("pp-sub", c.Contact);
-        if (c.TaxId.Length > 0) Line("pp-sub", "NTN " + c.TaxId);
+        Line("pp-sub", c.TaxLine);
+        }
         h.Append("</div></div>").Append($"<h1 class=\"pp-title\">{E(d.Title)}</h1></header>");
 
-        h.Append("<section class=\"pp-info\"><div class=\"pp-party\">");
+        if (Strip(design))
+        {
+            var cells = Cells(d);
+            void Facts(string cls, int per)
+            {
+                h.Append($"<dl class=\"{cls}\"{(per > 0 ? $" style=\"grid-template-columns:repeat({per},minmax(0,1fr))\"" : "")}>");
+                foreach (var (label, value) in cells) h.Append($"<div><dt>{E(label)}</dt><dd>{E(value)}</dd></div>");
+                h.Append("</dl>");
+            }
+            void Us()
+            {
+                h.Append("<div>");
+                Line("pp-label", d.PartyTitle == "Supplier" ? "Buyer" : "Seller");
+                Line("pp-pname", c.Name);
+                Line("pp-sub", c.Address);
+                Line("pp-sub", c.Contact);
+                Line("pp-sub", c.TaxLine);
+                h.Append("</div>");
+            }
+            void Them()
+            {
+                h.Append("<div>");
+                Line("pp-label", d.PartyTitle);
+                Line("pp-pname", d.PartyName);
+                foreach (string l in d.PartyLines) Line("pp-sub", l);
+                h.Append("</div>");
+            }
+            if (design == "corporate") Facts("pp-strip", PerRow(cells.Count));
+            h.Append("<section class=\"pp-two\">");
+            if (design == "commercial")
+            {
+                h.Append("<div class=\"pp-stack\">");
+                Us();
+                Them();
+                h.Append("</div>");
+                Facts("pp-strip", 2);
+            }
+            else
+            {
+                if (design != "corporate") Us();
+                Them();
+                if (design == "executive") Facts("pp-list", 0);
+                if (design == "corporate" && Due(d) is { } due)
+                    h.Append($"<div class=\"pp-due\"><span class=\"pp-label\">{E(due.Label)} ({E(c.Currency)})</span><b>{E(Money.Format(due.Amount, 2, d.NumberFormat))}</b></div>");
+            }
+            h.Append("</section>");
+            if (design == "tax") Facts("pp-strip", PerRow(cells.Count));
+        }
+        else
+        {
+        h.Append($"<section class=\"pp-info{(d.PartyName.Length > 0 ? "" : " pp-alone")}\"><div class=\"pp-party\">");
         if (d.PartyName.Length > 0)
         {
             Line("pp-label", d.PartyTitle);
@@ -207,6 +294,7 @@ public static class PaperHtml
         foreach (var (label, value) in d.Facts.Prepend(("Number", d.Number)))
             if (!string.IsNullOrWhiteSpace(value)) h.Append($"<div><dt>{E(label)}</dt><dd>{E(value)}</dd></div>");
         h.Append("</dl></section>");
+        }
 
         h.Append($"<table class=\"pp-items{(d.Columns.Count > 9 ? " pp-dense" : "")}\"><thead><tr>");
         foreach (var col in d.Columns) h.Append($"<th{Cls(col)}>{E(col.Header)}</th>");
@@ -229,6 +317,13 @@ public static class PaperHtml
 
         h.Append("<section class=\"pp-sum\"><div class=\"pp-left\">");
         if (d.AmountInWords.Length > 0) h.Append($"<div class=\"pp-words\"><span class=\"pp-label\">Amount in words</span>{E(d.AmountInWords)}</div>");
+        if (d.Taxes.Count > 0)
+        {
+            h.Append("<table class=\"pp-tax\"><thead><tr><th>Sales tax summary</th><th>Taxable value</th><th>Sales tax</th></tr></thead><tbody>");
+            foreach (var t in d.Taxes)
+                h.Append($"<tr><td>{E(PrintText.Cell(t.Rate, PrintKind.Percent, d.NumberFormat))}</td><td>{E(Money.Format(t.Taxable, 2, d.NumberFormat))}</td><td>{E(Money.Format(t.Tax, 2, d.NumberFormat))}</td></tr>");
+            h.Append("</tbody></table>");
+        }
         var bank = d.Bank.Where(b => !string.IsNullOrWhiteSpace(b.Value)).ToList();
         if (bank.Count > 0)
         {

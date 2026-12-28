@@ -35,6 +35,12 @@ public class DocumentExportTests
     [InlineData("modern")]
     [InlineData("minimal")]
     [InlineData("bold")]
+    [InlineData("tax")]
+    [InlineData("corporate")]
+    [InlineData("compact")]
+    [InlineData("commercial")]
+    [InlineData("executive")]
+    [InlineData("striped")]
     [InlineData("letterhead")]
     public void Every_design_makes_an_a4_pdf_and_a_long_one_runs_on(string design)
     {

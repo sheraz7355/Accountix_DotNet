@@ -6,7 +6,9 @@ namespace Accountix.Platform.Controllers;
 public sealed partial class SettingsController
 {
     public sealed record DocumentsTab(ReportSetting Settings, IReadOnlyList<InvoiceTemplate> Templates);
-    public sealed record TemplatesTab(IReadOnlyList<InvoiceTemplate> Sales, IReadOnlyList<InvoiceTemplate> Purchase);
+    /// <summary>The saved designs, the one that prints for each type, and each ready format drawn with example lines.</summary>
+    public sealed record TemplatesTab(IReadOnlyList<InvoiceTemplate> Sales, IReadOnlyList<InvoiceTemplate> Purchase, int? SalesInUse, int? PurchaseInUse,
+                                      IReadOnlyDictionary<(string Type, string Design), string> Sheets);
     public sealed record InvoicingTab(
         InvoiceSetting Settings, IReadOnlyList<ChartOfAccount> Accounts,
         IReadOnlyList<(ChargeLedgerDefault D, ChartOfAccount? A)> ChargeDefaults, IReadOnlyList<ChartOfAccount> ChargeLedgerChoices,
@@ -33,7 +35,17 @@ public sealed partial class SettingsController
         var all = await db.Set<InvoiceTemplate>().AsNoTracking().OrderBy(t => t.Name)
             .Select(t => new InvoiceTemplate { Id = t.Id, Name = t.Name, Type = t.Type, Design = t.Design, AccentColor = t.AccentColor, IsDefault = t.IsDefault, BodyHtml = "" })
             .ToListAsync(ct);
-        return new TemplatesTab(all.Where(t => t.Type == "sales").ToList(), all.Where(t => t.Type == "purchase").ToList());
+        var chosen = await db.Set<ReportSetting>().AsNoTracking().OrderBy(r => r.Id).Select(r => new { r.SalesTemplateId, r.PurchaseTemplateId }).FirstOrDefaultAsync(ct);
+        var info = await InTransactionAsync(() => firstUse.CompanyInfoAsync(ct), ct);
+        List<InvoiceTemplate> Of(string type) => all.Where(t => t.Type == type).ToList();
+        // The same order printing follows (InvoicePrint.TemplateForAsync).
+        InvoiceTemplate? InUse(string type, int? id) =>
+            Of(type) is var list ? list.Find(t => t.Id == id) ?? list.Find(t => t.IsDefault == true) ?? list.MinBy(t => t.Id) : null;
+        InvoiceTemplate? sales = InUse("sales", chosen?.SalesTemplateId), purchase = InUse("purchase", chosen?.PurchaseTemplateId);
+        var sheets = new Dictionary<(string, string), string>();
+        foreach (var (type, used) in new[] { ("sales", sales), ("purchase", purchase) })
+            foreach (var (design, html) in SampleSheets(type, info, used?.AccentColor)) sheets[(type, design)] = html;
+        return new TemplatesTab(Of("sales"), Of("purchase"), sales?.Id, purchase?.Id, sheets);
     }
 
     private async Task<object?> InvoicingTabAsync(CancellationToken ct)
@@ -267,17 +279,78 @@ public sealed partial class SettingsController
     // ── Invoice template designer (design + toggles compiled to HTML; custom HTML kept as is) ──
 
     public sealed record TemplateFormModel(InvoiceTemplate? Template, string DocType, IReadOnlyDictionary<string, object> Options,
-                                           string DefaultBody, bool IsCustom);
+                                           string DefaultBody, bool IsCustom, string Design, string Accent, IReadOnlyDictionary<string, string> Sheets);
+
+    private const string UsualAccent = "#0f172a";
+
+    /// <summary>Every ready format, drawn by what prints, with example lines.</summary>
+    private Dictionary<string, string> SampleSheets(string docType, CompanyInfo info, string? accent) =>
+        PaperHtml.Designs.ToDictionary(x => x.Key, x => PaperHtml.Render(Accountix.Invoicing.Services.InvoicePaper.Sample(docType, info,
+            new InvoiceTemplate { Name = "", Type = docType, Design = x.Key, AccentColor = accent is { Length: > 0 } ? accent : UsualAccent,
+                                  OptionsJson = "{}" }, info.NumberFormat ?? "en", time.GetUtcNow().UtcDateTime.Date)));
+
+    /// <summary>Makes a design the one that prints. A template picked on the Sales or Purchase tab would win over it, so that pick is cleared.</summary>
+    private async Task MakeDefaultAsync(InvoiceTemplate t, CancellationToken ct)
+    {
+        await db.Set<InvoiceTemplate>().Where(x => x.Type == t.Type && x.IsDefault == true && x.Id != t.Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.IsDefault, false), ct);
+        if (t.Type == "purchase") await db.Set<ReportSetting>().ExecuteUpdateAsync(u => u.SetProperty(x => x.PurchaseTemplateId, (int?)null), ct);
+        else await db.Set<ReportSetting>().ExecuteUpdateAsync(u => u.SetProperty(x => x.SalesTemplateId, (int?)null), ct);
+        t.IsDefault = true;
+    }
+
+    /// <summary>One press on a saved design or a ready format: it prints from now on. A format not saved yet is saved with the options in use.</summary>
+    [HttpPost("templates/use")]
+    public async Task<IActionResult> UseTemplate(string? type, string? design, int? id, CancellationToken ct)
+    {
+        if (Require("templates") is { } denied) return denied;
+        string docType = type == "sales" ? "sales" : "purchase";
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.SerializeAsync("invoice-templates", docType, Cid);
+        InvoiceTemplate? t;
+        if (id is int saved)
+        {
+            t = await db.LockAsync<InvoiceTemplate>(saved, ct);
+            if (t is null) return NotFound();
+        }
+        else
+        {
+            if (!PaperHtml.IsDesign(design)) return NotFound();
+            t = await db.Set<InvoiceTemplate>().Where(x => x.Type == docType && x.Design == design).OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
+            if (t is null)
+            {
+                var now = UtcNowMicro;
+                var used = await db.Set<InvoiceTemplate>().AsNoTracking().Where(x => x.Type == docType).OrderByDescending(x => x.IsDefault == true).ThenBy(x => x.Id).FirstOrDefaultAsync(ct);
+                string accent = used?.AccentColor is { Length: > 0 } a ? a : UsualAccent, options = used?.OptionsJson is { Length: > 0 } o ? o : "{}";
+                t = new InvoiceTemplate
+                {
+                    Name = PaperHtml.Designs.First(x => x.Key == design).Label, Type = docType, Design = design!, AccentColor = accent, OptionsJson = options, CreatedAt = now, UpdatedAt = now,
+                    BodyHtml = Accountix.Invoicing.Services.InvoiceDesigns.BuildBody(design, docType, accent, Accountix.Invoicing.Services.InvoiceTemplates.Options(docType, options)),
+                };
+                db.Add(t);
+                await db.SaveChangesAsync(ct);
+            }
+        }
+        await MakeDefaultAsync(t, ct);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        this.Flash($"{(t.Type == "sales" ? "Sales" : "Purchase")} invoices now print with '{t.Name}'.", "success");
+        return ToTab("templates");
+    }
 
     private static bool IsCustomTemplate(InvoiceTemplate t) => t.Design is null or "" or "custom";
 
-    private ViewResult TemplateForm(InvoiceTemplate? t, string docType) =>
-        View("TemplateForm", new TemplateFormModel(t, docType,
+    private async Task<ViewResult> TemplateForm(InvoiceTemplate? t, string docType, string? design = null)
+    {
+        var info = await InTransactionAsync(() => firstUse.CompanyInfoAsync(HttpContext.RequestAborted), HttpContext.RequestAborted);
+        string accent = J.Or(t?.AccentColor, UsualAccent);
+        return View("TemplateForm", new TemplateFormModel(t, docType,
             t is null ? Accountix.Invoicing.Services.InvoiceTemplates.DefaultOptions(docType)
                       : Accountix.Invoicing.Services.InvoiceTemplates.Options(t.Type, t.OptionsJson),
             Accountix.Invoicing.Services.InvoiceDesigns.BuildBody("classic", docType, "#0f766e",
                 Accountix.Invoicing.Services.InvoiceTemplates.DefaultOptions(docType)),
-            t is not null && IsCustomTemplate(t)));
+            t is not null && IsCustomTemplate(t), t?.Design ?? (PaperHtml.IsDesign(design) ? design! : "tax"), accent, SampleSheets(docType, info, accent)));
+    }
 
     /// <summary>_read_template_form: (name, design, accent, options in option-group order, custom body, is_default).</summary>
     private (string Name, string Design, string Accent, Audit.PyDict Options, string Body, bool IsDefault) ReadTemplateForm(string docType)
@@ -322,8 +395,8 @@ public sealed partial class SettingsController
     }
 
     [HttpGet("templates/create")]
-    public IActionResult CreateTemplate(string? type) =>
-        Require("templates") ?? TemplateForm(null, type == "sales" ? "sales" : "purchase");
+    public async Task<IActionResult> CreateTemplate(string? type, string? design) =>
+        Require("templates") ?? await TemplateForm(null, type == "sales" ? "sales" : "purchase", design);
 
     [HttpPost("templates/create")]
     public async Task<IActionResult> CreateTemplatePost(CancellationToken ct)
@@ -331,8 +404,8 @@ public sealed partial class SettingsController
         if (Require("templates") is { } denied) return denied;
         string docType = (Request.Form.ContainsKey("type") ? Request.Form["type"].ToString() : Request.Query["type"].ToString()) == "sales" ? "sales" : "purchase";
         var (name, design, accent, opts, custom, isDefault) = ReadTemplateForm(docType);
-        if (name.Length == 0) { this.Flash("Give the template a name.", "error"); return TemplateForm(null, docType); }
-        if (design == "custom" && custom.Length == 0) { this.Flash("A custom template needs some HTML.", "error"); return TemplateForm(null, docType); }
+        if (name.Length == 0) { this.Flash("Give the template a name.", "error"); return await TemplateForm(null, docType); }
+        if (design == "custom" && custom.Length == 0) { this.Flash("A custom template needs some HTML.", "error"); return await TemplateForm(null, docType); }
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var now = UtcNowMicro;
         var t = new InvoiceTemplate
@@ -344,11 +417,7 @@ public sealed partial class SettingsController
             t.BodyHtml = Accountix.Invoicing.Services.InvoiceDesigns.BuildBody(t.Design, t.Type, t.AccentColor, Accountix.Invoicing.Services.InvoiceTemplates.Options(t.Type, t.OptionsJson));
         // The first template of its type becomes the default (otherwise nothing prints with it).
         if (isDefault || !await db.Set<InvoiceTemplate>().AnyAsync(x => x.Type == docType, ct))
-        {
-            await db.Set<InvoiceTemplate>().Where(x => x.Type == docType && x.IsDefault == true)
-                .ExecuteUpdateAsync(u => u.SetProperty(x => x.IsDefault, false), ct);
-            t.IsDefault = true;
-        }
+            await MakeDefaultAsync(t, ct);
         db.Add(t);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -361,7 +430,7 @@ public sealed partial class SettingsController
     {
         if (Require("templates") is { } denied) return denied;
         var t = await db.Set<InvoiceTemplate>().AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
-        return t is null ? NotFound() : TemplateForm(t, t.Type);
+        return t is null ? NotFound() : await TemplateForm(t, t.Type);
     }
 
     [HttpPost("templates/edit/{id:int}")]
@@ -372,11 +441,9 @@ public sealed partial class SettingsController
         var t = await db.LockAsync<InvoiceTemplate>(id, ct);
         if (t is null) return NotFound();
         var (name, design, accent, opts, custom, isDefault) = ReadTemplateForm(t.Type);
-        if (name.Length == 0) { this.Flash("Give the template a name.", "error"); return TemplateForm(t, t.Type); }
-        if (design == "custom" && custom.Length == 0) { this.Flash("A custom template needs some HTML.", "error"); return TemplateForm(t, t.Type); }
-        if (isDefault && t.IsDefault != true)
-            await db.Set<InvoiceTemplate>().Where(x => x.Type == t.Type && x.IsDefault == true)
-                .ExecuteUpdateAsync(u => u.SetProperty(x => x.IsDefault, false), ct);
+        if (name.Length == 0) { this.Flash("Give the template a name.", "error"); return await TemplateForm(t, t.Type); }
+        if (design == "custom" && custom.Length == 0) { this.Flash("A custom template needs some HTML.", "error"); return await TemplateForm(t, t.Type); }
+        if (isDefault) await MakeDefaultAsync(t, ct);
         t.Name = name;
         t.Design = design;
         t.AccentColor = accent;
