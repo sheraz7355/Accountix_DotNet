@@ -40,14 +40,14 @@ public sealed partial class HubController(AccountixDbContext db, NavigationServi
     /// <summary>Every tile is data, in Python's order.</summary>
     private static readonly Tile[] All =
     [
-        new(Modules.Hr, "People & HR", "/dashboard", "Employees, attendance, leave, payroll, PF & more", "people"),
-        new(Modules.Inventory, "Inventory", "/inventory/dashboard", "Products, stock movements, vouchers & reports", "box"),
-        new(Modules.Invoicing, "Invoicing", "/invoicing/", "Customers, suppliers, invoices, returns & tracking", "receipt"),
-        new(Modules.Finance, "Finance", "/finance/", "Ledger, trial balance, P&L, balance sheet, cash flow", "chart"),
-        new(Modules.Accounting, "Accounting", "/accounting/dashboard", "Vouchers, chart of accounts & period books", "calc"),
-        new(Modules.Fbr, "FBR Digital Invoicing", "/fbr/", "DI submissions, validation & compliance", "shield"),
-        new(Modules.FixedAssets, "Fixed Assets", "/fixed-assets/dashboard", "Assets, categories, depreciation & reports", "building"),
-        new(Modules.Executive, "Executive Reports", "/executive/", "Receivables & payables, live from the ledger", "pulse"),
+        new(Modules.Hr, "People & HR", "/dashboard", "Staff, leave and payroll", "people"),
+        new(Modules.Inventory, "Inventory", "/inventory/dashboard", "Products and stock", "box"),
+        new(Modules.Invoicing, "Invoicing", "/invoicing/", "Sales, purchases and returns", "receipt"),
+        new(Modules.Finance, "Finance", "/finance/", "Ledgers and statements", "chart"),
+        new(Modules.Accounting, "Accounting", "/accounting/dashboard", "Vouchers and accounts", "calc"),
+        new(Modules.Fbr, "FBR Digital Invoicing", "/fbr/", "Send invoices to FBR", "shield"),
+        new(Modules.FixedAssets, "Fixed Assets", "/fixed-assets/dashboard", "Assets and depreciation", "building"),
+        new(Modules.Executive, "Executive Reports", "/executive/", "Receivables and payables", "pulse"),
     ];
 
     [HttpGet(HubRoute)]   // served at /dashboard/ (HubPath rewrites it; ASP.NET routing would mix it up with HR's /dashboard)
