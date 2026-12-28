@@ -120,7 +120,7 @@ public class ReportExportSpeedTests(ITestOutputHelper output)
         Assert.Equal(XLBorderStyleValues.Thin, ws.Cell(6, 3).Style.Border.BottomBorder);
         int last = 5 + t.Rows.Count;
         Assert.Equal("Total", ws.Cell(last, 3).GetString());
-        Assert.Equal(XLColor.FromHtml("#1E293B"), ws.Cell(last, 3).Style.Fill.BackgroundColor);
+        Assert.Equal(XLColor.FromHtml("#ECECEA"), ws.Cell(last, 3).Style.Fill.BackgroundColor);
         Assert.Equal(XLBorderStyleValues.Double, ws.Cell(last, 3).Style.Border.BottomBorder);
         Assert.Equal($"A5:O{last - 1}", ws.AutoFilter.Range.RangeAddress.ToString());   // stops above the grand total
         Assert.Equal(XLPageOrientation.Landscape, ws.PageSetup.PageOrientation);

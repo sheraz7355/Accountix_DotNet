@@ -35,11 +35,11 @@ public sealed partial class ReportsController
                 for (int i = 0; i < row.CompDrClosing.Count; i++) { cells.Add(row.CompDrClosing[i]); cells.Add(row.CompCrClosing![i]); }
             else
                 for (int i = 0; i < nComp; i++) { cells.Add(fmt == "excel" ? 0m : ""); cells.Add(fmt == "excel" ? 0m : ""); }
-            rows.Add(new ReportRow(cells, fmt == "pdf" ? "account" : null));
+            rows.Add(new ReportRow(cells, row.IsSubtotal ? "total" : "account"));
         }
         var totals = new List<object?> { "", "TOTAL", "", r.TotalDrOpening, r.TotalCrOpening, r.TotalDrMovement, r.TotalCrMovement, r.TotalDrClosing, r.TotalCrClosing };
         foreach (var (dr, cr) in r.CompTotals) { totals.Add(dr); totals.Add(cr); }
-        rows.Add(new ReportRow(totals, fmt == "pdf" ? "grand" : null));
+        rows.Add(new ReportRow(totals, "grand"));
         var table = new ReportTable
         {
             Title = "Trial Balance", SheetTitle = "Trial Balance", Columns = headers, Rows = rows,
@@ -407,7 +407,7 @@ public sealed partial class ReportsController
             }
             Line(["", "", $"Opening Balance ({sec.OpeningSide})", "", "", sec.Opening], false);
             foreach (var l in sec.Rows)
-                Line([l.Date, l.Voucher, l.Description, l.Debit != 0 ? l.Debit : 0m, l.Credit != 0 ? l.Credit : 0m, l.Balance], false);
+                Line([DateOnly.TryParseExact(l.Date, "yyyy-MM-dd", out var day) ? day : l.Date, l.Voucher, l.Description, l.Debit != 0 ? l.Debit : 0m, l.Credit != 0 ? l.Credit : 0m, l.Balance], false);
             Line(["", "", "Period Movement", sec.TotalDebit, sec.TotalCredit, ""], true);
             ReportExport.StyleRow(ws, ri - 1, 6, "total");
             Line(["", "", $"Closing Balance ({sec.ClosingSide})", "", "", sec.Closing], true);
@@ -427,7 +427,7 @@ public sealed partial class ReportsController
                 for (int ci = 0; ci < row.Length; ci++) ReportExport.Put(ws, i, ci + 1, row[ci]);
                 var link = ws.Cell(i, 1);
                 link.SetHyperlink(new XLHyperlink($"'{sheetNames[k]}'!A1"));
-                link.Style.Font.FontColor = XLColor.FromHtml("#1D4ED8");
+                link.Style.Font.FontColor = XLColor.FromHtml("#161616");
                 link.Style.Font.Underline = XLFontUnderlineValues.Single;
             }
             ws.Cell(i, 2).Value = "Total";
@@ -450,7 +450,7 @@ public sealed partial class ReportsController
             data.Add(new ReportRow([$"{sec.Account.Code}  {sec.Account.Name}", "", "", "", "", ""], "section"));
             data.Add(new ReportRow(["", "", $"Opening Balance ({sec.OpeningSide})", "", "", sec.Opening], "total"));
             foreach (var l in sec.Rows)
-                data.Add(new ReportRow([l.Date, l.Voucher, l.Description, l.Debit, l.Credit, l.Balance], "account"));
+                data.Add(new ReportRow([DateOnly.TryParseExact(l.Date, "yyyy-MM-dd", out var day) ? PrintText.Date(day) : l.Date, l.Voucher, l.Description, l.Debit, l.Credit, l.Balance], "account"));
             data.Add(new ReportRow(["", "", "Period Movement", sec.TotalDebit, sec.TotalCredit, ""], "total"));
             data.Add(new ReportRow(["", "", $"Closing Balance ({sec.ClosingSide})", "", "", sec.Closing], "grand"));
             data.Add(new ReportRow(["", "", "", "", "", ""], "spacer"));

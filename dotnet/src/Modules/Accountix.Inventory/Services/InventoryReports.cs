@@ -53,6 +53,10 @@ public sealed class InventoryReports(AccountixDbContext db)
         public int AdjustmentCount { get; init; }
         public int StockTakeCount { get; init; }
         public int PendingVouchers { get; init; }
+        /// <summary>Value on hand per category, largest first (the products without one together).</summary>
+        public IReadOnlyList<(string Name, double Value)> ByCategory { get; init; } = [];
+        /// <summary>At or under the reorder level, emptiest first.</summary>
+        public IReadOnlyList<StockRow> LowItems { get; init; } = [];
         public IReadOnlyList<RecentProduct> RecentProducts { get; init; } = [];
         /// <summary>Products whose display stock was brought back to the ledger (the dashboard's self-heal).</summary>
         public int Resynced { get; init; }
@@ -69,12 +73,13 @@ public sealed class InventoryReports(AccountixDbContext db)
         var products = db.Set<InvProduct>().AsNoTracking();
         int totalProducts = await products.CountAsync(ct);
         int totalCategories = await products.Where(p => p.CategoryId != null).Select(p => p.CategoryId).Distinct().CountAsync(ct);
-        int lowStock = await products.CountAsync(p => p.CurrentStock <= (decimal?)p.ReorderLevel && p.ReorderLevel > 0, ct);
+        int lowStock = await products.CountAsync(p => p.IsActive == true && p.CurrentStock <= (decimal?)p.ReorderLevel && p.ReorderLevel > 0, ct);
 
         var balances = await LatestBalancesAsync(ct);
         var active = await products.Where(p => p.IsActive == true)
-            .Select(p => new { p.Id, p.CurrentStock }).ToListAsync(ct);
+            .Select(p => new { p.Id, p.CurrentStock, Category = p.Category!.Name }).ToListAsync(ct);
         double totalValue = 0;
+        var byCategory = new Dictionary<string, double>();
         var drifted = new Dictionary<int, decimal>();
         foreach (var p in active)
         {
@@ -82,6 +87,8 @@ public sealed class InventoryReports(AccountixDbContext db)
             double qty = (double)(bal?.Qty ?? 0m);
             // The ledger's carried value — the same figure the inventory account holds.
             totalValue += (double)(bal?.Cost ?? 0m);
+            string cat = p.Category ?? "No category";
+            byCategory[cat] = byCategory.GetValueOrDefault(cat) + (double)(bal?.Cost ?? 0m);
             if (Math.Abs((double)(p.CurrentStock ?? 0m) - qty) > 0.00005)
                 drifted[p.Id] = Math.Round(bal?.Qty ?? 0m, 4, MidpointRounding.ToEven);
         }
@@ -105,8 +112,13 @@ public sealed class InventoryReports(AccountixDbContext db)
         var recent = await products.OrderByDescending(p => p.Id).Take(5)
             .Select(p => new RecentProduct(p.Sku, p.Name, p.CurrentStock, p.ReorderLevel, p.UnitPrice)).ToListAsync(ct);
 
+        var lowItems = await products.Where(p => p.IsActive == true && p.CurrentStock <= (decimal?)p.ReorderLevel && p.ReorderLevel > 0)
+            .OrderBy(p => p.CurrentStock / p.ReorderLevel).ThenBy(p => p.Name).Take(8)
+            .Select(p => new StockRow(p.Id, p.Sku, p.Name, p.Category!.Name, p.CurrentStock, p.ReorderLevel, p.CostPrice)).ToListAsync(ct);
         return new DashboardModel
         {
+            ByCategory = byCategory.Where(c => c.Value > 0).OrderByDescending(c => c.Value).Select(c => (c.Key, c.Value)).Take(8).ToList(),
+            LowItems = lowItems,
             TotalProducts = totalProducts, TotalCategories = totalCategories, LowStock = lowStock,
             TotalStockValue = Math.Round(totalValue, 2), ConsumptionCount = cons, ScrapCount = scrap,
             AdjustmentCount = adj, StockTakeCount = takes, PendingVouchers = pending, RecentProducts = recent,
@@ -331,7 +343,7 @@ public sealed class InventoryReports(AccountixDbContext db)
             return (IReadOnlyList<object?>)new object?[]
             {
                 DocDate(e.TxnDate, e.CreatedAt),
-                string.Join(" ", new[] { e.VoucherType, e.VoucherNumber }.Where(x => !string.IsNullOrEmpty(x))),
+                PrintText.Voucher(e.VoucherType, e.VoucherNumber),
                 inbound ? "In" : "Out", inbound ? q : 0d, inbound ? 0d : q,
                 (double)e.UnitCost, (double)e.TotalCost, (double)e.RunningQty, (double)e.RunningCost,
                 (double)e.RunningAvg, e.Notes ?? "",
@@ -349,7 +361,7 @@ public sealed class InventoryReports(AccountixDbContext db)
                 adjustments.Select(a => (IReadOnlyList<object?>)new object?[]
                 {
                     DocDate(a.EntryDate, a.CreatedAt),
-                    string.Join(" ", new[] { a.VoucherType, a.VoucherNumber }.Where(x => !string.IsNullOrEmpty(x))),
+                    PrintText.Voucher(a.VoucherType, a.VoucherNumber),
                     (double)a.OldCost, (double)a.NewCost, (double)a.Delta, a.Trigger ?? "",
                 }).ToList()));
         return new ReportTable

@@ -218,7 +218,7 @@ public sealed class BankRecController(AccountixDbContext db, Ledger ledger, Comp
         {
             Title = "Bank Reconciliation Statement",
             Period = $"{rec.Account.Code} {rec.Account.Name} — as at {rec.StatementDate.ToString("dd MMM yyyy", Inv)}",
-            Columns = [new(""), new("Details"), new("Amount", ReportColumnKind.Money)],
+            Columns = [new("Item"), new("Details"), new("Amount", ReportColumnKind.Money)],
             Rows = rows,
             FilePeriod = rec.StatementDate.ToString("yyyy-MM-dd", Inv),
         }, ct);

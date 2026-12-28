@@ -15,20 +15,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bulk Vouchers - @Model.Label</title>
 <script>(function(){try{var t=localStorage.getItem("ax-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
-<link rel="stylesheet" href="/static/css/app.css">
 <link rel="stylesheet" href="/static/css/ui.css">
+<link rel="stylesheet" href="/static/css/paper.css">
 <style>
-<partial name="_VoucherDocStyle" />
-
-.toolbar{max-width:750px;margin:0 auto 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;position:relative;z-index:5001}
-.toolbar .t{font-size:14px;font-weight:600;color:var(--v2-ink,#161616)}
-.toolbar .s{font-size:12px;color:var(--v2-muted,#7c7c7a)}
-.toolbar .b{display:flex;gap:8px;flex-wrap:wrap}
-.bp:disabled{opacity:.45;cursor:not-allowed}
-.doc + .doc{margin-top:28px}
-@@media screen{
-  .doc{content-visibility:auto;contain-intrinsic-size:auto 1200px}
-}
+/* Only the sheets on screen are laid out; printing lays every page out. */
+@@media screen{ .doc{content-visibility:auto;contain-intrinsic-size:auto 1123px} }
 .reg-progress{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:5000;display:none;width:min(92vw,460px);background:var(--v2-surface,#fff);border:1px solid var(--v2-line-2,#dcdcda);border-radius:14px;padding:14px 16px;box-shadow:0 16px 44px rgba(0,0,0,.22)}
 .reg-progress.open{display:block}
 .reg-progress-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
@@ -38,49 +29,41 @@
 .reg-bar{height:8px;border-radius:999px;background:var(--v2-sunk,#f1f5f9);overflow:hidden;margin:10px 0 0}
 .reg-bar > div{height:100%;width:0%;border-radius:999px;background:var(--v2-ink,#161616);transition:width .15s ease}
 .reg-progress-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;flex-wrap:wrap}
-.reg-progress-foot .bx{padding:6px 12px;font-size:12px}
+.reg-cancel{padding:6px 12px;font:500 12px Inter,Arial,sans-serif;border:1px solid var(--v2-line-2,#dcdcda);border-radius:8px;background:var(--v2-surface,#fff);color:var(--v2-ink,#161616);cursor:pointer}
 .reg-progress-foot .s{font-size:11.5px;color:var(--v2-muted,#7c7c7a)}
 body[data-docs="loading"] #docList{padding-bottom:150px}
-@@media (max-width:860px){
-  body{padding:12px}
-  .reg-progress{bottom:10px;width:calc(100vw - 24px)}
-}
-@@media print{
-  .toolbar,.reg-progress{display:none}
-  body{background:#fff}
-  .doc + .doc{margin-top:0;page-break-before:always}
-}
+@@media (max-width:640px){ .reg-progress{bottom:10px;width:calc(100vw - 24px)} }
 </style>
 </head>
-<body>
-<div class="toolbar">
-  <div>
-    <div class="t">Bulk Vouchers (<span id="docCount">@(Model.Docs?.Count ?? 0)</span>)</div>
-    <div class="s">@Model.Label</div>
-    <div class="s" id="docStatus" aria-live="polite"></div>
+<body class="pv">
+<div class="pv-bar">
+  <div class="pv-t">
+    <b>Bulk Vouchers (<span id="docCount">@(Model.Docs?.Count ?? 0)</span>)</b>
+    <span>@Model.Label</span>
+    <span id="docStatus" aria-live="polite"></span>
   </div>
-  <div class="b" id="docActions">
-    <button type="button" class="bp" id="printAllBtn" onclick="window.print()"
-      @Html.Raw(Model.Docs is { Count: > 0 } ? "" : "disabled title=\"Wait until the vouchers have loaded\"")>Print All</button>
-    <a class="bx" href="/accounting/registers/vouchers/export?@ExcelQuery()">Excel</a>
-    <a class="bc" href="/accounting/registers/vouchers@(Context.Request.QueryString)">Back to Register</a>
+  <div class="pv-b" id="docActions">
+    <button type="button" class="pv-main" id="printAllBtn" onclick="window.print()"
+      @Html.Raw(Model.Docs is { Count: > 0 } ? "" : "disabled title=\"Wait until the vouchers have loaded\"")>Print all</button>
+    <a href="/accounting/registers/vouchers/export?@ExcelQuery()">Excel</a>
+    <a href="/accounting/registers/vouchers@(Context.Request.QueryString)">Back</a>
   </div>
 </div>
-<div id="docList">
+<main class="pv-sheets" id="docList" data-sheets>
 @if (Model.Docs is not null)
 {
     foreach (var d in Model.Docs)
     {
 <div class="doc">
-  <partial name="_VoucherDoc" model="d" />
+  @Html.Raw(d)
 </div>
     }
     if (Model.Docs.Count == 0)
     {
-<div class="pa"><p style="text-align:center;color:var(--v2-muted,#7c7c7a)">No vouchers found for this filter.</p></div>
+<div class="pv-none"><p style="text-align:center;color:var(--v2-muted,#7c7c7a)">No vouchers found for this filter.</p></div>
     }
 }
-</div>
+</main>
 
 <div class="reg-progress@(Model.Docs is { Count: > 0 } ? "" : " open")" id="regProgress" role="status" aria-live="polite">
   <div class="reg-progress-card">
@@ -93,7 +76,7 @@ body[data-docs="loading"] #docList{padding-bottom:150px}
     </div>
     <div class="reg-bar"><div id="regBarFill"></div></div>
     <div class="reg-progress-foot">
-      <button type="button" class="bx" id="regCancel">Cancel loading</button>
+      <button type="button" class="reg-cancel" id="regCancel">Cancel loading</button>
       <span class="s">Back and Excel stay available.</span>
     </div>
   </div>
@@ -157,7 +140,7 @@ body[data-docs="loading"] #docList{padding-bottom:150px}
         if(offset===0){
           total=data.total||0;count.textContent=total;list.innerHTML='';
           totalParam='&total='+encodeURIComponent(total);
-          if(!total)list.innerHTML='<div class="pa"><p style="text-align:center;color:var(--v2-muted,#7c7c7a)">No vouchers found for this filter.</p></div>';
+          if(!total)list.innerHTML='<div class="pv-none"><p style="text-align:center;color:var(--v2-muted,#7c7c7a)">No vouchers found for this filter.</p></div>';
         }
         appendDocs(data.docs||[]);
         got+=data.rows||0;setProgress(got,total);
@@ -185,5 +168,6 @@ body[data-docs="loading"] #docList{padding-bottom:150px}
   })();
 })();
 </script>
+<script src="/static/js/paper.js"></script>
 </body>
 </html>

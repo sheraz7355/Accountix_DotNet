@@ -73,7 +73,7 @@
   .tf-actions{display:flex;gap:9px;align-items:center;padding:13px 16px;
     border-top:1px solid var(--border);background:var(--bg-top)}
   /* ── Mobile preview FAB + sheet ───────────────────────────── */
-  .tf-fab{display:none;position:fixed;bottom:24px;right:24px;z-index:999;width:56px;height:56px;
+  .tf-fab{display:none;position:fixed;bottom:24px;right:24px;z-index:999;height:52px;padding:0 20px;
     border-radius:50%;background:var(--primary);color:var(--card);border:none;box-shadow:0 4px 14px rgba(0,0,0,.25);
     cursor:pointer;align-items:center;justify-content:center;font-size:22px;transition:transform .2s,opacity .2s}
   .tf-fab:active{transform:scale(.92)}
@@ -101,7 +101,7 @@
     .tf-grid{grid-template-columns:1fr}
     .tf-preview-wrap{max-height:none}
     .tf-panel:last-child .tf-preview-wrap{display:none}
-    .tf-fab{display:flex}
+    .tf-fab{display:flex;bottom:calc(76px + env(safe-area-inset-bottom));right:16px}   /* above the phone menu */
   }
 </style>
 }
@@ -297,7 +297,7 @@
       </div>
     </div>
   </div>
-  <button type="button" class="tf-fab" id="tfFab" title="Preview invoice">&#128065;</button>
+  <button type="button" class="tf-fab" id="tfFab" title="Preview invoice">Preview</button>
 </form>
 
 <div class="tf-sheet-overlay" id="tfSheetOverlay"></div>
@@ -459,7 +459,7 @@
                   html + '</body></html>');
           d.close();
           // Let the sheet lay out in the frame before measuring it.
-          setTimeout(function () { fitSheet(f, d); }, 40);
+          [40, 300, 1200].forEach(function (ms) { setTimeout(function () { fitSheet(f, d); }, ms); });
         });
       })
       .catch(function () {})

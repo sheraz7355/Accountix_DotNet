@@ -27,9 +27,12 @@ public sealed partial class VouchersController
         if (to is DateTime t) q = q.Where(v => v.VoucherDate <= t);
         var vouchers = await q.Include(v => v.CashBankAccount).Include(v => v.CreatedByNavigation)
             .Include(v => v.ApprovedByNavigation).OrderByDescending(v => v.Id).AsNoTracking().ToListAsync(ct);
+        // A voucher's value: the larger side of its lines (a payment's lines carry only the debit).
+        var amounts = await q.Select(v => new { v.Id, Dr = v.AccountingVoucherLines.Sum(l => l.Debit), Cr = v.AccountingVoucherLines.Sum(l => l.Credit) })
+            .ToDictionaryAsync(v => v.Id, v => Math.Max(v.Dr ?? 0, v.Cr ?? 0), ct);
         return View(new VoucherListModel
         {
-            Vouchers = vouchers, VType = vtype, Status = status,
+            Vouchers = vouchers, Amounts = amounts, VType = vtype, Status = status,
             Filter = new PeriodFilterModel
             {
                 FilterMode = mode, Periods = periods, SelectedPeriodId = selected,
@@ -87,39 +90,59 @@ public sealed partial class VouchersController
         var v = await DocAsync(id, ct);
         if (v is null) return NotFound();
         if (this.Deny(Section(v.VoucherType), Rights.View) is { } refused) return refused;
-        return View(VoucherDoc.For(v));
+        return View("PrintPreview", PrintPreview.Of(Paper(v, await letterheads.CurrentAsync(ct)), $"/accounting/vouchers/{id}/export", $"/accounting/vouchers/{id}"));
     }
 
     [HttpGet("vouchers/{id:int}/export")]
     [AnyMember]   // the section follows the voucher's type
-    public async Task<IActionResult> Export(int id, [FromQuery] string? fmt, [FromServices] IReportExport export, CancellationToken ct)
+    public async Task<IActionResult> Export(int id, [FromQuery] string? fmt, [FromServices] IDocumentExport export, CancellationToken ct)
     {
+        if (fmt is not (null or "pdf" or "excel")) return NotFound();
         var v = await DocAsync(id, ct);
         if (v is null) return NotFound();
         if (this.Deny(Section(v.VoucherType), Rights.View) is { } refused) return refused;
-        var doc = VoucherDoc.For(v);
-        var rows = doc.Lines.Select((l, i) => new ReportRow(
-        [
-            i + 1, l.Account?.Code ?? "", l.Account?.Name ?? "", l.Description ?? "", l.Debit ?? 0m, l.Credit ?? 0m,
-        ])).ToList();
-        rows.Add(new ReportRow(["", "", "", "Total", doc.TotalDebit, doc.TotalCredit], "grand"));
-        string status = v.Status == "approved" ? "Approved" : ViewHelpers.Title(v.Status);
-        string period = string.Join(" · ", new[] { v.VoucherDate.ToString("dd MMM yyyy", Inv), status }.Where(x => x.Length > 0));
-        string narration = (v.Notes ?? "").Trim();
-        var file = await export.ExportTableAsync(fmt ?? "pdf", new ReportTable
+        var file = export.Export(fmt ?? "pdf", Paper(v, await letterheads.CurrentAsync(ct)));
+        return File(file.Content, file.ContentType, file.FileName);
+    }
+
+    /// <summary>The voucher as the shared document: the preview, the bulk print, the PDF and the workbook are drawn from it.</summary>
+    private PrintDoc Paper(AccountingVoucher v, Letterhead head)
+    {
+        var lines = v.AccountingVoucherLines.OrderBy(l => (l.Debit ?? 0) == 0).ThenBy(l => l.LineNo).ToList();   // debits first, as a journal is read
+        decimal debit = lines.Sum(l => l.Debit ?? 0), credit = lines.Sum(l => l.Credit ?? 0);
+        bool approved = v.Status == "approved", payment = v.VoucherType is "CPV" or "BPV", receipt = v.VoucherType is "CRV" or "BRV";
+        string approver = v.ApprovedByNavigation?.FullName ?? "";
+        return new PrintDoc
         {
-            Title = $"{Labels[v.VoucherType]} {v.VoucherNumber}",
-            Period = period,
-            Filters = narration.Length > 0 ? [("", narration)] : [],
+            Title = Labels.GetValueOrDefault(v.VoucherType, "Voucher"), Number = v.VoucherNumber, Date = v.VoucherDate,
+            Status = ViewHelpers.Title(v.Status ?? ""), Draft = !approved, Company = head,
+            PartyTitle = v.VoucherType is "CPV" or "BPV" ? "Paid from" : "Received in",
+            PartyName = CashBankTypes.Contains(v.VoucherType) ? v.CashBankAccount?.Name ?? "" : "",
+            PartyLines = v.CashBankAccount is { } cb && CashBankTypes.Contains(v.VoucherType) ? [cb.Code] : [],
+            Facts =
+            [
+                ("Date", PrintText.Date(v.VoucherDate)), ("Status", ViewHelpers.Title(v.Status ?? "")),
+                ("Approved on", v.ApprovedAt is not null ? PrintText.Date(v.ApprovedAt) : ""),
+            ],
             Columns =
             [
-                new("#", ReportColumnKind.Integer), new("A/c Code"), new("Account Name"), new("Description"),
-                new("Debit", ReportColumnKind.Money), new("Credit", ReportColumnKind.Money),
+                new("#", PrintKind.Index), new("Account code"), new("Account", Wide: true), new("Description", Wide: true),
+                new("Debit", PrintKind.Money), new("Credit", PrintKind.Money),
             ],
-            Rows = rows,
-            MonoColumn = 1,
-        }, ct);
-        return File(file.Content, file.ContentType, file.FileName);
+            Rows = lines.Select((l, i) => (IReadOnlyList<object?>)
+            [
+                i + 1, l.Account?.Code ?? "", l.Account?.Name ?? "", l.Description ?? "",
+                (l.Debit ?? 0) != 0 ? l.Debit : null, (l.Credit ?? 0) != 0 ? l.Credit : null,
+            ]).ToList(),
+            FootRow = ["", "", "Total", "", debit, credit],
+            AmountInWords = AmountWords.Of(debit, head.Currency, Access.NumberFormat), Notes = v.Notes ?? "",
+            Signatures =
+            [
+                ("Prepared by", v.CreatedByNavigation?.FullName ?? ""), ("Checked by", ""), ("Approved by", approver),
+                .. payment ? new[] { ("Received by", "") } : receipt ? [("Paid in by", "")] : [],
+            ],
+            NumberFormat = Access.NumberFormat,
+        };
     }
 
     private IQueryable<AccountingVoucher> DocQuery() =>
@@ -233,8 +256,9 @@ public sealed partial class VouchersController
         if (full)
         {
             var docs = new List<string>();
+            var head = await letterheads.CurrentAsync(ct);
             foreach (var v in await DocsAsync(rows.Select(r => r.Id).ToList(), ct))
-                docs.Add(await this.RenderViewAsync("_VoucherDoc", VoucherDoc.For(v)));
+                docs.Add(PaperHtml.Render(Paper(v, head)));
             return Json(new { total, rows = rows.Count, offset, limit, docs });
         }
         string html = await this.RenderViewAsync("_VoucherTableBody", rows);
@@ -254,12 +278,13 @@ public sealed partial class VouchersController
         var (vtype, status) = RegisterArgs();
         if (ListingRefusal(vtype) is { } refused) return refused;
         var f = await RegisterFilter.ResolveAsync(Request.Query, db, clock.Today, ct: ct);
-        List<VoucherDoc>? docs = null;
+        List<string>? docs = null;
         if (Request.Query["view"] == "1")
         {
             var ids = await RegisterQuery(vtype, status, f.From, f.To).OrderBy(v => v.VoucherDate).ThenBy(v => v.Id)
                 .Select(v => v.Id).ToListAsync(ct);
-            docs = (await DocsAsync(ids, ct)).Select(VoucherDoc.For).ToList();
+            var head = await letterheads.CurrentAsync(ct);
+            docs = (await DocsAsync(ids, ct)).Select(v => PaperHtml.Render(Paper(v, head))).ToList();
         }
         string label = f.Label + (vtype.Length > 0 ? $" · {Labels[vtype]}" : "") + (status.Length > 0 ? $" · {ViewHelpers.Title(status)}" : "");
         return View(new DocumentsModel { Docs = docs, Label = label });
@@ -398,6 +423,7 @@ public sealed record RegisterRow(int Id, DateTime Date, string Number, string De
 public sealed class VoucherListModel
 {
     public IReadOnlyList<AccountingVoucher> Vouchers { get; init; } = [];
+    public IReadOnlyDictionary<int, decimal> Amounts { get; init; } = new Dictionary<int, decimal>();
     public string VType { get; init; } = "";
     public string Status { get; init; } = "";
     public required PeriodFilterModel Filter { get; init; }
@@ -417,18 +443,6 @@ public sealed class RegisterModel
 
 public sealed class DocumentsModel
 {
-    public List<VoucherDoc>? Docs { get; init; }
+    public List<string>? Docs { get; init; }
     public string Label { get; init; } = "";
-}
-
-/// <summary>One voucher as a printed document (_voucher_doc.html).</summary>
-public sealed class VoucherDoc
-{
-    public required AccountingVoucher Voucher { get; init; }
-    public required IReadOnlyList<AccountingVoucherLine> Lines { get; init; }
-    public decimal TotalDebit => Lines.Sum(l => l.Debit ?? 0);
-    public decimal TotalCredit => Lines.Sum(l => l.Credit ?? 0);
-
-    public static VoucherDoc For(AccountingVoucher v) =>
-        new() { Voucher = v, Lines = v.AccountingVoucherLines.OrderBy(l => l.LineNo).ToList() };
 }

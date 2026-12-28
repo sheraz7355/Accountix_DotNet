@@ -1,0 +1,54 @@
+@model Accountix.Web.Infrastructure.MonthColumns
+@{
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var (bottom, top, step) = Model.Axis();
+    decimal span = top - bottom;
+    string Pct(decimal v) => (v / span * 100).ToString("0.###", inv) + "%";
+}
+<section class="cc" aria-label="@Model.Title">
+  <div class="cc-h">
+    <h3>@Model.Title</h3>
+    @if (Model.Series.Count > 1)
+    {
+    <div class="cc-key">@for (int i = 0; i < Model.Series.Count; i++) {<span><i class="cc-s@(i)"></i>@Model.Series[i]</span>}</div>
+    }
+  </div>
+  @if (Model.Empty)
+  {
+  <p class="cc-none">Nothing posted in these months yet.</p>
+  }
+  else
+  {
+  <div class="cc-plot">
+    <div class="cc-axis" aria-hidden="true">
+      @for (decimal t = bottom; t <= top; t += step) {<span style="bottom:@Pct(t - bottom)">@Accountix.Web.Infrastructure.MonthColumns.Tick(t)</span>}
+    </div>
+    <div class="cc-area">
+      @for (decimal t = bottom; t <= top; t += step) {<hr class="@(t == 0 ? "cc-zero" : "")" style="bottom:@Pct(t - bottom)">}
+      <div class="cc-cols">
+        @foreach (var s in Model.Slots)
+        {
+        <div class="cc-m" tabindex="0" role="img" aria-label="@s.Long: @string.Join(", ", s.Values.Select((v, i) => $"{Model.Series[i]} {Html.Amount(v, 0)}"))">
+          @for (int i = 0; i < s.Values.Count; i++)
+          {
+          decimal v = s.Values[i];
+          <i class="cc-b cc-s@(i) @(v < 0 ? "cc-neg" : "")" style="bottom:@Pct((v < 0 ? v : 0) - bottom);height:@Pct(Math.Abs(v))"></i>
+          }
+          <div class="cc-tip" aria-hidden="true">
+            <b>@s.Long</b>
+            @for (int i = 0; i < s.Values.Count; i++) {<span><i class="cc-s@(i)"></i>@Model.Series[i]<em>@Html.Amount(s.Values[i], 0)</em></span>}
+            @if (s.Extra is decimal x) {<span><i></i>@Model.ExtraName<em>@Html.Amount(x, 0)</em></span>}
+          </div>
+        </div>
+        }
+      </div>
+      <div class="cc-x" aria-hidden="true">@foreach (var s in Model.Slots) {<span>@s.Short</span>}</div>
+    </div>
+  </div>
+  <details class="cc-t">
+    <summary>Show the figures</summary>
+    <div class="table-wrap"><table class="table"><thead><tr><th>Month</th>@foreach (var n in Model.Series) {<th class="ux-num">@n</th>}@if (Model.ExtraName is not null) {<th class="ux-num">@Model.ExtraName</th>}</tr></thead>
+      <tbody>@foreach (var s in Model.Slots) {<tr><td>@s.Long</td>@foreach (var v in s.Values) {<td class="ux-num">@Html.Amount(v, 0)</td>}@if (Model.ExtraName is not null) {<td class="ux-num">@Html.Amount(s.Extra, 0)</td>}</tr>}</tbody></table></div>
+  </details>
+  }
+</section>

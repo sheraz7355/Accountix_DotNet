@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Accountix ERP — one system for stock, books and payroll</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232B7263'/><text x='16' y='22' font-size='18' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'>A</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2317191A'/><text x='16' y='22' font-size='18' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'>A</text></svg>">
 <meta name="description" content="Accountix ERP runs inventory, invoicing, accounting, payroll, fixed assets and FBR digital invoicing on one shared ledger, across as many companies as you need.">
 <partial name="_V2Head" />
 <partial name="_Antiforgery" />
@@ -27,8 +27,6 @@
     font-size: 13.5px; font-weight: 500; cursor: pointer; white-space: nowrap;
     transition: background .15s, border-color .15s, color .15s;
   }
-  .btn-primary { background: var(--v2-ink); color: var(--v2-ground); border-color: var(--v2-ink); }
-  .btn-primary:hover { background: var(--v2-ink-2); }
   .btn-secondary { background: var(--v2-surface); color: var(--v2-ink); border-color: var(--v2-line-2); }
   .btn-secondary:hover { background: var(--v2-hover); }
   .btn-ghost { color: var(--v2-muted); }
@@ -44,7 +42,7 @@
   .brand { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 15px;
            color: var(--v2-ink); letter-spacing: -.01em; }
   .mark {
-    width: 28px; height: 28px; border-radius: 7px; background: var(--v2-ink);
+    width: 32px; height: 32px; border-radius: 8px; background: var(--v2-ink);
     color: var(--v2-ground); display: grid; place-items: center;
     font-size: 13px; font-weight: 600; flex: none;
   }
@@ -55,14 +53,14 @@
   .nav-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 
   /* ── Hero ────────────────────────────────────────────────────────────── */
-  .hero { padding: 68px 0 52px; }
+  .hero { padding-block: 76px 60px; }
   .hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 48px; align-items: center; }
   .eyebrow {
     display: inline-flex; align-items: center; gap: 8px; margin-bottom: 18px;
     padding: 4px 10px; border-radius: 6px; background: var(--v2-sunk);
     color: var(--v2-body); font-size: 11.5px; font-weight: 500;
   }
-  h1 { font-size: 42px; line-height: 50px; font-weight: 600; letter-spacing: -.025em;
+  h1 { font-size: clamp(38px, 5vw, 64px); line-height: 1.02; font-weight: 700; letter-spacing: -.04em;
        color: var(--v2-ink); }
   .lede { margin-top: 16px; font-size: 15px; line-height: 25px; color: var(--v2-body); max-width: 34em; }
   .cta { margin-top: 26px; display: flex; gap: 10px; flex-wrap: wrap; }
@@ -70,7 +68,9 @@
 
   /* Hero figure: a miniature of the card-wrapped-table signature pattern. */
   .figure { background: var(--v2-surface); border: 1px solid var(--v2-line);
-            border-radius: 12px; overflow: hidden; }
+            border-radius: 14px; overflow: hidden; }
+  .hero-grid > * { min-width: 0; }
+  .copies-of { border-radius: 14px; border: 1px solid var(--v2-line); }
   .figure-bar { background: var(--v2-hover); border-bottom: 1px solid var(--v2-line);
                 padding: 10px 14px; display: flex; align-items: center; gap: 8px; }
   .figure-bar .chip { background: var(--v2-surface); border: 1px solid var(--v2-line);
@@ -111,17 +111,18 @@
   section.band { padding: 60px 0; border-top: 1px solid var(--v2-line); }
   section.band.tint { background: var(--v2-hover); }
   .sec-head { max-width: 42em; margin-bottom: 32px; }
-  .sec-head h2 { font-size: 26px; line-height: 34px; font-weight: 600;
-                 letter-spacing: -.02em; color: var(--v2-ink); }
+  .sec-head h2 { font: 700 34px/1.1 var(--display);
+                 letter-spacing: -.03em; color: var(--v2-ink); }
   .sec-head p { margin-top: 8px; font-size: 14px; line-height: 23px; color: var(--v2-body); }
 
   /* ── Modules ─────────────────────────────────────────────────────────── */
   .modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
   .module { background: var(--v2-surface); border: 1px solid var(--v2-line);
             border-radius: 11px; padding: 18px; }
-  .module .ico { width: 32px; height: 32px; border-radius: 8px; background: var(--v2-sunk);
-                 color: var(--v2-ink); display: grid; place-items: center;
+  .module .ico { width: 42px; height: 42px; border-radius: 12px; background: var(--mod);
+                 color: var(--mod-ink); display: grid; place-items: center;
                  font-size: 15px; margin-bottom: 12px; }
+  .module .ico svg { width: 21px; height: 21px; }
   .module h3 { font-size: 13.5px; font-weight: 600; color: var(--v2-ink); letter-spacing: -.01em; }
   .module p { margin-top: 5px; color: var(--v2-muted); font-size: 12.5px; line-height: 19px; }
 
@@ -172,7 +173,7 @@
   @@media (max-width: 900px) {
     .hero-grid { grid-template-columns: 1fr; gap: 32px; }
     .steps { grid-template-columns: 1fr; }
-    h1 { font-size: 31px; line-height: 39px; }
+    
     .nav-links { display: none; }
   }
   @@media (max-width: 560px) {
@@ -183,9 +184,9 @@
     .nav { gap: 8px; }
     .nav-actions .btn-ghost { display: none; }
     .brand { font-size: 14px; }
-    .hero { padding: 40px 0 32px; }
+    .hero { padding-block: 36px 32px; }
     section.band { padding: 40px 0; }
-    h1 { font-size: 25px; line-height: 33px; }
+    h1 { font-size: 36px; }
     .close-cta { padding: 28px 20px; }
     .cta .btn { flex: 1 1 100%; }
     .foot .sep { margin-left: 0; }
@@ -236,7 +237,7 @@
         <p class="cta-note">Run as many companies as your plan allows — each with its own chart of accounts, periods and numbering.</p>
       </div>
 
-      <div class="figure" aria-hidden="true">
+      <div class="copies-of"><div class="figure" aria-hidden="true">
         <div class="figure-bar">
           <span class="lbl">Sales invoice</span>
           <span class="chip">SI-000418</span>
@@ -263,7 +264,7 @@
           <span>Net receivable</span>
           <span class="total">7,752,600</span>
         </div>
-      </div>
+      </div></div>
     </div>
   </div>
 
@@ -274,38 +275,38 @@
         <p>Each module is switched on per company and per user, so people only see the screens they actually work in.</p>
       </div>
       <div class="modules">
-        <div class="module">
-          <div class="ico">&#9878;</div>
+        <div class="module" data-mod="accounting">
+          <div class="ico">@Accountix.Web.Infrastructure.Icons.Svg("scale")</div>
           <h3>Accounting</h3>
           <p>Cash, bank and journal vouchers on a five-level chart of accounts, with periods you can close and reopen.</p>
         </div>
-        <div class="module">
-          <div class="ico">&#128230;</div>
+        <div class="module" data-mod="inventory">
+          <div class="ico">@Accountix.Web.Infrastructure.Icons.Svg("package")</div>
           <h3>Inventory</h3>
           <p>Goods receipt, issue, consumption, scrap and stock takes — costed in layers so valuation always ties to the ledger.</p>
         </div>
-        <div class="module">
-          <div class="ico">&#129534;</div>
+        <div class="module" data-mod="invoicing">
+          <div class="ico">@Accountix.Web.Infrastructure.Icons.Svg("doc")</div>
           <h3>Invoicing</h3>
           <p>Sales and purchase orders through to invoices and returns, with over-invoicing checks on every linked line.</p>
         </div>
-        <div class="module">
-          <div class="ico">&#128202;</div>
+        <div class="module" data-mod="finance">
+          <div class="ico">@Accountix.Web.Infrastructure.Icons.Svg("trend-up")</div>
           <h3>Finance</h3>
           <p>Trial balance, general ledger, P&amp;L and balance sheet — on screen, as PDF statements, or exported to a sheet.</p>
         </div>
-        <div class="module">
-          <div class="ico">&#128100;</div>
+        <div class="module" data-mod="hr">
+          <div class="ico">@Accountix.Web.Infrastructure.Icons.Svg("users")</div>
           <h3>HR &amp; Payroll</h3>
           <p>Employees, attendance, leaves, loans, provident fund and a payroll run that posts straight to the books.</p>
         </div>
-        <div class="module">
-          <div class="ico">&#127970;</div>
+        <div class="module" data-mod="fixed_assets">
+          <div class="ico">@Accountix.Web.Infrastructure.Icons.Svg("building")</div>
           <h3>Fixed assets</h3>
           <p>Asset registers, categories and depreciation schedules derived live from journals, so a reversal self-corrects.</p>
         </div>
-        <div class="module">
-          <div class="ico">&#128228;</div>
+        <div class="module" data-mod="fbr">
+          <div class="ico">@Accountix.Web.Infrastructure.Icons.Svg("check")</div>
           <h3>FBR digital invoicing</h3>
           <p>Approved invoices mapped to the FBR schema and submitted, with the response and every retry kept on record.</p>
         </div>
@@ -387,6 +388,7 @@
   </div>
 </footer>
 
+<script src="/static/js/ux.js"></script>
 <script src="/static/js/theme.js"></script>
 </body>
 </html>

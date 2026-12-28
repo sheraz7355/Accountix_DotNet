@@ -203,7 +203,7 @@ public sealed class TwcfController(AccountixDbContext db, TwcfReports twcf, Repo
         var ws = ReportExport.AddSheet(wb, "13 Week Cash Flow");
         int firstRow = export.WriteHeading(ws, ncols, "13 Week Cash Flow (TWCF)", WindowLine(matrix, start), []);
 
-        var thin = XLColor.FromHtml("#CBD5E1");
+        var thin = XLColor.FromHtml("#D5D5D2");
         void Thin(IXLCell c)
         {
             var b = c.Style.Border;
@@ -218,10 +218,10 @@ public sealed class TwcfController(AccountixDbContext db, TwcfReports twcf, Repo
         for (int ci = 1; ci <= ncols; ci++)
         {
             var c = ws.Cell(firstRow, ci);
-            c.Style.Font.FontColor = XLColor.White;
+            c.Style.Font.FontColor = XLColor.FromHtml("#161616");
             c.Style.Font.Bold = true;
             c.Style.Font.FontSize = 10;
-            c.Style.Fill.BackgroundColor = XLColor.FromHtml("#1E293B");
+            c.Style.Fill.BackgroundColor = XLColor.FromHtml("#ECECEA");
             c.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
             c.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
             c.Style.Alignment.WrapText = true;
@@ -239,8 +239,8 @@ public sealed class TwcfController(AccountixDbContext db, TwcfReports twcf, Repo
                 c.Value = row.Label;
                 c.Style.Font.Bold = true;
                 c.Style.Font.FontSize = 11;
-                c.Style.Font.FontColor = XLColor.FromHtml("#334155");
-                c.Style.Fill.BackgroundColor = XLColor.FromHtml("#F1F5F9");
+                c.Style.Font.FontColor = XLColor.FromHtml("#3A3A3C");
+                c.Style.Fill.BackgroundColor = XLColor.FromHtml("#F5F5F3");
                 for (int ci = 1; ci <= ncols; ci++) Thin(ws.Cell(r, ci));
                 r++;
                 continue;
@@ -267,15 +267,15 @@ public sealed class TwcfController(AccountixDbContext db, TwcfReports twcf, Repo
                 case "grand":
                     st.Font.Bold = true;
                     st.Font.FontSize = 11;
-                    st.Font.FontColor = XLColor.White;
-                    st.Fill.BackgroundColor = XLColor.FromHtml("#1E293B");
+                    st.Font.FontColor = XLColor.FromHtml("#161616");
+                    st.Fill.BackgroundColor = XLColor.FromHtml("#ECECEA");
                     break;
                 case "total" or "net" or "headroom":
                     st.Font.Bold = true;
                     st.Font.FontSize = 10;
-                    st.Fill.BackgroundColor = XLColor.FromHtml("#FAFAFA");
+                    st.Fill.BackgroundColor = XLColor.FromHtml("#FAFAF9");
                     if (row.Kind == "net")
-                        ws.Range(r, 2, r, ncols).Style.Fill.BackgroundColor = XLColor.FromHtml("#EFF6FF");
+                        ws.Range(r, 2, r, ncols).Style.Fill.BackgroundColor = XLColor.FromHtml("#F5F5F3");
                     break;
                 case "variance":
                     st.Font.Italic = true;

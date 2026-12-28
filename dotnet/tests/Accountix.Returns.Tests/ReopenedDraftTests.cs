@@ -71,7 +71,7 @@ public class ReopenedDraftTests
             ["sale"] = sales.Count > 0 ? roles.Mask(World.SiPayload(w.Customer, w.Products, sales[0])) : null,
             ["draft"] = roles.Mask(draftPayload),
         });
-        Golden.Match(name, ["new " + roles.Json(forNew, invoiceId), "draft " + roles.Json(forDraft, invoiceId)]);
+        Golden.Match(name, ["new " + roles.Json(Payloads.LineFigures(forNew), invoiceId), "draft " + roles.Json(Payloads.LineFigures(forDraft), invoiceId)]);
 
         // Approving the reopened draft as the form sends it (its max from the lookup) goes through.
         var approve = side.Payload(inv, side.Party(w), [new(p, 5, 5, price)], "approve", id, 0);

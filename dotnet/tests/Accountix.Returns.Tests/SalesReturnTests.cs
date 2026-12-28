@@ -75,7 +75,7 @@ public class SalesReturnTests
         // The form's two lookups before anything is returned.
         Golden.Match(Name,
         [
-            "detail " + roles.Json(await (await c.GetAsync($"/invoicing/sales-return/api/invoice/{si}")).Content.ReadAsStringAsync(), invoiceId),
+            "detail " + roles.Json(Payloads.LineFigures(await (await c.GetAsync($"/invoicing/sales-return/api/invoice/{si}")).Content.ReadAsStringAsync()), invoiceId),
             "listing " + roles.Json(await (await c.GetAsync("/invoicing/sales-return/api/invoices?q=" + Uri.EscapeDataString(w.CustomerName)))
                                         .Content.ReadAsStringAsync(), invoiceId),
         ], "lookups");

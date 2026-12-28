@@ -50,7 +50,7 @@ public sealed class OrdersModule : IAccountixModule
                     Svg = "calendar", Order = 20,
                     // Python matches the endpoint prefix "inv_sales", which also takes in
                     // inv_sales_return.* (served at /invoicing/sales-return): kept as is.
-                    ActivePrefixes = ["/inventory/sales", "/invoicing/sales-return"],
+                    ActivePrefixes = ["/inventory/sales"],
                     Gate = (_, http) => OrderFlows.For(http).SalesFlow == "with_so",
                     Right = ("sales_orders", Rights.View),
                 },

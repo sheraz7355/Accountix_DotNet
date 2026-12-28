@@ -18,28 +18,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bulk Invoices - @m.Label</title>
 <script>(function(){try{var t=localStorage.getItem("ax-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
-<link rel="stylesheet" href="/static/css/app.css">
 <link rel="stylesheet" href="/static/css/ui.css">
+<link rel="stylesheet" href="/static/css/paper.css">
 <style>
-body{font-family:Inter,'Segoe UI',system-ui,sans-serif;margin:0;padding:24px;background:var(--v2-ground,#f5f5f5);font-size:13px;color:var(--v2-body,#4a4a48)}
-.toolbar{max-width:800px;margin:0 auto 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;position:relative;z-index:5001}
-.toolbar .t{font-size:14px;font-weight:600;color:var(--v2-ink,#161616)}
-.toolbar .s{font-size:12px;color:var(--v2-muted,#7c7c7a)}
-.toolbar .b{display:flex;gap:8px;flex-wrap:wrap}
-.bp{padding:8px 22px;background:var(--v2-ink,#161616);color:var(--v2-ground,#f5f5f5);border:1px solid var(--v2-ink,#161616);border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;font-family:inherit}
-.bp:disabled{opacity:.45;cursor:not-allowed}
-.bx{padding:8px 22px;background:var(--v2-surface,#fff);color:var(--v2-ink,#161616);border:1px solid var(--v2-line-2,#dcdcda);border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;text-decoration:none;display:inline-block;font-family:inherit}
-.doc{background:var(--v2-surface,#fff);border:1px solid var(--v2-line,#e8e8e6);border-radius:12px;padding:28px 36px;max-width:800px;margin:0 auto}
-.doc + .doc{margin-top:28px}
-/* Skip layout/paint for the hundreds of sheets below the fold. Only the
-   visible invoices are laid out until the user scrolls to them; printing
-   still lays every page out because this rule is screen-only. */
-@@media screen{
-  .doc{content-visibility:auto;contain-intrinsic-size:auto 1200px}
-}
-/* A small, non-blocking progress card. It deliberately does not cover the
-   toolbar (the old full-screen overlay could leave the actions unreachable
-   after Cancel). */
+/* Only the sheets on screen are laid out; printing lays every page out. */
+@@media screen{ .doc{content-visibility:auto;contain-intrinsic-size:auto 1123px} }
 .reg-progress{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:5000;display:none;width:min(92vw,460px);background:var(--v2-surface,#fff);border:1px solid var(--v2-line-2,#dcdcda);border-radius:14px;padding:14px 16px;box-shadow:0 16px 44px rgba(0,0,0,.22)}
 .reg-progress.open{display:block}
 .reg-progress-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
@@ -49,26 +32,13 @@ body{font-family:Inter,'Segoe UI',system-ui,sans-serif;margin:0;padding:24px;bac
 .reg-bar{height:8px;border-radius:999px;background:var(--v2-sunk,#f1f5f9);overflow:hidden;margin:10px 0 0}
 .reg-bar > div{height:100%;width:0%;border-radius:999px;background:var(--v2-ink,#161616);transition:width .15s ease}
 .reg-progress-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;flex-wrap:wrap}
-.reg-progress-foot .bx{padding:6px 12px;font-size:12px}
+.reg-cancel{padding:6px 12px;font:500 12px Inter,Arial,sans-serif;border:1px solid var(--v2-line-2,#dcdcda);border-radius:8px;background:var(--v2-surface,#fff);color:var(--v2-ink,#161616);cursor:pointer}
 .reg-progress-foot .s{font-size:11.5px;color:var(--v2-muted,#7c7c7a)}
 body[data-docs="loading"] #docList{padding-bottom:150px}
-@@media (max-width:860px){
-  body{padding:12px}
-  /* An invoice is always A4 (210mm). On a phone, scroll the sheet inside
-     its card instead of pushing the whole page 855px wide. */
-  .doc{padding:16px;max-width:100%;overflow-x:auto}
-  .doc + .doc{margin-top:16px}
-  .reg-progress{bottom:10px;width:calc(100vw - 24px)}
-}
-@@media print{
-  body{padding:0;background:#fff}
-  .toolbar,.reg-progress{display:none}
-  .doc{border:none;border-radius:0;padding:0;max-width:none;overflow:visible}
-  .doc + .doc{margin-top:0;page-break-before:always}
-}
+@@media (max-width:640px){ .reg-progress{bottom:10px;width:calc(100vw - 24px)} }
 </style>
 </head>
-<body data-docs="@(m.LoadedCount >= m.Total ? "done" : "loading")">
+<body class="pv" data-docs="@(m.LoadedCount >= m.Total ? "done" : "loading")">
 @if (!m.FullRender && m.LoadedCount < m.Total)
 {
 <noscript>
@@ -80,28 +50,28 @@ body[data-docs="loading"] #docList{padding-bottom:150px}
   </p>
 </noscript>
 }
-<div class="toolbar">
-  <div>
-    <div class="t">@m.Title (<span id="docCount">@m.Total</span>)</div>
-    <div class="s">@m.Label</div>
-    <div class="s" id="docStatus" aria-live="polite"></div>
+<div class="pv-bar">
+  <div class="pv-t">
+    <b>@m.Title (<span id="docCount">@m.Total</span>)</b>
+    <span>@m.Label</span>
+    <span id="docStatus" aria-live="polite"></span>
   </div>
-  <div class="b" id="docActions">
+  <div class="pv-b" id="docActions">
     @if (m.LoadedCount <= 0 || m.LoadedCount < m.Total)
     {
-    <button type="button" class="bp" id="printAllBtn" onclick="window.print()"
-      disabled title="Wait until the invoices have loaded">Print All</button>
+    <button type="button" class="pv-main" id="printAllBtn" onclick="window.print()"
+      disabled title="Wait until the invoices have loaded">Print all</button>
     }
     else
     {
-    <button type="button" class="bp" id="printAllBtn" onclick="window.print()"
-      >Print All</button>
+    <button type="button" class="pv-main" id="printAllBtn" onclick="window.print()"
+      >Print all</button>
     }
-    <a class="bx" href="/invoicing/registers/documents/export?@ExcelQuery()">Excel</a>
-    <a class="bx" href="/invoicing/registers/?@qs">Back to Register</a>
+    <a href="/invoicing/registers/documents/export?@ExcelQuery()">Excel</a>
+    <a href="/invoicing/registers/?@qs">Back</a>
   </div>
 </div>
-<div id="docList">
+<main class="pv-sheets" id="docList" data-sheets>
 @if (m.Total == 0)
 {
 <div class="doc"><p style="text-align:center;color:var(--v2-muted,#7c7c7a)">No invoices found for this filter.</p></div>
@@ -113,7 +83,7 @@ foreach (var html in m.Docs)
 <div class="doc">@Html.Raw(html)</div>
 }
 }
-</div>
+</main>
 
 <div class="reg-progress@(m.LoadedCount < m.Total ? " open" : "")" id="regProgress" role="status" aria-live="polite">
   <div class="reg-progress-card">
@@ -126,7 +96,7 @@ foreach (var html in m.Docs)
     </div>
     <div class="reg-bar"><div id="regBarFill"></div></div>
     <div class="reg-progress-foot">
-      <button type="button" class="bx" id="regCancel">Cancel loading</button>
+      <button type="button" class="reg-cancel" id="regCancel">Cancel loading</button>
       <span class="s">Back and Excel stay available.</span>
     </div>
   </div>
@@ -227,5 +197,6 @@ foreach (var html in m.Docs)
   })();
 })();
 </script>
+<script src="/static/js/paper.js"></script>
 </body>
 </html>

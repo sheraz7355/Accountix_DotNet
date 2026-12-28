@@ -5,9 +5,12 @@
 <div class="page-header">
     <h1>Apply for Leave</h1>
 </div>
-<div class="card" style="max-width:600px;">
+<div class="card form-sheet">
     <form method="POST">
-        <div class="form-group">
+    <section class="fs">
+      <header><h3>Leave request</h3><p>Goes to your manager for approval.</p></header>
+      <div class="fg">
+        <div class="form-group w12">
             <label>Leave Type</label>
             <select name="leave_type" class="form-control" required>
                 <option value="">Select type...</option>
@@ -17,24 +20,26 @@
                 }
             </select>
         </div>
-        <div class="form-row">
-            <div class="form-group">
-                <label>Start Date</label>
-                <input type="date" name="start_date" class="form-control" required>
-            </div>
-            <div class="form-group">
-                <label>End Date</label>
-                <input type="date" name="end_date" class="form-control" required>
-            </div>
+        <div class="form-group">
+            <label>Start Date</label>
+            <input type="date" name="start_date" class="form-control" required>
         </div>
         <div class="form-group">
+            <label>End Date</label>
+            <input type="date" name="end_date" class="form-control" required>
+        </div>
+        <div class="form-group w12">
+            <label><input type="checkbox" name="is_half_day"> Half Day</label>
+        </div>
+        <div class="form-group w12">
             <label>Reason</label>
             <textarea name="reason" class="form-control form-textarea" required placeholder="Reason for leave..."></textarea>
         </div>
-        <div class="form-group">
-            <label><input type="checkbox" name="is_half_day"> Half Day</label>
-        </div>
-        <button type="submit" class="btn btn-primary">Submit Request</button>
+      </div>
+    </section>
+    <div class="form-actions">
+<button type="submit" class="btn btn-primary">Submit Request</button>
         <a href="/leaves/" class="btn btn-secondary">Cancel</a>
-    </form>
+    </div>
+  </form>
 </div>

@@ -21,22 +21,19 @@
 
 [data-ui="v2"]{
   color-scheme:light;
-  /* Sampled from the reference design system, not invented: neutral ground
-     #F5F5F5, white surfaces and rail, #161616 ink, #898989 muted labels, and
-     ONE accent — a deep teal-green — carrying links, focus and the positive
-     state. The palette is deliberately almost monochrome; colour is a signal
-     here, not decoration, which is why pos and accent are the same family. */
-  --v2-ink:#161616; --v2-ink-2:#2E2E2E; --v2-body:#4A4A48;
-  --v2-muted:#7C7C7A; --v2-faint:#848482;
-  --v2-ground:#F5F5F5; --v2-surface:#FFFFFF; --v2-rail:#FFFFFF;
-  --v2-hover:#F0F0EF; --v2-sunk:#E9E9E7;
-  --v2-line:#E8E8E6; --v2-line-2:#DCDCDA;
-  --v2-accent:#2B7263; --v2-accent-ink:#275650; --v2-accent-soft:#E8F4F2;
-  --v2-pos:#2B7263; --v2-pos-bg:#E8F4F2;
-  --v2-neg:#B4453B; --v2-neg-bg:#FBECEA;
-  --v2-warn:#86794F; --v2-warn-bg:#F7F2E4;
-  --v2-shadow:0 1px 2px rgba(23,24,26,.04);
-  --v2-pop:0 4px 16px -4px rgba(23,24,26,.12), 0 1px 2px rgba(23,24,26,.05);
+  /* Ink on white, and one quiet green that means "chosen" or "opens something". Buttons are ink;
+     green, red and amber otherwise only ever mean money and status. */
+  --v2-ink:#17191A; --v2-ink-2:#2E3133; --v2-body:#45494C;
+  --v2-muted:#5F6468; --v2-faint:#6C7175;
+  --v2-ground:#F4F5F5; --v2-surface:#FFFFFF; --v2-rail:#FFFFFF;
+  --v2-hover:#F3F4F4; --v2-sunk:#EAECEC;
+  --v2-line:#E4E6E6; --v2-line-2:#D3D6D7;
+  --v2-accent:#1F6556; --v2-accent-ink:#174E43; --v2-accent-soft:#E6F1EE;
+  --v2-pos:#1F6B4F; --v2-pos-bg:#E6F2EC;
+  --v2-neg:#AF3D33; --v2-neg-bg:#FAECEA;
+  --v2-warn:#785C14; --v2-warn-bg:#F7F1DF;
+  --v2-shadow:0 1px 2px rgba(20,23,24,.05);
+  --v2-pop:0 18px 44px -14px rgba(20,23,24,.30), 0 2px 6px rgba(20,23,24,.06);
 }
 /* DARK: THE OS SIGNAL DECIDES, THE TOGGLE OVERRIDES IT.
    This was opt-in-only for the whole rollout, because prefers-color-scheme
@@ -59,38 +56,36 @@
    drift apart. Edit both, or edit neither. */
 [data-ui="v2"][data-theme="dark"]{
   color-scheme:dark;
-  /* The reference ships no dark mode, so these are the same hues re-stepped
-     for a dark surface rather than a second palette: the teal lightens enough
-     to clear 3:1 on #171717, the neutrals invert, and the ground stays a true
-     near-black so the white cards of light mode become the lifted surfaces. */
-  --v2-ink:#F0F0EF; --v2-ink-2:#D4D4D2; --v2-body:#A5A5A2;
-  --v2-muted:#82827F; --v2-faint:#74746F;
-  --v2-ground:#0E0E0E; --v2-surface:#171717; --v2-rail:#121212;
-  --v2-hover:#1D1D1D; --v2-sunk:#242424;
-  --v2-line:#242424; --v2-line-2:#2E2E2E;
-  --v2-accent:#6FB3A2; --v2-accent-ink:#8CC7B8; --v2-accent-soft:#16302B;
-  --v2-pos:#6FB3A2; --v2-pos-bg:#16302B;
-  --v2-neg:#E08579; --v2-neg-bg:#2C1613;
-  --v2-warn:#C4B075; --v2-warn-bg:#282316;
+  /* The same inks re-stepped for a dark surface: the green lightens
+     until its text is readable on --v2-surface, the neutrals invert. */
+  --v2-ink:#EEF0F0; --v2-ink-2:#D3D6D7; --v2-body:#B3B8BA;
+  --v2-muted:#959B9E; --v2-faint:#8B9194;
+  --v2-ground:#0E0F10; --v2-surface:#17191A; --v2-rail:#121314;
+  --v2-hover:#1F2223; --v2-sunk:#292C2E;
+  --v2-line:#262A2B; --v2-line-2:#383D3F;
+  --v2-accent:#74B8A6; --v2-accent-ink:#93CCBD; --v2-accent-soft:#17302A;
+  --v2-pos:#74C09A; --v2-pos-bg:#13301F;
+  --v2-neg:#E4877C; --v2-neg-bg:#341815;
+  --v2-warn:#D0B66C; --v2-warn-bg:#2B2413;
   --v2-shadow:0 1px 2px rgba(0,0,0,.5);
-  --v2-pop:0 8px 28px -8px rgba(0,0,0,.7), 0 1px 2px rgba(0,0,0,.5);
+  --v2-pop:0 18px 44px -10px rgba(0,0,0,.75), 0 0 0 1px rgba(255,255,255,.07);
 }
 @media (prefers-color-scheme:dark){
   /* Same specificity as the explicit toggle (0,2,0) and later in the file, so
      an OS preference beats nothing but loses to data-theme="light". */
   [data-ui="v2"]:not([data-theme="light"]){
     color-scheme:dark;
-    --v2-ink:#F0F0EF; --v2-ink-2:#D4D4D2; --v2-body:#A5A5A2;
-    --v2-muted:#82827F; --v2-faint:#74746F;
-    --v2-ground:#0E0E0E; --v2-surface:#171717; --v2-rail:#121212;
-    --v2-hover:#1D1D1D; --v2-sunk:#242424;
-    --v2-line:#242424; --v2-line-2:#2E2E2E;
-    --v2-accent:#6FB3A2; --v2-accent-ink:#8CC7B8; --v2-accent-soft:#16302B;
-    --v2-pos:#6FB3A2; --v2-pos-bg:#16302B;
-    --v2-neg:#E08579; --v2-neg-bg:#2C1613;
-    --v2-warn:#C4B075; --v2-warn-bg:#282316;
+    --v2-ink:#EEF0F0; --v2-ink-2:#D3D6D7; --v2-body:#B3B8BA;
+    --v2-muted:#959B9E; --v2-faint:#8B9194;
+    --v2-ground:#0E0F10; --v2-surface:#17191A; --v2-rail:#121314;
+    --v2-hover:#1F2223; --v2-sunk:#292C2E;
+    --v2-line:#262A2B; --v2-line-2:#383D3F;
+    --v2-accent:#74B8A6; --v2-accent-ink:#93CCBD; --v2-accent-soft:#17302A;
+    --v2-pos:#74C09A; --v2-pos-bg:#13301F;
+    --v2-neg:#E4877C; --v2-neg-bg:#341815;
+    --v2-warn:#D0B66C; --v2-warn-bg:#2B2413;
     --v2-shadow:0 1px 2px rgba(0,0,0,.5);
-    --v2-pop:0 8px 28px -8px rgba(0,0,0,.7), 0 1px 2px rgba(0,0,0,.5);
+    --v2-pop:0 18px 44px -10px rgba(0,0,0,.75), 0 0 0 1px rgba(255,255,255,.07);
   }
 }
 
@@ -138,8 +133,8 @@
      falling back to something. Declaring the full set here means a page can
      use the vocabulary without repeating it. */
   --surface-low:var(--v2-hover); --surface-variant:var(--v2-sunk);
-  --primary:var(--v2-ink); --primary-hover:var(--v2-ink-2);
-  --primary-light:var(--v2-sunk);
+  --primary:var(--v2-accent); --primary-hover:var(--v2-accent-ink);
+  --primary-light:var(--v2-accent-soft);
   --muted:var(--v2-body);
   --radius:8px; --radius-card:8px;
   --shadow-sm:none; --shadow:var(--v2-shadow); --shadow-lg:var(--v2-pop);
@@ -160,11 +155,10 @@
    role vocabulary (DESIGN.md §2), not app.css's, which is why they are a
    separate block from the invoicing bridge above.
 
-   `--primary` is deliberately NOT re-pointed here: the block above already
-   maps it to --v2-ink, which is what these pages use it for — structure, the
-   one filled button, the brand mark. Its companions follow that reading. */
+   `--primary` is not re-pointed here: the block above already maps it to the
+   carbon ink, the one filled button and the brand mark. */
 [data-ui="v2"]{
-  --primary-container:var(--v2-ink-2);
+  --primary-container:var(--v2-accent-ink);
   /* The label on a --primary fill. Both are tokens that invert together, so
      the pair stays legible in either theme; a literal #fff here would be
      white-on-near-white the moment the ink token lightened (§5). */
@@ -448,10 +442,10 @@
    --v2-ink is the light end and --v2-ground the dark one, so the fill inverts
    with the theme instead of staying a light slab. */
 [data-ui="v2"] .btn-s{
-  background:var(--v2-ink);color:var(--v2-ground);border-color:var(--v2-ink);box-shadow:none;
+  background:var(--v2-accent);color:var(--v2-ground);border-color:var(--v2-accent);box-shadow:none;
 }
 [data-ui="v2"] .btn-s:hover:not(:disabled){
-  background:var(--v2-ink-2);border-color:var(--v2-ink-2);box-shadow:none;
+  background:var(--v2-accent-ink);border-color:var(--v2-accent-ink);box-shadow:none;
 }
 [data-ui="v2"] .btn-d{
   background:var(--v2-surface);color:var(--v2-neg);border-color:var(--v2-line-2);
@@ -459,8 +453,8 @@
 [data-ui="v2"] .btn-d:hover:not(:disabled){
   background:var(--v2-neg-bg);border-color:var(--v2-neg);
 }
-[data-ui="v2"] .btn-primary{background:var(--v2-ink);color:var(--v2-ground);border-color:var(--v2-ink);}
-[data-ui="v2"] .btn-primary:hover{background:var(--v2-ink-2);border-color:var(--v2-ink-2);box-shadow:none;}
+[data-ui="v2"] .btn-primary{background:var(--v2-accent);color:var(--v2-ground);border-color:var(--v2-accent);}
+[data-ui="v2"] .btn-primary:hover{background:var(--v2-accent-ink);border-color:var(--v2-accent-ink);box-shadow:none;}
 [data-ui="v2"] .btn-secondary{background:var(--v2-surface);color:var(--v2-ink);border-color:var(--v2-line-2);}
 [data-ui="v2"] .btn-secondary:hover{background:var(--v2-hover);}
 /* The label on a filled button is --v2-ground, not #fff. Both fills are
@@ -581,15 +575,15 @@
   [data-ui="v2"][data-theme="dark"],
   [data-ui="v2"]:not([data-theme="light"]){
     color-scheme:light;
-    --v2-ink:#17181A; --v2-ink-2:#2C2F34; --v2-body:#2C2F34;
-    --v2-muted:#5B6068; --v2-faint:#8A8F98;
+    --v2-ink:#17191A; --v2-ink-2:#262A5C; --v2-body:#262A45;
+    --v2-muted:#565A75; --v2-faint:#7A7E98;
     --v2-ground:#FFFFFF; --v2-surface:#FFFFFF; --v2-rail:#FFFFFF;
     --v2-hover:#FFFFFF;
-    --v2-line:#D9DCE0; --v2-line-2:#C9CDD3; --v2-sunk:#F2F3F5;
-    --v2-accent:#275650; --v2-accent-ink:#275650; --v2-accent-soft:#E8F4F2;
-    --v2-pos:#275650; --v2-pos-bg:#E8F4F2;
-    --v2-neg:#B4453B; --v2-neg-bg:#FBECEA;
-    --v2-warn:#6E6340; --v2-warn-bg:#F7F2E4;
+    --v2-line:#D9DCE8; --v2-line-2:#C6CAD9; --v2-sunk:#F2F3F8;
+    --v2-accent:#174E43; --v2-accent-ink:#174E43; --v2-accent-soft:#ECEDFB;
+    --v2-pos:#0B6240; --v2-pos-bg:#E1F5EA;
+    --v2-neg:#A81F33; --v2-neg-bg:#FDE9EC;
+    --v2-warn:#6E4A06; --v2-warn-bg:#FFF3CF;
     --v2-shadow:none; --v2-pop:none;
   }
   [data-ui="v2"] .sidebar,[data-ui="v2"] .topbar{display:none!important;}

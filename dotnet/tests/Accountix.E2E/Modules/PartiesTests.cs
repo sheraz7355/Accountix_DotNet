@@ -37,7 +37,6 @@ public sealed class PartiesTests(FullApp app) : IClassFixture<FullApp>
     {
         string name = $"E2E {kind[..^1]} {Guid.NewGuid().ToString("N")[..6]}";
         await using var s = await app.SessionAsync(Viewport.Named(viewport), E2EEnv.SuperAdmin, E2EEnv.DefaultCompany, test: "party_" + kind);
-        s.AcceptDialogs = true;   // the list's Delete asks with confirm(), as in Python
         var p = s.Page;
         await s.GoAsync($"/inventory/{kind}/create");
         await p.Locator("input[name=name]").FillAsync(name);
@@ -57,8 +56,7 @@ public sealed class PartiesTests(FullApp app) : IClassFixture<FullApp>
         await Expect(p.Locator("tr", new() { HasTextString = name })).ToContainTextAsync("Karachi");
 
         // Delete (no documents yet): asked, then gone.
-        await Accounting.VoucherUi.SubmitAndWaitAsync(s, p.Locator("tr", new() { HasTextString = name }).Locator("form[action*='/delete/'] button"), $"/inventory/{kind}/");
-        Assert.Contains(s.Dialogs, d => d.StartsWith("confirm"));
+        await s.ConfirmedAsync(p.Locator("tr", new() { HasTextString = name }).Locator("form[action*='/delete/'] button"), name);
         using (var db = Db.For(E2EEnv.DefaultCompany))
             Assert.False(kind == "customers" ? db.Set<InvCustomer>().Any(c => c.Name == name) : db.Set<InvSupplier>().Any(c => c.Name == name));
         await s.AssertCleanAsync();

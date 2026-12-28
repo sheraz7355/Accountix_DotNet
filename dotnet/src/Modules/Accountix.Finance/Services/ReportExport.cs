@@ -20,9 +20,9 @@ public sealed partial class ReportExport(IHttpContextAccessor http, CompanyClock
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     // Palette: the screen's statement styling.
-    private const string Slate = "1E293B", SectionBg = "F1F5F9", SectionFg = "334155", TotalBg = "FAFAFA",
-        TotalRule = "94A3B8", ProfitBg = "EFF6FF", NegBg = "FEF2F2", NegFg = "B91C1C", Muted = "64748B", Rule = "E2E8F0",
-        CellRule = "CBD5E1";
+    private const string Ink = "161616", HeadBg = "ECECEA", SectionBg = "F5F5F3", SectionFg = "3A3A3C", TotalBg = "FAFAF9",
+        TotalRule = "8E8E93", ResultBg = "F5F5F3", NegBg = "FDF3F2", NegFg = "B3261E", Muted = "6B6B70", Rule = "E3E3E0",
+        CellRule = "D5D5D2";
 
     private const int SheetFirstRow = 5;
     private const string DateFmt = "dd-mmm-yyyy";
@@ -217,10 +217,10 @@ public sealed partial class ReportExport(IHttpContextAccessor http, CompanyClock
     {
         "section" => (new XlsxStream.Font(10, Bold: true, Color: SectionFg), SectionBg, grid),
         "total" => (new XlsxStream.Font(10, Bold: true, Color: "000000"), TotalBg, grid with { TopColor = TotalRule }),
-        "subtotal" => (new XlsxStream.Font(10, Bold: true, Color: negative ? NegFg : "000000"), negative ? NegBg : ProfitBg,
-                       grid with { Top = "medium", Bottom = "medium", TopColor = Slate, BottomColor = Slate }),
-        "grand" => (new XlsxStream.Font(10, Bold: true, Color: "FFFFFF"), Slate,
-                    new XlsxStream.Border(null, null, "medium", "double", TopColor: Slate, BottomColor: Slate)),
+        "subtotal" => (new XlsxStream.Font(10, Bold: true, Color: negative ? NegFg : "000000"), negative ? NegBg : ResultBg,
+                       grid with { Top = "thin", Bottom = "thin", TopColor = Ink, BottomColor = Ink }),
+        "grand" => (new XlsxStream.Font(10, Bold: true, Color: Ink), HeadBg,
+                    new XlsxStream.Border(null, null, "thin", "double", TopColor: Ink, BottomColor: Ink)),
         _ => (font, null, grid),
     };
 
@@ -261,7 +261,7 @@ public sealed partial class ReportExport(IHttpContextAccessor http, CompanyClock
         return max.Select(m => (double)Math.Min(Math.Max(m + 2, 8), 60)).ToArray();
     }
 
-    /// <summary>A sheet with the heading block (company / title / period / note) and the slate header row.</summary>
+    /// <summary>A sheet with the heading block (company / title / period / note) and the header row.</summary>
     private XlsxStream.Sheet HeadedSheet(XlsxStream x, string name, int ncols, double[] widths, int hdr, string title, string period,
                                          IEnumerable<string> filters, int? filterLast, bool landscape, string footerTitle,
                                          IReadOnlyList<string> headers, Action<XlsxStream.Rows> body)
@@ -270,12 +270,12 @@ public sealed partial class ReportExport(IHttpContextAccessor http, CompanyClock
         var heading = new (string Text, XlsxStream.Font Font)[]
         {
             (CompanyName, new(11, Bold: true, Color: SectionFg)),
-            (title, new(15, Bold: true, Color: Slate)),
+            (title, new(15, Bold: true, Color: Ink)),
             (period, new(10, Color: SectionFg)),
             (NoteLine(filters), new(8, Italic: true, Color: Muted)),
         };
-        var headingStyles = heading.Select(h => x.Style(new XlsxStream.Xf(h.Font, null, null, null, "center", "center"))).ToArray();
-        int headStyle = x.Style(new XlsxStream.Xf(new XlsxStream.Font(10, Bold: true, Color: "FFFFFF"), Slate,
+        var headingStyles = heading.Select(h => x.Style(new XlsxStream.Xf(h.Font, null, null, null, "left", "center"))).ToArray();
+        int headStyle = x.Style(new XlsxStream.Xf(new XlsxStream.Font(10, Bold: true, Color: Ink), HeadBg,
                                                   new XlsxStream.Border("thin", "thin", "thin", "thin"), null, "center", "center", Wrap: true));
         string footer = (CompanyName + (CompanyName.Length > 0 && footerTitle.Length > 0 ? " · " : "") + footerTitle).Replace("&", "&&");
         var sheet = new XlsxStream.Sheet
@@ -365,7 +365,7 @@ public sealed partial class ReportExport(IHttpContextAccessor http, CompanyClock
         var lines = new (string Text, bool Bold, double Size, string Color, bool Italic)[]
         {
             (CompanyName, true, 11, SectionFg, false),
-            (title, true, 15, Slate, false),
+            (title, true, 15, Ink, false),
             (period, false, 10, SectionFg, false),
             (NoteLine(filters), false, 8, Muted, true),
         };
@@ -379,7 +379,7 @@ public sealed partial class ReportExport(IHttpContextAccessor http, CompanyClock
             c.Style.Font.Italic = italic;
             c.Style.Font.FontSize = size;
             c.Style.Font.FontColor = XLColor.FromHtml("#" + color);
-            c.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            c.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
             c.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
         }
         ws.Row(2).Height = 22;
@@ -393,10 +393,10 @@ public sealed partial class ReportExport(IHttpContextAccessor http, CompanyClock
         {
             var c = ws.Cell(row, ci + 1);
             c.Value = headers[ci];
-            c.Style.Font.FontColor = XLColor.White;
+            c.Style.Font.FontColor = XLColor.FromHtml("#" + Ink);
             c.Style.Font.Bold = true;
             c.Style.Font.FontSize = 10;
-            c.Style.Fill.BackgroundColor = XLColor.FromHtml("#" + Slate);
+            c.Style.Fill.BackgroundColor = XLColor.FromHtml("#" + HeadBg);
             c.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
             c.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
             c.Style.Alignment.WrapText = true;
@@ -411,7 +411,7 @@ public sealed partial class ReportExport(IHttpContextAccessor http, CompanyClock
         if (kind is not ("section" or "total" or "subtotal" or "grand") || ncols < 1) return;
         var s = ws.Range(row, 1, row, ncols).Style;
         var thin = XLColor.FromHtml("#" + CellRule);
-        var slate = XLColor.FromHtml("#" + Slate);
+        var ink = XLColor.FromHtml("#" + Ink);
         switch (kind)
         {
             case "section":
@@ -430,24 +430,24 @@ public sealed partial class ReportExport(IHttpContextAccessor http, CompanyClock
                 s.Border.TopBorderColor = XLColor.FromHtml("#" + TotalRule);
                 break;
             case "subtotal":
-                s.Fill.BackgroundColor = XLColor.FromHtml("#" + (negative ? NegBg : ProfitBg));
+                s.Fill.BackgroundColor = XLColor.FromHtml("#" + (negative ? NegBg : ResultBg));
                 s.Font.Bold = true;
                 s.Font.FontSize = 10;
                 s.Font.FontColor = XLColor.FromHtml("#" + (negative ? NegFg : "000000"));
                 s.Border.LeftBorder = s.Border.RightBorder = XLBorderStyleValues.Thin;
                 s.Border.LeftBorderColor = s.Border.RightBorderColor = thin;
-                s.Border.TopBorder = s.Border.BottomBorder = XLBorderStyleValues.Medium;
-                s.Border.TopBorderColor = s.Border.BottomBorderColor = slate;
+                s.Border.TopBorder = s.Border.BottomBorder = XLBorderStyleValues.Thin;
+                s.Border.TopBorderColor = s.Border.BottomBorderColor = ink;
                 break;
             case "grand":
-                s.Fill.BackgroundColor = slate;
+                s.Fill.BackgroundColor = XLColor.FromHtml("#" + HeadBg);
                 s.Font.Bold = true;
                 s.Font.FontSize = 10;
-                s.Font.FontColor = XLColor.White;
+                s.Font.FontColor = XLColor.FromHtml("#" + Ink);
                 s.Border.LeftBorder = s.Border.RightBorder = XLBorderStyleValues.None;
-                s.Border.TopBorder = XLBorderStyleValues.Medium;
+                s.Border.TopBorder = XLBorderStyleValues.Thin;
                 s.Border.BottomBorder = XLBorderStyleValues.Double;
-                s.Border.TopBorderColor = s.Border.BottomBorderColor = slate;
+                s.Border.TopBorderColor = s.Border.BottomBorderColor = ink;
                 break;
         }
     }
@@ -507,10 +507,10 @@ public sealed partial class ReportExport(IHttpContextAccessor http, CompanyClock
     private static int? FindHeaderRow(IXLWorksheet ws)
     {
         int last = Math.Min(ws.LastRowUsed()?.RowNumber() ?? 0, 40);
-        var slate = XLColor.FromHtml("#" + Slate);
+        var head = XLColor.FromHtml("#" + HeadBg);
         for (int r = SheetFirstRow - 2; r <= last; r++)
             if (ws.Cell(r, 1).Style.Fill.PatternType == XLFillPatternValues.Solid
-                && ws.Cell(r, 1).Style.Fill.BackgroundColor == slate)
+                && ws.Cell(r, 1).Style.Fill.BackgroundColor == head)
                 return r;
         return null;
     }
@@ -615,6 +615,7 @@ public sealed partial class ReportExport(IHttpContextAccessor http, CompanyClock
         }
         return c switch
         {
+            DateTime dt when dt.TimeOfDay == TimeSpan.Zero || ci < t.Columns.Count && t.Columns[ci].Kind == ReportColumnKind.Date => dt.ToString("dd MMM yyyy", Inv),
             DateTime dt => dt.ToString("dd MMM yyyy HH:mm", Inv),
             DateOnly d => d.ToString("dd MMM yyyy", Inv),
             null => "",
@@ -626,21 +627,6 @@ public sealed partial class ReportExport(IHttpContextAccessor http, CompanyClock
     {
         PdfFonts.EnsureRegistered();
         int ncols = t.Columns.Count;
-        bool landscape = t.Landscape || ncols > 5;
-        string docTitle = AmpRe().Replace(t.Title, m => m.Value == "&amp;" ? "&" : m.Value);
-        using var pdf = new PdfTableWriter(landscape, docTitle, UserName.Length > 0 ? UserName : "Accountix ERP");
-        double pageWidthPt = pdf.ContentWidth;
-
-        if (CompanyName.Length > 0)
-            pdf.Heading(CompanyName, 11, bold: true, SectionFg);
-        pdf.Heading(t.Title.Replace("&amp;", "&"), 16, bold: true, Slate, after: 2);
-        if (!string.IsNullOrEmpty(t.Period))
-            pdf.Heading(t.Period, 9.5, bold: false, SectionFg);
-        var flt = FilterLines(t).Where(f => !string.IsNullOrEmpty(f)).ToList();
-        if (flt.Count > 0)
-            pdf.Heading(string.Join("  ·  ", flt), 7.5, bold: false, Muted);
-        pdf.Space(5 * 72 / 25.4 + 9.6);
-
         var kinds = t.Rows.Select(r => r.Style ?? "plain").ToList();
         var body = t.Rows.Select(r => Enumerable.Range(0, ncols).Select(ci => PdfText(ci < r.Cells.Count ? r.Cells[ci] : null, t, ci)).ToList()).ToList();
         for (int i = 0; i < body.Count; i++)
@@ -649,6 +635,38 @@ public sealed partial class ReportExport(IHttpContextAccessor http, CompanyClock
                 string label = body[i].FirstOrDefault(c => c.Trim().Length > 0) ?? "";
                 body[i] = [label, .. Enumerable.Repeat("", ncols - 1)];
             }
+        const double baseSize = 8, headSize = 8, padX = 4;
+        using var measure = new PdfFonts.Measurer();
+        var bold = kinds.Select((k, i) => t.BoldRows.Contains(i) || k is "total" or "subtotal" or "grand").ToList();
+        // Each distinct text is measured once per column (a ledger repeats dates, vouchers and blanks).
+        // A section's label runs across the row, so it says nothing about its column's width.
+        var bodyWidths = new double[ncols];
+        var wordWidths = new double[ncols];
+        for (int ci = 0; ci < ncols; ci++)
+        {
+            int col = ci;
+            bodyWidths[ci] = body.Select((r, i) => (Text: kinds[i] == "section" ? "" : r[col], Bold: bold[i])).Distinct()
+                .Select(x => measure.Width(x.Text, baseSize, x.Bold)).DefaultIfEmpty(0).Max() + (t.IndentColumn == ci ? 10 : 0);
+            wordWidths[ci] = t.Columns[ci].Header.Split(' ', '\n').Max(w => measure.Width(w, headSize, true));
+        }
+        // Long narrations wrap: past this a text column does not argue for more room.
+        const double longText = 170;
+        double natural = Enumerable.Range(0, ncols).Sum(ci => Math.Max(Math.Min(bodyWidths[ci], longText), wordWidths[ci]) + 2 * padX + 2);
+        // Upright whenever it reads well there; on its side when the columns need the width.
+        bool landscape = t.Landscape || natural > PdfTableWriter.PortraitWidth;
+        string docTitle = AmpRe().Replace(t.Title, m => m.Value == "&amp;" ? "&" : m.Value);
+        using var pdf = new PdfTableWriter(landscape, docTitle, UserName.Length > 0 ? UserName : "Accountix ERP");
+        double pageWidthPt = pdf.ContentWidth;
+
+        if (CompanyName.Length > 0)
+            pdf.Heading(CompanyName, 11, bold: true, SectionFg);
+        pdf.Heading(t.Title.Replace("&amp;", "&"), 16, bold: true, Ink, after: 2);
+        if (!string.IsNullOrEmpty(t.Period))
+            pdf.Heading(t.Period, 9.5, bold: false, SectionFg);
+        var flt = FilterLines(t).Where(f => !string.IsNullOrEmpty(f)).ToList();
+        if (flt.Count > 0)
+            pdf.Heading(string.Join("  ·  ", flt), 7.5, bold: false, Muted);
+        pdf.Space(5 * 72 / 25.4 + 9.6);
 
         // Numeric columns: every non-blank value looks like a figure.
         var numericCols = new HashSet<int>();
@@ -665,56 +683,47 @@ public sealed partial class ReportExport(IHttpContextAccessor http, CompanyClock
             if (ok && seen) numericCols.Add(ci);
         }
 
-        // Column widths from the widest text, headings wrapping between words before the type shrinks.
-        double baseFont = 8, headFont = 9, padX = 4;
-        var widths = new double[ncols];
-        using var measure = new PdfFonts.Measurer();
-        // Each distinct text is measured once per column (a ledger repeats dates, vouchers and blanks).
-        var bodyWidths = new double[ncols];
-        for (int ci = 0; ci < ncols; ci++)
+        // Every column gets what its text needs; the long texts take what is left, and wrap.
+        double baseFont = baseSize, headFont = headSize;
+        var widths = Enumerable.Range(0, ncols).Select(ci => Math.Max(bodyWidths[ci], wordWidths[ci]) + 2 * padX + 2).ToArray();
+        double over = widths.Sum() - pageWidthPt;
+        if (over > 0)
         {
-            int col = ci;
-            bodyWidths[ci] = body.Count == 0 ? 0 : body.Select(r => r[col]).Distinct().Max(x => measure.Width(x, baseFont, false));
-        }
-        for (int ci = 0; ci < ncols; ci++)
-        {
-            double bodyW = bodyWidths[ci];
-            double headW = measure.Width(t.Columns[ci].Header.Split('\n').OrderByDescending(s => s.Length).First(), headFont, true);
-            widths[ci] = Math.Max(bodyW, headW) + 2 * padX + 2;
-        }
-        if (widths.Sum() > pageWidthPt)
-            for (int ci = 0; ci < ncols; ci++)
+            var longCols = Enumerable.Range(0, ncols).Where(i => widths[i] > 90 && !numericCols.Contains(i)).ToList();
+            double spare = longCols.Sum(i => widths[i] - 90);
+            if (spare > 0)
             {
-                double bodyW = bodyWidths[ci];
-                double headW = t.Columns[ci].Header.Split(' ', '\n').Max(w => measure.Width(w, headFont, true));
-                widths[ci] = Math.Max(bodyW, headW) + 2 * padX + 2;
+                double cut = Math.Min(over, spare);
+                foreach (int i in longCols) widths[i] -= cut * (widths[i] - 90) / spare;
             }
+        }
         double total = widths.Sum();
-        if (total > pageWidthPt)
+        if (total > pageWidthPt + 0.5)
         {
             double scale = pageWidthPt / total;
-            baseFont = Math.Max(5.5, baseFont * scale);
-            headFont = Math.Max(6.0, baseFont + 1);
+            baseFont = Math.Max(5.5, baseSize * scale);
+            headFont = Math.Max(5.5, headSize * scale);
             for (int ci = 0; ci < ncols; ci++) widths[ci] *= scale;
         }
-        else if (total < pageWidthPt * 0.75 && ncols > 1)
+        else if (total < pageWidthPt)
         {
-            var textCols = Enumerable.Range(0, ncols).Where(i => !numericCols.Contains(i)).ToList();
-            if (textCols.Count == 0) textCols = Enumerable.Range(0, ncols).ToList();
-            double extra = (pageWidthPt * 0.92 - total) / textCols.Count;
-            foreach (int i in textCols) widths[i] += extra;
+            // The table always runs margin to margin: text columns share the slack by their size.
+            var share = Enumerable.Range(0, ncols).Where(i => !numericCols.Contains(i)).ToList();
+            if (share.Count == 0) share = Enumerable.Range(0, ncols).ToList();
+            double sum = share.Sum(i => widths[i]);
+            foreach (int i in share) widths[i] += (pageWidthPt - total) * widths[i] / sum;
         }
 
         pdf.Table(t.Columns.Select(c => c.Header).ToList(), body, kinds, widths, baseFont, headFont, padX, numericCols,
-                  t.MonoColumn, t.IndentColumn, t.BoldRows, (kind, ri, cells) => kind switch
+                  t.IndentColumn, t.BoldRows, (kind, ri, cells) => kind switch
                   {
                       "spacer" => new PdfTableWriter.Style(null, false, "000000", null, null),
                       "section" => new PdfTableWriter.Style(SectionBg, true, SectionFg, (0.5, CellRule), null),
                       "total" => new PdfTableWriter.Style(TotalBg, true, "000000", (0.6, TotalRule), null),
                       "subtotal" when cells.Any(c => c.StartsWith('(')) =>
-                          new PdfTableWriter.Style(NegBg, true, NegFg, (1.0, Slate), (1.0, Slate)),
-                      "subtotal" => new PdfTableWriter.Style(ProfitBg, true, "000000", (1.0, Slate), (1.0, Slate)),
-                      "grand" => new PdfTableWriter.Style(Slate, true, "FFFFFF", null, null),
+                          new PdfTableWriter.Style(NegBg, true, NegFg, (1.0, Ink), (1.0, Ink)),
+                      "subtotal" => new PdfTableWriter.Style(ResultBg, true, "000000", (1.0, Ink), (1.0, Ink)),
+                      "grand" => new PdfTableWriter.Style(HeadBg, true, Ink, (1.0, Ink), (1.4, Ink)),
                       _ => new PdfTableWriter.Style(null, false, "000000", null, (0.4, Rule)),
                   });
         if (t.Rows.Count == 0)

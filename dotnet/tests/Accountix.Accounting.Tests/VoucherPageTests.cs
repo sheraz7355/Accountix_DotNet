@@ -246,6 +246,7 @@ public class VoucherListingTests
         string list = await (await c.GetAsync("/accounting/vouchers/list?filter_mode=custom&from=2026-05-01&to=2026-05-31")).Content.ReadAsStringAsync();
         Assert.Contains($"href=\"/accounting/vouchers/{id}\"", list);
         Assert.Contains("voucher-status-approved", list);
+        Assert.Contains("480.00", list);   // the voucher's value, once, from its lines
 
         var preview = await c.GetAsync($"/accounting/vouchers/{id}/preview");
         string p = await preview.Content.ReadAsStringAsync();

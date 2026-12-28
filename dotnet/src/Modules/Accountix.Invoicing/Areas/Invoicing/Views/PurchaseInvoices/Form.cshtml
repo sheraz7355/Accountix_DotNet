@@ -35,7 +35,7 @@
   --border:var(--v2-line-2,#ddd9d1); --border-soft:var(--v2-line,#e8e5df);
   --surface-low:var(--v2-hover,#f1efea); --surface-variant:var(--v2-sunk,#ebe8e2);
   --text:var(--v2-ink,#1a1917); --muted:var(--v2-body,#57544e); --light:var(--v2-faint,#ada79d);
-  --primary:var(--v2-ink,#1a1917); --primary-hover:var(--v2-ink-2,#33312d);
+  --primary:var(--v2-accent,#3236c4); --primary-hover:var(--v2-accent-ink,#25289a);
   --primary-light:var(--v2-sunk,#ebe8e2);
   --accent:var(--v2-accent,#2563eb); --accent-light:var(--v2-accent-soft,#eff4fe);
   --danger:var(--v2-neg,#c0392b); --danger-light:var(--v2-neg-bg,#fdecea);
@@ -442,72 +442,8 @@ body{background:var(--bg);font-family:Inter,-apple-system,BlinkMacSystemFont,'Se
 .order-amnt{font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
 .order-items-preview{font-size:11px;color:var(--muted);margin-top:4px}
 
-/* ---------- new-invoice source gate (shared by sales + purchase) ---------- */
-.gate-o{position:fixed;inset:0;background:rgba(9,11,13,.46);backdrop-filter:blur(4px);z-index:3000;display:none;align-items:center;justify-content:center;padding:24px}
-.gate-o.show{display:flex}
-.gate-b{background:var(--card);border-radius:14px;border:1px solid var(--border-soft);box-shadow:var(--shadow-lg);width:100%;max-width:680px;overflow:hidden;animation:modalIn .2s ease;display:flex;flex-direction:column;max-height:min(92vh,860px)}
-.gate-h{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:22px 26px 16px;border-bottom:1px solid var(--border-soft);background:transparent}
-.gate-eyebrow{font-size:10.5px;font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:var(--light);margin-bottom:6px}
-.gate-t{font-size:22px;font-weight:800;color:var(--text);letter-spacing:-.015em;line-height:1.2}
-.gate-s{font-size:13px;color:var(--muted);margin-top:5px;max-width:46ch;line-height:1.55}
-.gate-x{flex:none;width:36px;height:36px;border-radius:10px;border:none;background:transparent;color:var(--muted);font-size:24px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit;transition:all .15s}
-.gate-x:hover{background:var(--bg-top);color:var(--text)}
-.gate-x:focus-visible{outline:2px solid var(--text);outline-offset:2px}
-.gate-body{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:22px 28px 24px;overflow-y:auto}
-.gate-opt{position:relative;display:flex;flex-direction:column;gap:13px;text-align:left;padding:16px 16px 18px;background:var(--card);border:1.5px solid var(--border);border-radius:16px;cursor:pointer;font-family:inherit;transition:border-color .15s,box-shadow .15s,transform .15s,background .15s;box-shadow:var(--shadow-sm)}
-.gate-opt:hover{border-color:var(--border);transform:translateY(-1px)}
-.gate-opt:has(.gate-radio:checked){border-color:var(--text);background:var(--bg-top);box-shadow:0 0 0 3px var(--primary-light)}
-.gate-opt:has(.gate-radio:focus-visible){outline:2px solid var(--text);outline-offset:2px}
-.gate-radio{position:absolute;opacity:0;width:1px;height:1px;margin:0}
-.gate-pv{height:96px;border-radius:11px;border:1px dashed var(--border);background:var(--bg-top);display:flex;flex-direction:column;gap:6px;padding:12px;position:relative;overflow:hidden}
-.gate-pv-blank .pv-head{display:flex;gap:4px;margin-bottom:2px}
-.gate-pv-blank .pv-head i{width:7px;height:7px;border-radius:50%;background:var(--primary-light)}
-.gate-pv-blank .pv-head i:first-child{background:var(--accent)}
-.gate-pv .pv-line{height:7px;border-radius:4px;background:var(--primary-light);width:88%}
-.gate-pv .pv-line:nth-child(3){width:64%}
-.gate-pv .pv-add{position:absolute;left:12px;bottom:10px;font-size:12px;font-weight:700;color:var(--muted);border:1px dashed var(--border);border-radius:7px;padding:1px 8px;line-height:1.5}
-.gate-pv-blank .pv-tot{display:flex;gap:8px;margin-top:auto;justify-content:flex-end}
-.gate-pv-blank .pv-tot i{height:8px;border-radius:4px;background:var(--primary-light);width:34%}
-.gate-pv-blank .pv-tot i:last-child{width:22%;background:var(--accent-light)}
-.gate-pv-orders{gap:8px;justify-content:center}
-.pv-ord{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border-soft);border-radius:9px;padding:6px 9px}
-.pv-chk{flex:none;width:14px;height:14px;border-radius:4px;background:var(--success-light);display:flex;align-items:center;justify-content:center;font-size:10px;line-height:1;color:var(--success);border:1px solid var(--success)}
-.pv-ord span{height:6px;border-radius:3px;background:var(--primary-light);flex:1}
-.pv-ord b{margin-left:auto;font-size:7.5px;font-weight:800;letter-spacing:.06em;color:var(--success);background:var(--success-light);border:1px solid var(--success);border-radius:999px;padding:2px 6px;flex:none}
-.pv-more{text-align:center;font-size:10px;color:var(--light);letter-spacing:.14em}
-.gate-ic{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;line-height:1;flex:none}
-.gate-opt:first-child .gate-ic{background:var(--accent-light);color:var(--accent)}
-.gate-opt:last-child .gate-ic{background:var(--success-light);color:var(--success)}
-.gate-tx{flex:1;min-width:0}
-.gate-n{font-size:15px;font-weight:800;color:var(--text);display:block}
-.gate-d{font-size:12px;color:var(--muted);line-height:1.6;display:block;margin-top:4px}
-.gate-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.gate-chip{font-size:10px;font-weight:700;color:var(--muted);background:var(--bg-top);border:1px solid var(--border);border-radius:999px;padding:3px 9px;letter-spacing:.02em}
-.gate-opt:has(.gate-radio:checked) .gate-chip{color:var(--text);background:var(--primary-light);border-color:var(--border)}
-.gate-ck{position:absolute;top:14px;right:14px;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--border);background:var(--card);transition:all .15s;flex:none}
-.gate-opt:has(.gate-radio:checked) .gate-ck{border-color:var(--accent);background:var(--accent)}
-.gate-ck:after{content:'';position:absolute;left:6.5px;top:3px;width:5px;height:9px;border:solid var(--card);border-width:0 2px 2px 0;transform:rotate(45deg)}
-.gate-foot{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:16px 28px;border-top:1px solid var(--border-soft);background:var(--bg-top)}
-.gate-hint{font-size:11.5px;color:var(--muted);line-height:1.5;margin-right:auto;padding-right:10px}
-.gate-hint b{color:var(--muted);font-weight:600}
-.gate-o .btn{min-height:40px;padding:0 20px;font-size:13.5px;font-weight:700;border-radius:10px}
-#gateContinue{min-width:132px}
-@@media(max-width:640px){
-  .gate-o{padding:10px;align-items:flex-end}
-  .gate-b{max-height:94dvh;border-radius:18px 18px 14px 14px}
-  .gate-h{padding:18px 20px 14px}
-  .gate-t{font-size:19px}
-  .gate-body{grid-template-columns:1fr;gap:12px;padding:16px 20px 18px}
-  .gate-pv{height:82px}
-  .gate-foot{padding:12px 20px calc(12px + env(safe-area-inset-bottom));flex-wrap:wrap}
-  .gate-hint{width:100%;padding-right:0}
-  .gate-opt{padding:14px}
-  .gate-ck{width:22px;height:22px;top:12px;right:12px}
-}
-
 /* ---------- print helpers ---------- */
 .print-template-text{display:none}
-.rendered-template{display:none}
 
 /* ---------- responsive ---------- */
 @@media(max-width:900px){.chg-shell{grid-template-columns:1fr}.chg-aside{display:none}}
@@ -550,9 +486,6 @@ body{background:var(--bg);font-family:Inter,-apple-system,BlinkMacSystemFont,'Se
 
 /* ---------- print ---------- */
 @@media print{
-.rendered-template{display:block}
-.no-template-print{display:none}
-.rendered-template .print-template-text{display:block;margin-top:12px;padding:10px 12px;border-top:1px solid var(--border);font-size:9.5px;line-height:1.5}
 @@page{margin:14mm}
 .side-panel,.sp-overlay,.sidebar,.topbar,.ab,.ga,.toast-c,.ac-dd,.btn,.ra,.modal-o,.tb-w::after,.vtype-pills,.sli,.pills,.app-flash-wrap{display:none!important}
 .wrap{padding:0;max-width:none}
@@ -584,10 +517,7 @@ body{background:var(--card);font-size:10px}
 <partial name="_GlEntryButton" model='new GlEntryButton("PI", Model.Invoice?.Id, "#invoiceId")' />
 <div class="wrap@(Model.IsApproved ? " is-locked" : "")" id="docWrap">
   <partial name="_PrintHeader" model="@printTitle" />
-  @{if (!string.IsNullOrEmpty(Model.RenderedTemplate)) {<text>
-  <div class="rendered-template">@(Html.Raw(Model.RenderedTemplate))</div>
-  </text>}}
-  <div class="@(!string.IsNullOrEmpty(Model.RenderedTemplate) ? "no-template-print" : "")">
+  <div>
   <div class="toast-c" id="toastContainer"></div>
   <div class="sp-overlay" id="spOverlay" onclick="closeSidePanel()"></div>
   <input type="hidden" id="invoiceId" value="@(inv?.Id.ToString() ?? "")">
@@ -595,7 +525,7 @@ body{background:var(--card);font-size:10px}
   
 
   @{if (Model.IsApproved) {<text>
-  <div class="ap-b"><span class="ap-t">&#128274; Approved and locked</span><span>Posted to the ledger@{if (inv!.ApprovedByNavigation != null) {<text> by @(inv!.ApprovedByNavigation!.FullName)</text>}}@{if (inv!.ApprovedAt != null) {<text> on @(inv!.ApprovedAt!.Value.ToString("dd MMM yyyy, HH:mm", Inv))</text>}}. Unapprove from <b>More</b> to make changes.</span></div>
+  <div class="ap-b"><span class="ap-t">Approved and locked</span><span>Posted to the ledger@{if (inv!.ApprovedByNavigation != null) {<text> by @(inv!.ApprovedByNavigation!.FullName)</text>}}@{if (inv!.ApprovedAt != null) {<text> on @(inv!.ApprovedAt!.Value.ToString("dd MMM yyyy, HH:mm", Inv))</text>}}. Unapprove from <b>More</b> to make changes.</span></div>
   </text>}}
 
   <!-- PAGE HEADER (template: title + "PI-… • Draft" left, actions right) -->
@@ -614,13 +544,15 @@ body{background:var(--card);font-size:10px}
        party + document + dates + label on one labelled row, delivery as a
        fold-out. Every id is kept; the save path, autocomplete pickers and
        label sync all address them. -->
+  <div class="sheet">
   <div class="hdr-strip">
     <section class="fsec">
       <div class="fsec-h">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
         <span>Supplier details</span>
       </div>
-      <div class="frow frow-5 frow-4w">
+      <div class="doc-top">
+      <div class="doc-party">
         <div class="ffield ac-wrap">
           <label class="lbl" for="supplierSearch">Supplier <span class="req" aria-hidden="true">*</span></label>
           <input type="text" class="inp inp-sm" id="supplierSearch" placeholder="Search or press Space..." value="@(inv?.Supplier?.Name ?? "")" autocomplete="off" @(Dis())>
@@ -630,21 +562,8 @@ body{background:var(--card);font-size:10px}
         <!-- One document, one number — see assign_number() in the route. It is
              the page title now; the field stays for the save payload. -->
         <input type="hidden" id="invVoucher" value="@(inv?.VoucherNumber ?? "(auto)")">
-        <div class="ffield"><label class="lbl" for="invDate">Invoice date</label>
-          <input type="date" class="inp inp-sm" id="invDate" value="@((inv?.InvoiceDate ?? inv?.CreatedAt)?.ToString("yyyy-MM-dd", Inv) ?? "")" @(Dis())></div>
-        <div class="ffield"><label class="lbl" for="invTime">Time</label>
-          <input type="time" class="inp inp-sm" id="invTime" value="@(inv?.CreatedAt?.ToString("HH:mm", Inv) ?? "")" @(Dis())></div>
-        <div class="ffield"><label class="lbl" for="invLabelSearch" title="Tags the whole invoice for P&amp;L by label">Project label</label>
-          <select id="invLabel" class="inp inp-sm" @(Dis()) style="display:none" aria-hidden="true">
-            <option value="">&mdash; None &mdash;</option>
-            @{foreach (var l in Model.ProjectLabels) {<text>
-            <!option value="@(l.Id)" @(inv?.LabelId == l.Id ? "selected" : "")>@(l.Name)</!option>
-            </text>}}
-          </select>
-          <input type="text" id="invLabelSearch" class="inp inp-sm" placeholder="None" autocomplete="off" @(Dis())></div>
-      </div>
       @{if (Model.PartyMode == "all") {<text>
-      <div class="frow frow-1" style="margin-top:12px;">
+      <div class="doc-post">
         <div class="ffield ac-wrap">
           <label class="lbl" for="partyAccountSearch">Post to ledger account <span style="font-weight:400;text-transform:none;color:var(--light);">(optional &mdash; overrides the supplier account)</span></label>
           <input type="text" class="inp inp-sm" id="partyAccountSearch" placeholder="Search any ledger account..." autocomplete="off" @(Dis())>
@@ -663,29 +582,24 @@ body{background:var(--card);font-size:10px}
         <div class="fld-sub" id="suppTax"></div>
       </div>
       <textarea id="billingAddress" style="display:none;" readonly>@(inv?.Supplier != null ? S(inv.Supplier.Address) : "")</textarea>
+          </div>
+      <div class="cells">
+        <div class="ffield"><label class="lbl" for="invDate">Invoice date</label>
+          <input type="date" class="inp inp-sm" id="invDate" value="@((inv?.InvoiceDate ?? inv?.CreatedAt)?.ToString("yyyy-MM-dd", Inv) ?? "")" @(Dis())></div>
+        <div class="ffield"><label class="lbl" for="invTime">Time</label>
+          <input type="time" class="inp inp-sm" id="invTime" value="@(inv?.CreatedAt?.ToString("HH:mm", Inv) ?? "")" @(Dis())></div>
+        <div class="ffield"><label class="lbl" for="invLabelSearch" title="Tags the whole invoice for P&amp;L by label">Project label</label>
+          <select id="invLabel" class="inp inp-sm" @(Dis()) style="display:none" aria-hidden="true">
+            <option value="">&mdash; None &mdash;</option>
+            @{foreach (var l in Model.ProjectLabels) {<text>
+            <!option value="@(l.Id)" @(inv?.LabelId == l.Id ? "selected" : "")>@(l.Name)</!option>
+            </text>}}
+          </select>
+          <input type="text" id="invLabelSearch" class="inp inp-sm" placeholder="None" autocomplete="off" @(Dis())></div>
+      </div>
+      </div>
     </section>
 
-    <!-- Delivery is optional document data, so it folds to a single strip
-         rather than holding a third of the page open. A saved invoice that
-         carries driver data re-opens itself on load (__logisticsAutoExpand). -->
-    <section class="fsec collapsed" id="logisticsCard">
-      <div class="fsec-h fold" id="logisticsToggle" title="Show / hide delivery details">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><rect x="1" y="6" width="14" height="10" rx="1.6"/><path d="M15 9h4l3 3v4h-7z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg>
-        <span>Delivery details</span>
-        <span class="fsec-aside">Driver, vehicle &mdash; optional</span>
-        <span class="chev">&#9662;</span>
-      </div>
-      <div class="fsec-b">
-        <div class="frow frow-3">
-          <div class="ffield"><label class="lbl" for="driverName">Driver name</label>
-            <input type="text" class="inp inp-sm" id="driverName" value="@(inv != null ? S(inv.DriverName) : "")" @(Dis())></div>
-          <div class="ffield"><label class="lbl" for="driverContact">Phone</label>
-            <input type="text" class="inp inp-sm" id="driverContact" value="@(inv != null ? S(inv.DriverContact) : "")" @(Dis())></div>
-          <div class="ffield"><label class="lbl" for="vehicleNumber">Vehicle number</label>
-            <input type="text" class="inp inp-sm" id="vehicleNumber" value="@(inv != null ? S(inv.VehicleNumber) : "")" @(Dis())></div>
-        </div>
-      </div>
-    </section>
   </div>
 
   <div class="doc-body">
@@ -693,7 +607,10 @@ body{background:var(--card);font-size:10px}
   <!-- LINE ITEMS: the card owns its toolbar and grid (DESIGN.md §3). -->
   <div class="card">
     <div class="card-h">
-      <span class="grid-title">Line items</span>
+      <div class="doc-tabs" role="tablist" aria-label="Parts of the invoice">
+        <button type="button" role="tab" id="linesTab" aria-selected="true" aria-controls="linesPart">Items</button>
+        <button type="button" role="tab" id="logisticsToggle" aria-selected="false" aria-controls="logisticsCard">Delivery</button>
+      </div>
       <div class="modes-row">
         <span class="modes-lbl">Active modes</span>
         <div class="chips" id="modeChips"></div>
@@ -708,7 +625,20 @@ body{background:var(--card);font-size:10px}
              the grid header states the active modes read-only (Figure 3). -->
       </div>
     </div>
-    <div style="padding:0;">
+    <!-- Delivery is optional document data: its own tab beside the lines, marked when it holds something. -->
+    <section class="doc-delivery collapsed" id="logisticsCard" role="tabpanel" aria-labelledby="logisticsToggle">
+      <div class="fsec-b">
+        <div class="frow frow-3">
+          <div class="ffield"><label class="lbl" for="driverName">Driver name</label>
+            <input type="text" class="inp inp-sm" id="driverName" value="@(inv != null ? S(inv.DriverName) : "")" @(Dis())></div>
+          <div class="ffield"><label class="lbl" for="driverContact">Phone</label>
+            <input type="text" class="inp inp-sm" id="driverContact" value="@(inv != null ? S(inv.DriverContact) : "")" @(Dis())></div>
+          <div class="ffield"><label class="lbl" for="vehicleNumber">Vehicle number</label>
+            <input type="text" class="inp inp-sm" id="vehicleNumber" value="@(inv != null ? S(inv.VehicleNumber) : "")" @(Dis())></div>
+        </div>
+      </div>
+    </section>
+    <div id="linesPart" role="tabpanel" aria-labelledby="linesTab" style="padding:0;">
       <div class="tb-w" style="border:none;border-radius:0;">
         <table class="tb" id="itemsTable">
           <thead>
@@ -755,8 +685,8 @@ body{background:var(--card);font-size:10px}
       </div>
       <div class="ga">
         @{if (Model.Editable) {<text>
-        <button type="button" class="bsm" id="addLineBtn">+ Add lines</button>
-        <button type="button" class="bsm bsm-d" id="clearAllBtn">&#10005; Clear all lines</button>
+        <button type="button" class="bsm" id="addLineBtn">+ Add a line</button>
+        <button type="button" class="bsm bsm-d" id="clearAllBtn">Clear all lines</button>
         </text>}}
         <span style="flex:1;"></span>
         <span class="ga-hint">Space opens the list &middot; Enter moves to the next cell &middot; Ctrl+S saves</span>
@@ -815,6 +745,7 @@ body{background:var(--card);font-size:10px}
     </div></div>
   </aside>
   </div><!-- /doc-body -->
+  </div><!-- /sheet -->
 
     <!-- ACTION BAR -->
     <div class="ab" data-state="@(Model.IsApproved ? "approved" : (inv != null ? "draft" : "new"))"></div>
@@ -866,64 +797,6 @@ body{background:var(--card);font-size:10px}
     </aside>
   </div>
 </div>
-
-<!-- ORDER SOURCING GATE — the source is decided BEFORE the form, not inside it.
-     A new invoice opens on this gate; the form behind it is inert until one of
-     the two options is taken. Reopening a saved invoice never sees it: that
-     answer is already recorded in whether the lines carry an order link. -->
-@{if (Model.Editable && inv == null && Model.ShowSourceGate) {<text>
-<div class="gate-o show" id="sourceGate">
-  <div class="gate-b" role="dialog" aria-modal="true" aria-labelledby="gateTitle" aria-describedby="gateSub">
-    <div class="gate-h">
-      <div>
-        <div class="gate-eyebrow">New Purchase Invoice</div>
-        <div class="gate-t" id="gateTitle">How do you want to start?</div>
-        <div class="gate-s" id="gateSub">The lines come from one place &mdash; typed here from scratch, or copied from approved orders.</div>
-      </div>
-      <button type="button" class="gate-x" id="gateClose" title="Start a blank invoice" aria-label="Start a blank invoice">&times;</button>
-    </div>
-    <div class="gate-body" role="radiogroup" aria-label="Invoice line source">
-      <label class="gate-opt" id="gateBlank">
-        <input type="radio" name="srcChoice" value="blank" class="gate-radio" checked autofocus>
-        <span class="gate-ck" aria-hidden="true"></span>
-        <span class="gate-pv gate-pv-blank" aria-hidden="true">
-          <span class="pv-head"><i></i><i></i><i></i></span>
-          <span class="pv-line"></span>
-          <span class="pv-line"></span>
-          <span class="pv-add">+ Add line</span>
-          <span class="pv-tot"><i></i><i></i></span>
-        </span>
-        <span class="gate-ic">&#9998;</span>
-        <span class="gate-tx">
-          <span class="gate-n">Blank invoice</span>
-          <span class="gate-d">Every line typed by hand. No order link, and the Order ref column stays hidden.</span>
-          <span class="gate-chips"><span class="gate-chip">Start typing right away</span></span>
-        </span>
-      </label>
-      <label class="gate-opt" id="gateOrders">
-        <input type="radio" name="srcChoice" value="orders" class="gate-radio">
-        <span class="gate-ck" aria-hidden="true"></span>
-        <span class="gate-pv gate-pv-orders" aria-hidden="true">
-          <span class="pv-ord"><i class="pv-chk">&#10003;</i><span></span><b>OPEN</b></span>
-          <span class="pv-ord"><i class="pv-chk">&#10003;</i><span></span><b>OPEN</b></span>
-          <span class="pv-more">&middot;&nbsp;&middot;&nbsp;&middot;</span>
-        </span>
-        <span class="gate-ic">&#10515;</span>
-        <span class="gate-tx">
-          <span class="gate-n">Load from purchase orders</span>
-          <span class="gate-d">Pick one or more approved orders &mdash; lines, rates, discounts, freight and tax settings copy in.</span>
-          <span class="gate-chips"><span class="gate-chip">Order refs attached</span><span class="gate-chip">Taxes &amp; discounts copied</span></span>
-        </span>
-      </label>
-    </div>
-    <div class="gate-foot">
-      <span class="gate-hint">You can also import later &mdash; <b>From Orders</b> stays in the toolbar.</span>
-      <button type="button" class="btn btn-o" id="gateCancel" title="Start a blank invoice">Cancel</button>
-      <button type="button" class="btn btn-p" id="gateContinue">Continue &rarr;</button>
-    </div>
-  </div>
-</div>
-</text>}}
 
 <!-- ORDER SOURCING MODAL -->
 <div class="modal-o" id="orderModal">
@@ -1119,7 +992,8 @@ var si=document.getElementById('supplierSearch'),sd=document.getElementById('sup
 function rSup(l){sl=l;shl=-1;if(!l||!l.length){sd.classList.remove('show');return}sd.innerHTML=l.map(function(s,i){return'<div class="ac-it" data-index="'+i+'" data-id="'+s.id+'" data-name="'+s.name.replace(/'/g,"\\'")+'" data-addr="'+(s.address||'').replace(/'/g,"\\'")+'"><span class="ac-n">'+s.name+'</span><span class="ac-s">'+(s.city||'')+' '+(s.phone||'')+'</span></div>'}).join('');sd.classList.add('show')}
 si.addEventListener('keydown',async function(e){if(!editable)return;if(e.key===' '){e.preventDefault();rSup(await loadSuppliers(''));return}if(e.key==='ArrowDown'){e.preventDefault();shl=Math.min(shl+1,sl.length-1);hSup();return}if(e.key==='ArrowUp'){e.preventDefault();shl=Math.max(shl-1,0);hSup();return}if(e.key==='Enter'&&sd.classList.contains('show')&&shl>=0){sSup(shl);return}if(e.key==='Escape'){sd.classList.remove('show');return}})
 si.addEventListener('input',async function(){if(!editable)return;var q=this.value.trim();if(!q.length){sd.classList.remove('show');return}rSup(await loadSuppliers(q))})
-si.addEventListener('blur',function(){setTimeout(function(){sd.classList.remove('show')},200)})
+// Back in the box before the timer ends: the list stays.
+si.addEventListener('blur',function(){setTimeout(function(){if(document.activeElement!==si)sd.classList.remove('show')},200)})
 function hSup(){sd.querySelectorAll('.ac-it').forEach(function(e,i){e.classList.toggle('hl',i===shl)})}
 function sSup(i){var t=sl[i];if(!t)return;sid.value=t.id;si.value=t.name;sd.classList.remove('show');if(sa&&t.address)sa.value=t.address;showSuppDetails(t)}
 // Confirm the chosen supplier right under the search that chose it.
@@ -1143,22 +1017,6 @@ function showSuppDetails(c){
   var n=document.getElementById('supplierSearch'),a=document.getElementById('billingAddress');
   if(n&&n.value)showSuppDetails({name:n.value,address:a?a.value:'',tax_id:''});
 })();
-// Collapse manager for the Delivery section, mirroring the sales form: the
-// header row folds/unfolds the body, and a saved document that carries
-// delivery data re-opens itself so an approved invoice never hides its own
-// driver behind a click.
-(function wireLogisticsCollapse(){
-  var card=document.getElementById('logisticsCard');if(!card)return;
-  window.__logisticsAutoExpand=function(){
-    var has=['driverName','driverContact','vehicleNumber'].some(function(id){
-      var el=document.getElementById(id);return !!(el&&el.value&&el.value.trim());
-    });
-    if(has)card.classList.remove('collapsed');
-  };
-  var tg=document.getElementById('logisticsToggle');
-  if(tg)tg.addEventListener('click',function(){card.classList.toggle('collapsed')});
-})();
-if(window.__logisticsAutoExpand)window.__logisticsAutoExpand();
 sd.addEventListener('mousedown',function(e){var t=e.target.closest('.ac-it');if(!t)return;shl=parseInt(t.dataset.index);sSup(shl)})
 
 // PARTY ACCOUNT OVERRIDE
@@ -1296,14 +1154,14 @@ var ci=tr.querySelector('.ac-code');if(ci){ci.addEventListener('input',async fun
 // is not in it must be resolved against the server — otherwise typing a valid
 // code silently links no product. The stale-value check drops a response that
 // arrives after further typing.
-var priceBefore=tr.querySelector('[data-col="unit_price"]').value;
+var priceBefore=tr.querySelector('[data-col="unit_price"]').value;var descBefore=tr.querySelector('.ac-desc-input').value;
 if(!m&&v.length>=2){try{var fresh=await loadProducts(v)}catch(e){return}if(this.value.trim().toLowerCase()!==v)return;m=fresh.find(function(p){return p.sku.toLowerCase()===v})}
-if(m){tr.dataset.productId=m.id;tr.dataset.weight=m.weight||0;tr.querySelector('.ac-desc-input').value=m.name;tr.querySelector('.ac-unit').textContent=m.unit;
-// A price the user typed while the lookup was in flight wins over the catalog.
+if(m){tr.dataset.productId=m.id;tr.dataset.weight=m.weight||0;var de=tr.querySelector('.ac-desc-input');if(de.value===descBefore)de.value=m.name;tr.querySelector('.ac-unit').textContent=m.unit;
+// A price or description entered while the lookup was in flight wins over the catalog.
 var up=tr.querySelector('[data-col="unit_price"]');if(up.value===priceBefore)up.value=m.unit_price;
 tr.querySelector('.info-badge').innerHTML='Stock: <strong>'+m.current_stock+'</strong>';recalcRow(tr);recalc()}})}
 if(di){di.addEventListener('input',function(){if(this.value.length===1)autoAddCheck()})}
-if(editable&&!noFocus)setTimeout(function(){var f=tr.querySelector('.ac-code');if(f)f.focus()},30);return tr}
+if(editable&&!noFocus)setTimeout(function(){var first=!document.getElementById('supplierId').value&&document.querySelectorAll('#itemsBody tr').length===1;var f=first?document.getElementById('supplierSearch'):tr.querySelector('.ac-code');if(f)f.focus()},30);return tr}
 function addRowAfter(btn){var tr=btn.closest('tr');addRow({product_id:tr.dataset.productId})}
 function autoAddCheck(){var rows=qsa('#itemsBody tr');if(!rows.length)return;var last=rows[rows.length-1];if((last.querySelector('.ac-code')?.value||'')||(last.querySelector('.ac-desc-input')?.value||''))addRow({},true)}
 function removeRow(btn){var tr=btn.closest('tr');var tbody=document.getElementById('itemsBody');if(tbody.children.length<=1)return;tr.remove();renumberRows();recalc()}
@@ -1469,34 +1327,6 @@ function statusBadge(s){
   var m=map[s]||map.open;
   return'<span class="ord-badge" style="color:'+m[1]+';background:'+m[2]+';">'+m[0]+'</span>';
 }
-// §4.1 — the source gate (purchase mirror of the sales gate). The radio cards
-// pick a source (blank is preselected); "Continue" commits it. ×, Cancel,
-// Escape or the backdrop all mean "start blank".
-function closeSourceGate(){var g=document.getElementById('sourceGate');if(g)g.classList.remove('show')}
-function gateChoice(){var r=document.querySelector('#sourceGate input[name="srcChoice"]:checked');return r?r.value:'blank'}
-document.getElementById('gateContinue')?.addEventListener('click',function(){
-  if(gateChoice()==='orders'){
-    closeSourceGate();
-    document.getElementById('fromOrdersBtn')?.click();
-  }else{closeSourceGate()}
-});
-['gateCancel','gateClose'].forEach(function(id){
-  document.getElementById(id)?.addEventListener('click',closeSourceGate);
-});
-document.getElementById('sourceGate')?.addEventListener('click',function(e){
-  if(e.target===e.currentTarget)closeSourceGate(); // backdrop click
-});
-document.addEventListener('keydown',function(e){
-  var g=document.getElementById('sourceGate');
-  if(e.key==='Escape'&&g&&g.classList.contains('show')){closeSourceGate()}
-});
-document.getElementById('sourceGate')?.addEventListener('keydown',function(e){
-  var t=e.target;
-  if(e.key==='Enter'&&t&&t.classList&&t.classList.contains('gate-radio')){
-    e.preventDefault();
-    var c=document.getElementById('gateContinue');if(c)c.click();
-  }
-});
 document.getElementById('fromOrdersBtn')?.addEventListener('click',async function(){
   if(!editable)return;
   var sidVal=parseInt(document.getElementById('supplierId').value);
@@ -1694,7 +1524,7 @@ function collectData(){var items=[];qsa('#itemsBody tr').forEach(function(tr){it
 function fmt(v){return window.formatAmount(v,2)}
 function cv(s){return parseFloat((s||'').replace(/Rs\.\s*/,'').replace(/,/g,''))||0}
 function disableAll(frozen){qsa('#itemsBody input, #itemsBody button, .inp, .sel, .sli, .btn-p, .btn-s, .btn-d, #saveBtn, #saveApproveBtn, #saveChangesBtn, #approveBtn, #deleteBtn, #unapproveBtn').forEach(function(el){if(frozen){el.disabled=true}else{el.disabled=false}});qsa('.pill-b').forEach(function(b){b.disabled=frozen||!editable});qs('#addLineBtn')&&(qs('#addLineBtn').disabled=frozen||!editable);qs('#clearAllBtn')&&(qs('#clearAllBtn').disabled=frozen||!editable);qs('#fromOrdersBtn')&&(qs('#fromOrdersBtn').disabled=frozen||!editable);qs('#chargesBtn')&&(qs('#chargesBtn').disabled=frozen||!editable)}
-function rebuildActionBar(st){var bar=qs('.ab');if(!bar)return;var can_approve=@(Model.CanApprove ? "true" : "false");bar.innerHTML='';if(st==='approved'){bar.innerHTML='<button type="button" class="btn btn-d" id="unapproveBtn">Unapprove</button><button type="button" class="btn btn-o" onclick="window.print()">Print</button><a href="/inventory/purchase-invoice/list" class="btn btn-o">New Invoice</a>';var ub=document.getElementById('unapproveBtn');if(ub)ub.addEventListener('click',function(){showConfirm('Unapprove Invoice','Unapprove this invoice? Items will be checked for utilization.',unapproveInvoice)})}else if(st==='saved'){bar.innerHTML='<button type="button" class="btn btn-p" id="saveBtn" disabled>Save</button>';if(can_approve)bar.innerHTML+='<button type="button" class="btn btn-s" id="approveBtn">Approve</button>';bar.innerHTML+='<button type="button" class="btn btn-o" onclick="window.print()">Print</button><button type="button" class="btn btn-d" id="deleteBtn">Delete</button><a href="/inventory/purchase-invoice/list" class="btn btn-o">New Invoice</a>';qs('#approveBtn')&&qs('#approveBtn').addEventListener('click',function(){showConfirm('Approve Invoice','Approve this invoice? It will be locked and stock updated.',function(){saveInvoice('approve')})});qs('#deleteBtn')&&qs('#deleteBtn').addEventListener('click',function(){showConfirm('Delete Invoice','Are you sure you want to delete this invoice? This action cannot be undone.',deleteInvoice)})}else if(st==='unapproved'){bar.innerHTML='<button type="button" class="btn btn-o" onclick="window.print()">Print</button><button type="button" class="btn btn-d" id="deleteBtn">Delete</button><a href="/inventory/purchase-invoice/list" class="btn btn-o">New Invoice</a>';var db=document.getElementById('deleteBtn');if(db)db.addEventListener('click',function(){showConfirm('Delete Invoice','Are you sure you want to delete this invoice? This action cannot be undone.',deleteInvoice)})}else if(st==='new'){bar.innerHTML='<button type="button" class="btn btn-p" id="saveBtn">Save</button>';if(can_approve)bar.innerHTML+='<button type="button" class="btn btn-s" id="saveApproveBtn">Save &amp; Approve</button>';bar.innerHTML+='<a href="/inventory/purchase-invoice/list" class="btn btn-o">Cancel</a>';qs('#saveBtn')&&qs('#saveBtn').addEventListener('click',function(){saveInvoice('save')});qs('#saveApproveBtn')&&qs('#saveApproveBtn').addEventListener('click',function(){showConfirm('Save & Approve','Save and approve this invoice? Stock will be updated.',function(){saveInvoice('approve')})})}}
+function rebuildActionBar(st){var bar=qs('.ab');if(!bar)return;var can_approve=@(Model.CanApprove ? "true" : "false");bar.innerHTML='';if(st==='approved'){bar.innerHTML='<button type="button" class="btn btn-d" id="unapproveBtn">Unapprove</button><button type="button" class="btn btn-o" onclick="doPrint()">Print</button><a href="/inventory/purchase-invoice/list" class="btn btn-o">New Invoice</a>';var ub=document.getElementById('unapproveBtn');if(ub)ub.addEventListener('click',function(){showConfirm('Unapprove Invoice','Unapprove this invoice? Items will be checked for utilization.',unapproveInvoice)})}else if(st==='saved'){bar.innerHTML='<button type="button" class="btn btn-p" id="saveBtn" disabled>Save</button>';if(can_approve)bar.innerHTML+='<button type="button" class="btn btn-s" id="approveBtn">Approve</button>';bar.innerHTML+='<button type="button" class="btn btn-o" onclick="doPrint()">Print</button><button type="button" class="btn btn-d" id="deleteBtn">Delete</button><a href="/inventory/purchase-invoice/list" class="btn btn-o">New Invoice</a>';qs('#approveBtn')&&qs('#approveBtn').addEventListener('click',function(){showConfirm('Approve Invoice','Approve this invoice? It will be locked and stock updated.',function(){saveInvoice('approve')})});qs('#deleteBtn')&&qs('#deleteBtn').addEventListener('click',function(){showConfirm('Delete Invoice','Are you sure you want to delete this invoice? This action cannot be undone.',deleteInvoice)})}else if(st==='unapproved'){bar.innerHTML='<button type="button" class="btn btn-o" onclick="doPrint()">Print</button><button type="button" class="btn btn-d" id="deleteBtn">Delete</button><a href="/inventory/purchase-invoice/list" class="btn btn-o">New Invoice</a>';var db=document.getElementById('deleteBtn');if(db)db.addEventListener('click',function(){showConfirm('Delete Invoice','Are you sure you want to delete this invoice? This action cannot be undone.',deleteInvoice)})}else if(st==='new'){bar.innerHTML='<button type="button" class="btn btn-p" id="saveBtn">Save</button>';if(can_approve)bar.innerHTML+='<button type="button" class="btn btn-s" id="saveApproveBtn">Save &amp; Approve</button>';bar.innerHTML+='<a href="/inventory/purchase-invoice/list" class="btn btn-o">Cancel</a>';qs('#saveBtn')&&qs('#saveBtn').addEventListener('click',function(){saveInvoice('save')});qs('#saveApproveBtn')&&qs('#saveApproveBtn').addEventListener('click',function(){showConfirm('Save & Approve','Save and approve this invoice? Stock will be updated.',function(){saveInvoice('approve')})})}}
 async function saveInvoice(action){var data;try{data=collectData()}catch(e){toast('Form error: '+e.message,'error');return}if(!data.supplier_id){toast('Please select a supplier','error');return}if(data.items.length===0){toast('Add at least one item','error');return}data.action=action;try{var r=await fetch('/inventory/purchase-invoice/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});var res=await r.json()}catch(e){toast('Network or server error: '+e.message,'error');return}if(!res.ok){toast(res.error||'Save failed','error');return}toast(res.message,'success');document.getElementById('invoiceId').value=res.id;document.getElementById('invVoucher').value=res.voucher;var badge=document.getElementById('statusBadge');if(badge){badge.className='bdg bdg-'+res.status;badge.textContent=res.status.charAt(0).toUpperCase()+res.status.slice(1)}if(res.status==='approved'){var eb=document.querySelector('.ap-b');if(!eb){var nb=document.createElement('div');nb.className='ap-b';nb.innerHTML='<span class="ap-t">&#10003; APPROVED</span><span>'+new Date().toLocaleString()+'</span>';var w=document.querySelector('.wrap');if(w)w.insertBefore(nb,w.querySelector('.card'))}}else{var eb2=document.querySelector('.ap-b');if(eb2)eb2.remove()}disableAll(true);rebuildActionBar(action==='approve'?res.status:'saved');recalc()}
 async function unapproveInvoice(){var id=document.getElementById('invoiceId').value;if(!id)return;var btn=document.getElementById('unapproveBtn');if(btn){btn.disabled=true;btn.textContent='Unapproving...'}var r=await fetch('/inventory/purchase-invoice/unapprove/'+id,{method:'POST'});var res=await r.json();if(!res.ok){toast(res.error,'error');if(btn){btn.disabled=false;btn.textContent='Unapprove'}return}toast(res.message,'success');var badge=document.getElementById('statusBadge');if(badge){badge.className='bdg bdg-unapproved';badge.textContent='Unapproved'}disableAll(false);rebuildActionBar('saved')}
 document.getElementById('saveBtn')?.addEventListener('click',function(){saveInvoice('save')})

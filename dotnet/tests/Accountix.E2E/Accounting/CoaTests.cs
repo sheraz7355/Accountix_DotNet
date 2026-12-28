@@ -74,7 +74,6 @@ public sealed class CoaTests(AccountingApp app) : IClassFixture<AccountingApp>
         await TidyAsync();
         string name = $"E2E Petty {Guid.NewGuid().ToString("N")[..6]}";
         await using var s = await app.SessionAsync(Viewport.Named(viewport), E2EEnv.OwnerB, E2EEnv.CompanyB, test: "coa_add");
-        s.AcceptDialogs = true;   // the tree's Delete asks with confirm(), as in Python
         var p = s.Page;
         await s.GoAsync("/accounting/coa/add");
 
@@ -120,9 +119,8 @@ public sealed class CoaTests(AccountingApp app) : IClassFixture<AccountingApp>
         row = p.Locator(".tree-row", new() { Has = p.Locator(".acct-name", new() { HasTextString = name + " (old)" }) });
         await Expect(row.Locator(".chip-inactive")).ToBeVisibleAsync();
 
-        // Delete (no postings, no children): asked with confirm(), then gone.
-        await VoucherUi.SubmitAndWaitAsync(s, row.Locator("button.bsm-del"), @"/accounting/coa/$");
-        Assert.Contains(s.Dialogs, d => d.StartsWith("confirm") && d.Contains(name));
+        // Delete (no postings, no children): asked in the page, then gone.
+        await s.ConfirmedAsync(row.Locator("button.bsm-del"), name);
         await Expect(p.Locator(".app-flash-success")).ToBeVisibleAsync();
         using (var db = Db.For(E2EEnv.CompanyB))
             Assert.False(db.Set<ChartOfAccount>().Any(a => a.Id == id));

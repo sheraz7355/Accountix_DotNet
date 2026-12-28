@@ -48,8 +48,10 @@ public sealed class PurchaseReturnsController(
             model.ApproverName = ret.ApprovedBy is int ab
                 ? await db.Set<User>().AsNoTracking().Where(u => u.Id == ab).Select(u => u.FullName).FirstOrDefaultAsync(ct)
                 : null;
+            model.Saved = new(ret.GrossReturnValue ?? 0, Math.Abs(ret.TotalDiscount ?? 0), ret.TotalExpenses ?? 0, ret.TotalTax ?? 0, Math.Max(0, (ret.GrossReturnValue ?? 0) - Math.Abs(ret.TotalDiscount ?? 0) + (ret.TotalExpenses ?? 0) + (ret.TotalTax ?? 0) - (ret.NetReturnAmount ?? 0)), ret.NetReturnAmount ?? 0);
             model.Items = await db.Set<InvPurchaseReturnItem>().AsNoTracking().Where(i => i.ReturnId == ret.Id)
-                .OrderBy(i => i.Id).Select(i => new ReturnFormModel.SavedItem(i.ProductId, i.CurrentReturnQty)).ToListAsync(ct);
+                .OrderBy(i => i.Id).Select(i => new ReturnFormModel.SavedItem(i.ProductId, i.CurrentReturnQty, i.ProportionalDiscount ?? 0, (i.ProportionalSalesTax ?? 0) - (i.ProportionalWithholdingTax ?? 0), i.NetReturnValue ?? 0,
+                    i.UnitPrice ?? 0, i.OriginalQuantity ?? 0, i.Description)).ToListAsync(ct);
         }
         // Every approved purchase invoice, newest first, dated by created_at as Python's template does.
         model.Invoices = await db.Set<InvPurchaseInvoice>().AsNoTracking()
@@ -77,6 +79,7 @@ public sealed class PurchaseReturnsController(
                 i.Id, i.InvoiceNumber, i.VoucherNumber, i.CreatedAt, i.SupplierId, SupplierName = i.Supplier.Name,
                 i.DriverName, i.DriverContact, i.VehicleNumber, i.GatePass,
                 i.Subtotal, i.TotalDiscount, i.TotalExpenses, i.TotalTax, i.NetPayable, i.DiscountMode, i.ExpensesMode, i.TaxMode,
+                i.GlobalSalesTaxPct, i.TotalWithholdingTax, i.GlobalWithholdingTaxPct,
             })
             .FirstOrDefaultAsync(ct);
         if (inv is null)
@@ -95,7 +98,7 @@ public sealed class PurchaseReturnsController(
 
         var items = lines.Select(orig =>
         {
-            double previously = orig.ProductId is int pid ? F(returned.FirstOrDefault(r => r.ProductId == pid)?.Qty) : 0.0;
+            double previously = ReturnRules.Previously(orig, lines, orig.ProductId is int pid ? F(returned.FirstOrDefault(r => r.ProductId == pid)?.Qty) : 0.0, l => l.ProductId, l => F(l.Quantity));
             double maxQty = F(orig.Quantity) - previously;
             return (object)new Dictionary<string, object?>
             {
@@ -120,9 +123,15 @@ public sealed class PurchaseReturnsController(
             };
         }).ToList();
 
+        double before = lines.Sum(l => F(l.Quantity) * F(l.UnitPrice)), after = lines.Sum(l => F(l.TotalAfterDiscount) is var a && a != 0 ? a : F(l.Quantity) * F(l.UnitPrice));
+        double discount = ReturnRules.IsGeneral(inv.DiscountMode) ? F(inv.TotalDiscount) - (before - after) : 0;
         return Answer(new Dictionary<string, object?>
         {
             ["ok"] = true,
+            // Charges: what the supplier billed beyond the goods and the lines' own expenses (an expense we bear is not theirs to credit).
+            ["document"] = ReturnRules.Document(after, discount,
+                F(inv.NetPayable) - F(inv.TotalTax) + F(inv.TotalWithholdingTax) - (after - Math.Max(0, discount)) - lines.Sum(l => F(l.Commission) + F(l.Freight) + F(l.LoadingUnloading)),
+                ReturnRules.IsGeneral(inv.TaxMode), F(inv.TotalTax), F(inv.GlobalSalesTaxPct), F(inv.TotalWithholdingTax), F(inv.GlobalWithholdingTaxPct)),
             ["invoice"] = new Dictionary<string, object?>
             {
                 ["id"] = inv.Id,
@@ -251,7 +260,7 @@ public sealed class PurchaseReturnsController(
         ret.Notes = data.Str("notes", "");
         ret.ReverseExpenses = Bool(data.Get("reverse_expenses"), true);
         double grossValue = data.Float("gross_return_value");
-        double totalDiscount = data.Float("total_discount");
+        double totalDiscount = Math.Abs(data.Float("total_discount"));   // the form shows it with a minus
         double totalExpenses = data.Float("total_expenses");
         double totalTax = data.Float("total_tax");
         double netReturn = data.Float("net_return_amount");
@@ -311,21 +320,21 @@ public sealed class PurchaseReturnsController(
                 CurrentReturnQty = Py.Dec(qty),
                 Unit = row.Str("unit", "pcs"),
                 UnitPrice = Py.Dec(row.Float("unit_price")),
-                DiscountPct = Py.Dec(row.Float("discount_pct")),
-                DiscountAmount = Py.Dec(row.Float("discount_amount")),
-                Commission = Py.Dec(row.Float("commission")),
-                Freight = Py.Dec(row.Float("freight")),
-                LoadingUnloading = Py.Dec(row.Float("loading_unloading")),
-                SalesTaxPct = Py.Dec(row.Float("sales_tax_pct")),
-                WithholdingTaxPct = Py.Dec(row.Float("withholding_tax_pct")),
-                TotalBeforeDiscount = Py.Dec(row.Float("total_before_discount")),
-                TotalAfterDiscount = Py.Dec(row.Float("total_after_discount")),
-                ProportionalDiscount = Py.Dec(row.Float("proportional_discount")),
-                ProportionalSalesTax = Py.Dec(row.Float("proportional_sales_tax")),
-                ProportionalWithholdingTax = Py.Dec(row.Float("proportional_withholding_tax")),
-                ProportionalCommission = Py.Dec(row.Float("proportional_commission")),
-                ProportionalFreight = Py.Dec(row.Float("proportional_freight")),
-                ProportionalLoading = Py.Dec(row.Float("proportional_loading")),
+                DiscountPct = Py.Dec(row.FloatOr0("discount_pct")),
+                DiscountAmount = Py.Dec(row.FloatOr0("discount_amount")),
+                Commission = Py.Dec(row.FloatOr0("commission")),
+                Freight = Py.Dec(row.FloatOr0("freight")),
+                LoadingUnloading = Py.Dec(row.FloatOr0("loading_unloading")),
+                SalesTaxPct = Py.Dec(row.FloatOr0("sales_tax_pct")),
+                WithholdingTaxPct = Py.Dec(row.FloatOr0("withholding_tax_pct")),
+                TotalBeforeDiscount = Py.Dec(row.FloatOr0("total_before_discount")),
+                TotalAfterDiscount = Py.Dec(row.FloatOr0("total_after_discount")),
+                ProportionalDiscount = Py.Dec(row.FloatOr0("proportional_discount")),
+                ProportionalSalesTax = Py.Dec(row.FloatOr0("proportional_sales_tax")),
+                ProportionalWithholdingTax = Py.Dec(row.FloatOr0("proportional_withholding_tax")),
+                ProportionalCommission = Py.Dec(row.FloatOr0("proportional_commission")),
+                ProportionalFreight = Py.Dec(row.FloatOr0("proportional_freight")),
+                ProportionalLoading = Py.Dec(row.FloatOr0("proportional_loading")),
                 NetReturnValue = Py.Dec(row.Float("net_return_value")),
             };
             db.Add(item);
@@ -488,6 +497,57 @@ public sealed class PurchaseReturnsController(
     }
 
     // ── List ────────────────────────────────────────────────────────────
+
+    // ── Print, PDF and Excel ────────────────────────────────────────────
+
+    private async Task<PrintDoc?> DocAsync(int id, CancellationToken ct)
+    {
+        var r = await db.Set<InvPurchaseReturn>().AsNoTracking().Include(x => x.Supplier).Include(x => x.OriginalInvoice)
+            .Include(x => x.CreatedByNavigation).Include(x => x.ApprovedByNavigation).FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (r is null) return null;
+        var items = await db.Set<InvPurchaseReturnItem>().AsNoTracking().Where(i => i.ReturnId == id && i.CurrentReturnQty > 0).OrderBy(i => i.Id)
+            .Select(i => new ReturnPaper.Line(i.Product!.Sku, i.Product!.Name, i.Description, i.CurrentReturnQty ?? 0, i.Unit, i.UnitPrice ?? 0,
+                i.ProportionalDiscount ?? 0, (i.ProportionalSalesTax ?? 0) - (i.ProportionalWithholdingTax ?? 0), i.NetReturnValue ?? 0)).ToListAsync(ct);
+        var head = await HttpContext.RequestServices.GetRequiredService<Letterheads>().CurrentAsync(ct);
+        decimal total = r.NetReturnAmount ?? 0;
+        bool approved = r.ApprovedAt is not null || r.Status == "approved";
+        var (columns, rows) = ReturnPaper.Table(items, total);
+        return new PrintDoc
+        {
+            Title = "Debit note", Number = r.ReturnNumber, Date = r.ReturnDate, Status = ViewHelpers.Title(r.Status ?? ""), Draft = !approved,
+            Company = head, PartyTitle = "Supplier", PartyName = r.Supplier?.Name ?? "",
+            PartyLines = new[]
+            {
+                Letterhead.Join(", ", r.Supplier?.Address, r.Supplier?.City), Letterhead.Join("  •  ", r.Supplier?.Phone, r.Supplier?.Email),
+                string.IsNullOrWhiteSpace(r.Supplier?.TaxId) ? "" : "NTN " + r.Supplier.TaxId,
+            }.Where(l => l.Length > 0).ToList(),
+            Facts =
+            [
+                ("Date", PrintText.Date(r.ReturnDate)), ("Against invoice", r.OriginalInvoice?.InvoiceNumber ?? ""),
+                ("Invoice date", PrintText.Date(r.OriginalInvoice?.InvoiceDate)),
+            ],
+            Columns = columns, Rows = rows,
+            Totals = PaperTotals.Of(r.GrossReturnValue ?? 0, total, "Other adjustments", ("Discount", -Math.Abs(r.TotalDiscount ?? 0)),
+                ("Expenses", r.ReverseExpenses == true ? r.TotalExpenses ?? 0 : 0), ("Sales tax", r.TotalTax ?? 0)),
+            AmountInWords = AmountWords.Of(total, head.Currency, Access.NumberFormat), Notes = r.Notes ?? "",
+            Signatures = [("Prepared by", r.CreatedByNavigation?.FullName ?? ""), ("Approved by", r.ApprovedByNavigation?.FullName ?? ""), ("Received by", "")],
+            NumberFormat = Access.NumberFormat,
+        };
+    }
+
+    [HttpGet("{id:int:min(0)}/print")]
+    [Right(Section, Rights.View)]
+    public async Task<IActionResult> Print(int id, CancellationToken ct) =>
+        await DocAsync(id, ct) is { } doc ? View("PrintPreview", PrintPreview.Of(doc, $"/inventory/purchase-return/{id}/export", $"/inventory/purchase-return/{id}")) : NotFound();
+
+    [HttpGet("{id:int:min(0)}/export")]
+    [Right(Section, Rights.View)]
+    public async Task<IActionResult> Export(int id, string? fmt, [FromServices] IDocumentExport export, CancellationToken ct)
+    {
+        if (fmt is not (null or "pdf" or "excel") || await DocAsync(id, ct) is not { } doc) return NotFound();
+        var file = export.Export(fmt ?? "pdf", doc);
+        return File(file.Content, file.ContentType, file.FileName);
+    }
 
     [HttpGet("list")]
     [Right(Section, Rights.View)]

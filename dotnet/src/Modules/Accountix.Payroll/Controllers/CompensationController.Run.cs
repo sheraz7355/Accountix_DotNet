@@ -15,7 +15,6 @@ public sealed partial class CompensationController
         var now = clock.Now;
         var data = await PayrollData.LoadAsync(db, now.Month, now.Year, ct: ct);
         var employees = PayrollCalculator.PreviewAll(data, Adjustments.None);
-        Heading();
         return View("RunPayroll", new RunPayrollModel
         {
             Employees = employees, PfConfig = data.PfConfig, Now = now, NoSlabs = data.Slabs.Count == 0,
@@ -289,7 +288,6 @@ public sealed partial class CompensationController
         if (rest != 0) earnings["Overtime & bonus"] = rest;
         rest = Py.Round(Py.Sum(rows.Select(r => Py.F(r.Slip.TotalDeductions))) - Py.Sum(deductions.Values), 2);
         if (rest != 0) deductions["Other"] = rest;
-        Heading();
         return View("RunDetail", new RunDetailModel
         {
             Run = run, ProcessorName = processor, Slips = rows, Codes = codes, Accounts = await ledger.CashBankAccountsAsync(ct),
@@ -384,7 +382,7 @@ public sealed partial class CompensationController
         var code = (await people.CodesAsync([slip.UserId], ct))[slip.UserId];
         var print = new SlipPrint
         {
-            CompanyName = Me.Company?.Name is { Length: > 0 } n ? n : "Accountix ERP",
+            CompanyName = PrintedName is { Length: > 0 } n ? n : "Accountix ERP",
             Month = slip.PayrollRun.Month, Year = slip.PayrollRun.Year, EmployeeName = slip.User.FullName,
             Designation = employment is null ? slip.User.Designation : employment.Designation,
             Department = employment is null ? slip.User.Department : employment.Department,
@@ -405,9 +403,11 @@ public sealed partial class CompensationController
             this.Flash("Access denied.", "danger");
             return Redirect("/dashboard");
         }
-        Heading();
-        return View("Slip", new SlipModel { Slip = slip, Print = print, CompanyName = Me.Company?.Name });
+        return View("Slip", new SlipModel { Slip = slip, Print = print, CompanyName = PrintedName });
     }
+
+    /// <summary>The name on the company's other papers (Settings, Company profile), else its name in the app.</summary>
+    private string? PrintedName => Me.Profile?.CompanyName is { Length: > 0 } p ? p : Me.Company?.Name;
 
     [HttpGet("slip/{sid:int}/pdf")]
     [AnyMember]

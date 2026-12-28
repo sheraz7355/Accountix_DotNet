@@ -108,4 +108,34 @@ public static class ReturnRules
         }
         return ids;
     }
+
+    /// <summary>
+    /// What earlier returns took of one invoice line. They are kept per product, so where a product stands on several
+    /// lines they fill those in order (the last takes the rest); each line used to be charged with all of them.
+    /// </summary>
+    public static double Previously<T>(T line, IReadOnlyList<T> lines, double returned, Func<T, int?> product, Func<T, double> quantity) where T : class
+    {
+        var same = lines.Where(l => product(l) == product(line)).ToList();
+        foreach (var l in same)
+        {
+            double here = ReferenceEquals(l, same[^1]) ? returned : Math.Min(quantity(l), returned);
+            if (ReferenceEquals(l, line)) return here;
+            returned -= here;
+        }
+        return returned;
+    }
+
+    /// <summary>
+    /// What the invoice carries on the whole document and not on its lines: a return takes back its share of these too
+    /// (static/js/return_rates.js). Without them a return of an invoice with one discount and one tax rate credited neither.
+    /// </summary>
+    public static Dictionary<string, object?> Document(double goodsAfterLines, double discount, double charges, bool taxGeneral, double tax, double taxPct,
+                                                       double wht = 0, double whtPct = 0) => new()
+    {
+        ["goods"] = Math.Round(goodsAfterLines - Math.Max(0, discount), 2), ["discount"] = Math.Max(0, Math.Round(discount, 2)),
+        ["charges"] = Math.Max(0, Math.Round(charges, 2)), ["tax_general"] = taxGeneral, ["tax"] = tax, ["tax_pct"] = taxPct,
+        ["wht"] = wht, ["wht_pct"] = whtPct,
+    };
+
+    public static bool IsGeneral(string? mode) => string.IsNullOrEmpty(mode) || mode == "general";
 }

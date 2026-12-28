@@ -247,6 +247,42 @@ public class AuthPortalTests
         Assert.Contains("Own Books", hub2);
     }
 
+    /// <summary>What the hub says is waiting is what its link opens: a voucher of an earlier year is there, a reversal is in neither.</summary>
+    [ReferenceFact]
+    public async Task The_hubs_queue_counts_what_its_links_show()
+    {
+        await using var host = await ModuleHost.StartAsync(typeof(PlatformModule).Assembly,
+            typeof(Accountix.Accounting.AccountingModule).Assembly, typeof(Accountix.Invoicing.InvoicingModule).Assembly);
+        var (uid, _) = await MemberOfBAsync(host);
+        int own = await CompanyOwnedByAsync(host, uid, "Queue " + P.Tag());
+        await using (var db = P.Db(own))
+        {
+            AccountingVoucher V(string number, DateTime on) => new()
+            { CompanyId = own, VoucherType = "JV", VoucherNumber = number, VoucherDate = on, Status = "unapproved", CreatedBy = uid, CreatedAt = DateTime.UtcNow };
+            db.AddRange(V("JV-1", new(2019, 3, 5)), V("JV-2", new(2020, 7, 9)), V("JV-1-REV", new(2018, 1, 1)));
+            var sup = new InvSupplier { CompanyId = own, Name = "Queue supplier" };
+            db.Add(sup);
+            await db.SaveChangesAsync();
+            db.Add(new InvPurchaseInvoice { CompanyId = own, SupplierId = sup.Id, InvoiceNumber = "PI-Q1", VoucherNumber = "PV-Q1", Status = "new", InvoiceDate = new(2020, 2, 3), TotalAmount = 1500, CreatedAt = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+        var c = host.ClientFor(uid, own);
+        string hub = System.Net.WebUtility.HtmlDecode(await (await c.GetAsync("/dashboard/")).Content.ReadAsStringAsync());
+        // Each module's button carries its own count.
+        Assert.Matches("(?s)href=\"/accounting/dashboard\".{0,900}?mod-due\">2<", hub);
+        Assert.Matches("(?s)href=\"/invoicing/\".{0,900}?mod-due\">1<", hub);
+        int q = hub.IndexOf("aria-label=\"Waiting for approval\"", StringComparison.Ordinal);
+        Assert.True(q > 0, "the hub shows no queue");
+        hub = hub[q..hub.IndexOf("</section>", q, StringComparison.Ordinal)];
+        Assert.True(hub.Contains("status=unapproved&filter_mode=custom&from=2019-03-05&to=2020-07-09\"><b>2</b>"), hub);
+        Assert.True(hub.Contains("/inventory/purchase-invoice/list?status=unapproved\"><b>1</b>"), hub);
+        string vouchers = await (await c.GetAsync("/accounting/vouchers/list?status=unapproved&filter_mode=custom&from=2019-03-05&to=2020-07-09")).Content.ReadAsStringAsync();
+        Assert.Contains(">JV-1</a>", vouchers);
+        Assert.Contains(">JV-2</a>", vouchers);
+        Assert.DoesNotContain("JV-1-REV", vouchers);
+        Assert.Contains("PI-Q1", await (await c.GetAsync("/inventory/purchase-invoice/list?status=unapproved")).Content.ReadAsStringAsync());
+    }
+
     [ReferenceFact]
     public async Task An_employee_sees_only_the_hr_tile_and_a_companyless_person_goes_to_the_portal()
     {

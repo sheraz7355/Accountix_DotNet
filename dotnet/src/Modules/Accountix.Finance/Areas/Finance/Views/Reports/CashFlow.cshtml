@@ -20,7 +20,7 @@
 @section Actions {
 <partial name="_ExportLinks" model="(Model.Period, Model.Loaded, true)" />
 <a href="/settings/?tab=cash_flow" class="btn btn-outline btn-sm"><i class="fas fa-cog"></i> Settings</a>
-<button onclick="window.print()" class="btn btn-outline btn-sm"><i class="fas fa-print"></i> Print</button>
+<button type="button" data-print class="btn btn-outline btn-sm"><i class="fas fa-print"></i> Print</button>
 }
 <partial name="_ViewForm" model="Model.Period.FilterModel(Model.Loaded)" />
 

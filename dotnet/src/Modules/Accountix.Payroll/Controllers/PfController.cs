@@ -101,7 +101,6 @@ public sealed partial class PfController(AccountixDbContext db, PayrollPeople pe
 
     private string? Form(string key) => Request.HasFormContentType ? Request.Form[key].FirstOrDefault() : null;
 
-    private void Heading() => ViewData["Heading"] = "Accountix ERP";
 
     // ── Pages ──
 
@@ -110,7 +109,6 @@ public sealed partial class PfController(AccountixDbContext db, PayrollPeople pe
     public async Task<IActionResult> Index(CancellationToken ct)
     {
         var config = await db.Set<PfConfig>().AsNoTracking().OrderBy(c => c.Id).FirstOrDefaultAsync(ct);
-        Heading();
         if (Me.IsAdmin)
         {
             var contributions = await db.Set<PfContribution>().AsNoTracking()
@@ -166,7 +164,6 @@ public sealed partial class PfController(AccountixDbContext db, PayrollPeople pe
         }
         // A new configuration is shown with the form's defaults and saved only on POST.
         var cfg = await db.Set<PfConfig>().AsNoTracking().OrderBy(c => c.Id).FirstOrDefaultAsync(ct) ?? new PfConfig();
-        Heading();
         return View("Config", new PfConfigModel { Config = cfg });
     }
 

@@ -12,7 +12,7 @@
 @section Head { <partial name="_FinanceHead" /> }
 @section Actions {
 <partial name="_ExportLinks" model="(Model.Period, Model.Loaded, true)" />
-<button onclick="window.print()" class="btn btn-outline btn-sm"><i class="fas fa-print"></i> Print</button>
+<button type="button" data-print class="btn btn-outline btn-sm"><i class="fas fa-print"></i> Print</button>
 }
 <partial name="_ViewForm" model="Model.Period.FilterModel(Model.Loaded)" />
 
@@ -108,6 +108,6 @@
   }
   else
   {
-  <p class="t-muted text-center py-8">No journal entries posted yet.</p>
+  <p class="t-muted text-center py-8">@if (Model.Loaded) {<text>No journal entries posted yet.</text>} else {<text>Select a period and click <strong>View</strong></text>}</p>
   }
 </div>

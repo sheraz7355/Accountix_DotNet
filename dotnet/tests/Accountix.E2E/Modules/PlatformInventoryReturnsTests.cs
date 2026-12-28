@@ -78,6 +78,9 @@ public sealed class PlatformInventoryReturnsTests(FullApp app) : IClassFixture<F
         await s.GoAsync("/dashboard/");
         Assert.Contains("HR", await s.Page.Locator("body").InnerTextAsync());
         await Expect(s.Page.Locator("[data-theme-toggle]")).ToHaveCountAsync(1);
+        await Expect(s.Page.GetByRole(AriaRole.Region, new() { Name = "Waiting for approval" })).ToBeVisibleAsync();
+        await Expect(s.Page.GetByRole(AriaRole.Navigation, new() { Name = "Modules" }).GetByRole(AriaRole.Link, new() { Name = "Finance" })).ToBeVisibleAsync();
+        await Expect(s.Page.GetByRole(AriaRole.Region, new() { Name = "Sales and purchases" })).ToBeVisibleAsync();
         await s.AssertCleanAsync();
     }
 
@@ -250,6 +253,53 @@ public sealed class PlatformInventoryReturnsTests(FullApp app) : IClassFixture<F
             """);
         Assert.Equal(fills[0], fills[2]);       // draft and Cancel: the surface
         Assert.NotEqual(fills[0], fills[1]);    // Save & approve: the only filled button
+        await s.AssertCleanAsync();
+    }
+
+    /// <summary>Enter moves on through a stock voucher's lines and opens the next one; it never sends the form.</summary>
+    [E2EFact("Inventory")]
+    public async Task Enter_moves_through_a_stock_vouchers_lines()
+    {
+        await using var s = await app.SessionAsync(Viewport.Desktop, E2EEnv.SuperAdmin, E2EEnv.DefaultCompany, test: "voucher_enter");
+        var p = s.Page;
+        await s.GoAsync("/inventory/vouchers/adjustment");
+        var lines = p.Locator("#items-body tr");
+        int before = await lines.CountAsync();
+        await lines.Last.Locator("input:not([type=hidden]):not([readonly])").Last.PressAsync("Enter");
+        await Expect(lines).ToHaveCountAsync(before + 1);
+        await Expect(lines.Last.Locator(".product-auto")).ToBeFocusedAsync();
+        Assert.EndsWith("/inventory/vouchers/adjustment", p.Url);
+        await s.AssertCleanAsync();
+    }
+
+    /// <summary>On a phone each stock line names its own boxes, since the column headings are gone.</summary>
+    [E2ETheory("Inventory")]
+    [InlineData("375")]
+    [InlineData("320")]
+    public async Task Stock_voucher_lines_carry_their_labels_on_a_phone(string viewport)
+    {
+        await using var s = await app.SessionAsync(Viewport.Named(viewport), E2EEnv.SuperAdmin, E2EEnv.DefaultCompany, test: "voucher_phone");
+        await s.GoAsync("/inventory/vouchers/adjustment");
+        await Expect(s.Page.Locator("#items-table thead")).ToBeHiddenAsync();
+        await Expect(s.Page.Locator("#items-body td").First).ToHaveAttributeAsync("data-l", "Product");
+        await s.AssertFitsAsync();
+        await s.AssertCleanAsync();
+    }
+
+    /// <summary>An order's line on a phone is a small form: no sideways grid, every box under its own name.</summary>
+    [E2ETheory("Orders")]
+    [InlineData("/inventory/sales/", "375")]
+    [InlineData("/inventory/purchases/", "320")]
+    public async Task Order_lines_stack_on_a_phone(string path, string viewport)
+    {
+        await using var s = await app.SessionAsync(Viewport.Named(viewport), E2EEnv.SuperAdmin, E2EEnv.DefaultCompany, test: "order_stack");
+        var p = s.Page;
+        await s.GoAsync(path);
+        await Expect(p.Locator("#itemsTable thead")).ToBeHiddenAsync();
+        await Expect(p.Locator("#itemsBody [data-col='quantity']").First).ToBeVisibleAsync();
+        await Expect(p.Locator("#itemsBody td", new() { Has = p.Locator("[data-col='quantity']") }).First).ToHaveAttributeAsync("data-label", "Quantity");
+        Assert.True(await p.EvaluateAsync<bool>("() => { const t = document.querySelector('#itemsTable'); return t.scrollWidth <= t.parentElement.clientWidth + 1; }"), "the lines still scroll sideways");
+        await s.AssertFitsAsync();
         await s.AssertCleanAsync();
     }
 

@@ -22,7 +22,7 @@
   --border:var(--v2-line-2,#ddd9d1); --border-soft:var(--v2-line,#e8e5df);
   --surface-low:var(--v2-hover,#f1efea); --surface-variant:var(--v2-sunk,#ebe8e2);
   --text:var(--v2-ink,#1a1917); --muted:var(--v2-body,#57544e); --light:var(--v2-faint,#ada79d);
-  --primary:var(--v2-ink,#1a1917); --primary-hover:var(--v2-ink-2,#33312d);
+  --primary:var(--v2-accent,#3236c4); --primary-hover:var(--v2-accent-ink,#25289a);
   --primary-light:var(--v2-sunk,#ebe8e2);
   --accent:var(--v2-accent,#2563eb); --accent-light:var(--v2-accent-soft,#eff4fe);
   --danger:var(--v2-neg,#c0392b); --danger-light:var(--v2-neg-bg,#fdecea);
@@ -129,21 +129,18 @@
 
   <!-- PAGE HEADER -->
   <div class="pg-h">
-    <div>
-      <h1 class="pg-t">Sales Order</h1>
-      <p class="pg-s">
-        <span class="pg-num">@(Model.Number ?? "New")</span>
-        <span class="pg-dot">&bull;</span>
-        <span>@(Model.IsApproved ? "Approved" : "Draft")</span>
-      </p>
+    <div class="pg-id">
+      <a class="pg-back" href="/inventory/sales/list">&larr; Sales orders</a>
+      <h1 class="pg-t">@(Model.Number ?? "New sales order")</h1>
     </div>
     <div class="pg-a" id="pageActions"></div>
   </div>
 
   <!-- DOCUMENT HEADER STRIP — an order has no logistics block. -->
+  <div class="sheet">
   <div class="hdr-strip two">
     <div class="icard">
-      <div class="icard-h"><span class="icard-i">&#127970;</span><span>Customer Details</span></div>
+      <div class="icard-h"><span>Customer Details</span></div>
       <div class="icard-b">
         <div class="ac-wrap">
             <label class="lbl">Customer <span style="color:var(--danger);">*</span></label>
@@ -174,7 +171,7 @@
       </div>
 
       <div class="icard">
-        <div class="icard-h"><span class="icard-i">&#128197;</span><span>Order Details</span></div>
+        <div class="icard-h"><span>Order Details</span></div>
         <div class="icard-b">
           <div class="fld"><label class="lbl">Document #</label>
             <input type="text" class="inp inp-sm inp-plain" readonly id="soNumber" value="@(Model.Number ?? "(auto)")"></div>
@@ -199,7 +196,7 @@
         {
         <button type="button" class="bsm" id="fromOrdersBtn" title="Import items from approved orders">From Orders</button>
         <button type="button" class="bsm" id="chargesBtn" style="display:none;">Charges <span style="font-size:10px;color:var(--light);font-weight:400;" id="chargesCount"></span></button>
-        <button type="button" class="bsm" onclick="openSidePanel()">&#9881; Settings</button>
+        <button type="button" class="bsm" onclick="openSidePanel()">Settings</button>
         }
         <!-- Scope toggles live in the Additional Settings panel (§13);
              the grid header states the active modes read-only (Figure 3). -->
@@ -235,8 +232,8 @@
       <div class="ga">
         @if (editable)
         {
-        <button type="button" class="bsm" id="addLineBtn">+ Add lines</button>
-        <button type="button" class="bsm bsm-d" id="clearAllBtn">&#10005; Clear all lines</button>
+        <button type="button" class="bsm" id="addLineBtn">+ Add a line</button>
+        <button type="button" class="bsm bsm-d" id="clearAllBtn">Clear all lines</button>
         }
         <span style="flex:1;"></span>
         <span style="font-size:11px;color:var(--muted);">Space to search &bull; Enter to add row</span>
@@ -302,6 +299,7 @@
       </div>
     </div>
   </div>
+  </div><!-- /sheet -->
 
   <!-- ACTION BAR -->
   <div class="ab">
@@ -319,6 +317,10 @@
     else if (Model.IsApproved)
     {
       <button type="button" class="btn btn-d" id="unapproveBtn">Unapprove</button>
+    }
+    @if (Model.Id is int printId and > 0)
+    {
+      <a href="/inventory/sales/@printId/print" target="_blank" class="btn btn-o" id="printBtn">Print</a>
     }
     <a href="/inventory/sales/list" class="btn btn-o">Cancel</a>
   </div>

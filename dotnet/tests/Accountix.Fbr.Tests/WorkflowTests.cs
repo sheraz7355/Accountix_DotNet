@@ -342,7 +342,7 @@ public class WorkflowTests
         FakeFbr.Reset(FakeFbr.Accepted("7000007DI1700000009999"));
         await CallAsync(c, $"/fbr/invoices/{doc.Id}/upload");
         string html = await (await c.GetAsync($"/fbr/invoices/{doc.Id}/print")).Content.ReadAsStringAsync();
-        foreach (string s in new[] { "data:image/jpeg;base64,", "<svg", "7000007DI1700000009999", "SANDBOX TEST", "8541.4000", $"Tax period: {TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Asia/Karachi")):MMMM yyyy}" })
+        foreach (string s in new[] { "data:image/jpeg;base64,", "<svg", "7000007DI1700000009999", "SANDBOX TEST", "8541.4000", $"<dt>Tax period</dt><dd>{TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Asia/Karachi")):MMMM yyyy}" })
             Assert.Contains(s, html);
     }
 }

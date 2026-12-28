@@ -16,113 +16,125 @@
   .dup-inp.err{border-color:var(--danger)!important;background:var(--danger-light)}
 </style>
 }
-<div class="card" style="max-width:700px;">
+<div class="card form-sheet">
   <form method="POST" class="form">
-    <div class="form-row">
-      <div class="form-group">
-        <label>SKU *</label>
-        <input type="text" name="sku" id="sku" class="form-control focus-ring dup-inp" required value="@Model.Or("sku")">
-        <div class="dup-check" id="skuCheck"></div>
-      </div>
-      <div class="form-group">
-        <label>Unit</label>
-        <div style="display:flex;gap:6px;">
-          <select name="unit" class="form-control focus-ring" style="flex:1;">
-            @foreach (var u in Model.Units)
+    <section class="fs">
+      <header><h3>Product</h3><p>What it is called and where it belongs. The name also opens its ledger account.</p></header>
+      <div class="fg">
+        <div class="form-group w8">
+          <label>Name *</label>
+          <input type="text" name="name" id="name" class="form-control focus-ring dup-inp" required value="@Model.Or("name")">
+          <small style="display:block;margin-top:4px;color:var(--accent);font-weight:500;">&#9432; This name will appear in ledgers — a 4th-level ledger account is created automatically under Inventory.</small>
+          <div class="dup-check" id="nameCheck"></div>
+        </div>
+        <div class="form-group w4">
+          <label>SKU *</label>
+          <input type="text" name="sku" id="sku" class="form-control focus-ring dup-inp" required value="@Model.Or("sku")">
+          <div class="dup-check" id="skuCheck"></div>
+        </div>
+        <div class="form-group">
+          <label>Category</label>
+          <select name="category_id" class="form-control focus-ring">
+            <option value="">None</option>
+            @foreach (var c in Model.Categories)
             {
-            <option value="@u.Abbreviation" selected="@(Model.HasF && Model.F("unit") is string fu && fu == u.Abbreviation)">@u.Name (@u.Abbreviation)</option>
+            <option value="@c.Id" selected="@(Model.HasF && Model.AsString("category_id") == c.Id.ToString())">@c.Name</option>
             }
           </select>
-          <button type="button" class="btn btn-outline btn-sm" onclick="openUnitModal()" style="white-space:nowrap;" title="Add new unit">+ Unit</button>
+        </div>
+        <div class="form-group">
+          <label>Unit</label>
+          <div style="display:flex;gap:6px;">
+            <select name="unit" class="form-control focus-ring" style="flex:1;">
+              @foreach (var u in Model.Units)
+              {
+              <option value="@u.Abbreviation" selected="@(Model.HasF && Model.F("unit") is string fu && fu == u.Abbreviation)">@u.Name (@u.Abbreviation)</option>
+              }
+            </select>
+            <button type="button" class="btn btn-outline btn-sm" onclick="openUnitModal()" style="white-space:nowrap;" title="Add new unit">+ Unit</button>
+          </div>
+        </div>
+        <div class="form-group w12">
+          <label>Description</label>
+          <textarea name="description" class="form-control focus-ring" rows="3">@Model.Or("description")</textarea>
+        </div>
+        @if (Model.Product is not null)
+        {
+        <div class="form-group w12">
+          <label><input type="checkbox" name="is_active" checked="@MasterData.Truthy(Model.F("is_active"))"> Active</label>
+        </div>
+        }
+      </div>
+    </section>
+    <section class="fs">
+      <header><h3>Price and stock</h3></header>
+      <div class="fg">
+        <div class="form-group w4">
+          <label>Unit Price</label>
+          <input type="number" step="0.01" name="unit_price" class="form-control focus-ring" value="@Model.NotBlank("unit_price", "0")">
+        </div>
+        <div class="form-group w4">
+          <label>Cost Price</label>
+          @if (Model.CostLocked)
+          {
+          <input type="number" step="0.01" name="cost_price" class="form-control focus-ring" value="@Model.NotBlank("cost_price", "0")" readonly title="Kept at the current valuation cost by the stock ledger">
+          }
+          else
+          {
+          <input type="number" step="0.01" name="cost_price" class="form-control focus-ring" value="@Model.NotBlank("cost_price", "0")">
+          }
+        </div>
+        <div class="form-group w4">
+          <label>Reorder Level</label>
+          <input type="number" name="reorder_level" class="form-control focus-ring" value="@Model.NotBlank("reorder_level", "0")">
         </div>
       </div>
-    </div>
-    <div class="form-group">
-      <label>Name *</label>
-      <input type="text" name="name" id="name" class="form-control focus-ring dup-inp" required value="@Model.Or("name")">
-      <small style="display:block;margin-top:4px;color:var(--accent);font-weight:500;">&#9432; This name will appear in ledgers — a 4th-level ledger account is created automatically under Inventory.</small>
-      <div class="dup-check" id="nameCheck"></div>
-    </div>
-    <div class="form-group">
-      <label>Description</label>
-      <textarea name="description" class="form-control focus-ring" rows="3">@Model.Or("description")</textarea>
-    </div>
-    <div class="form-row">
-      <div class="form-group">
-        <label>Category</label>
-        <select name="category_id" class="form-control focus-ring">
-          <option value="">None</option>
-          @foreach (var c in Model.Categories)
-          {
-          <option value="@c.Id" selected="@(Model.HasF && Model.AsString("category_id") == c.Id.ToString())">@c.Name</option>
-          }
-        </select>
-      </div>
-      <div class="form-group">
-        <label>HS Code</label>
-        <input type="text" name="hs_code" id="hsCode" list="hsList" autocomplete="off" class="form-control focus-ring" value="@Model.Or("hs_code")" placeholder="e.g. 8541.4000">
-        <datalist id="hsList">@foreach (var h in Model.HsCodeList) { <option value="@h.Code" data-uom="@h.Uom">@h.Description</option> }</datalist>
-        <small style="display:block;margin-top:4px;color:var(--muted);">Harmonised System tariff code — sent to FBR Digital Invoicing. <a href="/inventory/hs-codes/">HS Codes</a></small>
-      </div>
-      <div class="form-group">
-        <label>HS Unit (FBR)</label>
-        <input type="text" name="hs_unit" id="hsUnit" list="hsUoms" autocomplete="off" maxlength="100" class="form-control focus-ring" value="@Model.HsUnit" placeholder="From the HS code">
-        <datalist id="hsUoms">@foreach (string u in Model.Uoms) { <option value="@u"></option> }</datalist>
-        <small style="display:block;margin-top:4px;color:var(--muted);">Used on FBR invoices only. Your own invoices use Unit.</small>
-      </div>
-      <div class="form-group" id="hsFactorBox">
-        <label id="hsFactorLabel">Conversion</label>
-        <input type="text" inputmode="decimal" name="hs_factor" id="hsFactor" class="form-control focus-ring" value="@Model.HsFactor">
-        <small style="display:block;margin-top:4px;color:var(--muted);" id="hsFactorNote"></small>
-      </div>
-      <div class="form-group">
-        <label>Unit Weight</label>
-        <input type="number" name="weight" step="any" min="0" class="form-control focus-ring" value="@Model.NotBlank("weight", "")" placeholder="0.00">
-        <small style="display:block;margin-top:4px;color:var(--muted);">Weight of one unit. Used to split charges set to &ldquo;By weight&rdquo; — lines with no weight fall back to value.</small>
-      </div>
-    </div>
-    <div class="form-row">
-      <div class="form-group">
-        <label>Unit Price</label>
-        <input type="number" step="0.01" name="unit_price" class="form-control focus-ring" value="@Model.NotBlank("unit_price", "0")">
-      </div>
-      <div class="form-group">
-        <label>Cost Price</label>
-        @if (Model.CostLocked)
-        {
-        <input type="number" step="0.01" name="cost_price" class="form-control focus-ring" value="@Model.NotBlank("cost_price", "0")" readonly title="Kept at the current valuation cost by the stock ledger">
-        }
-        else
-        {
-        <input type="number" step="0.01" name="cost_price" class="form-control focus-ring" value="@Model.NotBlank("cost_price", "0")">
-        }
-      </div>
-      <div class="form-group">
-        <label>Reorder Level</label>
-        <input type="number" name="reorder_level" class="form-control focus-ring" value="@Model.NotBlank("reorder_level", "0")">
-      </div>
-    </div>
+    </section>
     @if (Model.Product is null)
     {
-    <div class="form-row">
-      <div class="form-group">
-        <label>Opening Stock</label>
-        <input type="number" step="any" min="0" name="current_stock" class="form-control focus-ring" value="@(draft is not null && MasterData.Truthy(draft.Get("current_stock")) ? draft.Cell("current_stock") : "0")">
-        <small style="color:var(--muted);">Valued at the Cost Price above and posted Dr Inventory / Cr Opening Balance Equity.</small>
+    <section class="fs">
+      <header><h3>Opening stock</h3><p>What was on hand when these books began.</p></header>
+      <div class="fg">
+        <div class="form-group">
+          <label>Opening Stock</label>
+          <input type="number" step="any" min="0" name="current_stock" class="form-control focus-ring" value="@(draft is not null && MasterData.Truthy(draft.Get("current_stock")) ? draft.Cell("current_stock") : "0")">
+          <small style="color:var(--muted);">Valued at the Cost Price above and posted Dr Inventory / Cr Opening Balance Equity.</small>
+        </div>
+        <div class="form-group">
+          <label>Opening date</label>
+          <input type="date" name="opening_date" class="form-control focus-ring" value="@(draft is not null ? draft.Cell("opening_date") : "")">
+          <small style="color:var(--muted);">Blank = today. Date it before your first purchase or sale.</small>
+        </div>
       </div>
-      <div class="form-group">
-        <label>Opening date</label>
-        <input type="date" name="opening_date" class="form-control focus-ring" value="@(draft is not null ? draft.Cell("opening_date") : "")">
-        <small style="color:var(--muted);">Blank = today. Date it before your first purchase or sale.</small>
+    </section>
+    }
+    <section class="fs">
+      <header><h3>Tax and weight</h3><p>Used on FBR invoices, and to split charges by weight.</p></header>
+      <div class="fg">
+        <div class="form-group">
+          <label>HS Code</label>
+          <input type="text" name="hs_code" id="hsCode" list="hsList" autocomplete="off" class="form-control focus-ring" value="@Model.Or("hs_code")" placeholder="e.g. 8541.4000">
+          <datalist id="hsList">@foreach (var h in Model.HsCodeList) { <option value="@h.Code" data-uom="@h.Uom">@h.Description</option> }</datalist>
+          <small style="display:block;margin-top:4px;color:var(--muted);">Harmonised System tariff code — sent to FBR Digital Invoicing. <a href="/inventory/hs-codes/">HS Codes</a></small>
+        </div>
+        <div class="form-group">
+          <label>HS Unit (FBR)</label>
+          <input type="text" name="hs_unit" id="hsUnit" list="hsUoms" autocomplete="off" maxlength="100" class="form-control focus-ring" value="@Model.HsUnit" placeholder="From the HS code">
+          <datalist id="hsUoms">@foreach (string u in Model.Uoms) { <option value="@u"></option> }</datalist>
+          <small style="display:block;margin-top:4px;color:var(--muted);">Used on FBR invoices only. Your own invoices use Unit.</small>
+        </div>
+        <div class="form-group" id="hsFactorBox">
+          <label id="hsFactorLabel">Conversion</label>
+          <input type="text" inputmode="decimal" name="hs_factor" id="hsFactor" class="form-control focus-ring" value="@Model.HsFactor">
+          <small style="display:block;margin-top:4px;color:var(--muted);" id="hsFactorNote"></small>
+        </div>
+        <div class="form-group">
+          <label>Unit Weight</label>
+          <input type="number" name="weight" step="any" min="0" class="form-control focus-ring" value="@Model.NotBlank("weight", "")" placeholder="0.00">
+          <small style="display:block;margin-top:4px;color:var(--muted);">Weight of one unit. Used to split charges set to &ldquo;By weight&rdquo; — lines with no weight fall back to value.</small>
+        </div>
       </div>
-    </div>
-    }
-    @if (Model.Product is not null)
-    {
-    <div class="form-group">
-      <label><input type="checkbox" name="is_active" checked="@MasterData.Truthy(Model.F("is_active"))"> Active</label>
-    </div>
-    }
+    </section>
     <div class="form-actions">
       <button type="submit" class="btn btn-primary" onclick="return checkDupBeforeSubmit()">@(Model.Product is null ? "Create" : "Update")</button>
       <a href="/inventory/products/" class="btn btn-outline">Cancel</a>

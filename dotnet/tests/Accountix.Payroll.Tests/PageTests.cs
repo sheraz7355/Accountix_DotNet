@@ -68,7 +68,7 @@ public sealed class PageTests(PageHarness h) : IClassFixture<PageHarness>
             Assert.True(r.StatusCode == HttpStatusCode.OK, $"{url}: {(int)r.StatusCode}");
             Assert.True(h.Host.Queries.Count <= 20, $"{url}: {h.Host.Queries.Count} queries\n{string.Join("\n", h.Host.Queries.Repeated(3))}");
             Assert.Contains("<title>", html);
-            Assert.Contains("Accountix ERP</h2>", html);       // the HR topbar label
+            Assert.Matches("<h2 class=\"page-title\"[^>]*>(?!Accountix ERP)[^<]+</h2>", html);   // the topbar names the page
             foreach (Match m in Regex.Matches(html, @"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", RegexOptions.Singleline))
             {
                 Assert.DoesNotContain("&quot;", m.Groups[1].Value);

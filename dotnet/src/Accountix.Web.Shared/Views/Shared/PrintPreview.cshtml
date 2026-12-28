@@ -1,0 +1,33 @@
+@model PrintPreview
+@*
+  The preview every document's Print button opens: the A4 page as it prints, with Print, PDF and Excel.
+*@
+@{ Layout = null; }
+<!DOCTYPE html>
+<html lang="en" data-ui="v2">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>@Model.Title @Model.Number</title>
+<script>(function(){try{var t=localStorage.getItem("ax-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<link rel="stylesheet" href="/static/css/ui.css">
+<link rel="stylesheet" href="/static/css/paper.css">
+<style>@@page{@@bottom-right{content:"Page " counter(page) " of " counter(pages);font:9px Inter,Arial,sans-serif;color:#55555a}@@bottom-left{content:"@Html.Raw(Model.CssNumber)";font:9px Inter,Arial,sans-serif;color:#55555a}}</style>
+</head>
+<body class="pv">
+<div class="pv-bar">
+  <div class="pv-t">
+    <b>@Model.Title @Model.Number</b>
+    @if (Model.Draft) { <span class="pv-draft">Not approved yet</span> } else { <span>@Model.Status</span> }
+  </div>
+  <div class="pv-b">
+    <button type="button" class="pv-main" data-print>Print</button>
+    <a href="@(Model.ExportUrl)?fmt=pdf">PDF</a>
+    <a href="@(Model.ExportUrl)?fmt=excel">Excel</a>
+    <a href="@Model.BackUrl">@Model.BackLabel</a>
+  </div>
+</div>
+<main class="pv-sheets" data-sheets>@Html.Raw(Model.Html)</main>
+<script src="/static/js/paper.js"></script>
+</body>
+</html>

@@ -34,7 +34,6 @@ public sealed class BankRecTests(AccountingApp app) : IClassFixture<AccountingAp
         int payment = await PostApprovedAsync(c, "BPV", d.Bank, d.Expense, 1200m, yesterday);
 
         await using var s = await app.SessionAsync(Viewport.Named(viewport), E2EEnv.OwnerB, E2EEnv.CompanyB, test: "bankrec");
-        s.AcceptDialogs = true;   // Delete asks with confirm(), as in Python
         var p = s.Page;
         await s.GoAsync("/accounting/bank-reconciliation");
         await p.Locator("select[name=account_id]").SelectOptionAsync(d.Bank.ToString());
@@ -78,8 +77,8 @@ public sealed class BankRecTests(AccountingApp app) : IClassFixture<AccountingAp
         // Reopen (the latest completed one), then delete the draft.
         await VoucherUi.SubmitAndWaitAsync(s, p.GetByRole(AriaRole.Button, new() { Name = "Reopen" }), $@"/accounting/bank-reconciliation/{rec}$");
         Assert.Equal("draft", Status(rec));
-        await VoucherUi.SubmitAndWaitAsync(s, p.GetByRole(AriaRole.Button, new() { Name = "Delete" }), @"/accounting/bank-reconciliation$");
-        Assert.Contains(s.Dialogs, x => x.StartsWith("confirm"));
+        await s.ConfirmedAsync(p.GetByRole(AriaRole.Button, new() { Name = "Delete" }), "Delete this reconciliation");
+        Assert.EndsWith("/accounting/bank-reconciliation", p.Url);
         Assert.Null(Status(rec));
         await s.AssertCleanAsync();
 

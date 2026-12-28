@@ -27,6 +27,7 @@
     <ProjectReference Include="..\..\src\Modules\Accountix.Hr\Accountix.Hr.csproj" />
     <!-- The period-close race posts through Accounting's voucher form and checks Books Integrity (Executive). -->
     <ProjectReference Include="..\..\src\Modules\Accountix.Accounting\Accountix.Accounting.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Accountix.Invoicing\Accountix.Invoicing.csproj" />
     <ProjectReference Include="..\..\src\Modules\Accountix.Executive\Accountix.Executive.csproj" />
   </ItemGroup>
 

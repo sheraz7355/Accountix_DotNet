@@ -26,7 +26,7 @@
     <a href="/accounting/vouchers?type=@vt" class="acct-type">
       <span class="acct-type-code">@vt</span>
       <span class="acct-type-name">@name</span>
-      @if (Model.Viewable.Contains(vt)) { <span class="acct-type-count">@Model.ByType.GetValueOrDefault(vt) entries</span> }
+      @if (Model.Viewable.Contains(vt)) { <span class="acct-type-count">@Model.ByType.GetValueOrDefault(vt) @(Model.ByType.GetValueOrDefault(vt) == 1 ? "entry" : "entries")</span> }
     </a>
     }
     else
@@ -34,7 +34,7 @@
     <div class="acct-type">
       <span class="acct-type-code">@vt</span>
       <span class="acct-type-name">@name</span>
-      @if (Model.Viewable.Contains(vt)) { <span class="acct-type-count">@Model.ByType.GetValueOrDefault(vt) entries</span> }
+      @if (Model.Viewable.Contains(vt)) { <span class="acct-type-count">@Model.ByType.GetValueOrDefault(vt) @(Model.ByType.GetValueOrDefault(vt) == 1 ? "entry" : "entries")</span> }
     </div>
     }
   }

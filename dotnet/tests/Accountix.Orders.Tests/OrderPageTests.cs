@@ -73,7 +73,10 @@ public partial class OrderPageTests
                  })
         {
             string mine = await (await c.GetAsync(url)).Content.ReadAsStringAsync();
-            Golden.Match(name, [.. w.EditorLines(Fingerprint(mine), key[..2]), World.ScriptBody(InlineScript(mine))], key);
+            // A saved order has a Print link the Python page did not have.
+            Assert.Equal(!key.EndsWith(" new"), mine.Contains("id=\"printBtn\""));
+            Golden.Match(name, [.. w.EditorLines(Fingerprint(mine), key[..2]).Where(l => !l.StartsWith("a#printBtn")), World.ScriptBody(InlineScript(mine))], key,
+                redesigned: l => l.Replace("&#9881; Settings", "Settings").Replace("+ Add lines", "+ Add a line").Replace("&#10005; Clear all lines", "Clear all lines"));   // the gear and the cross beside the words
             Assert.Contains("<link rel=\"stylesheet\" href=\"/static/css/order_editor.css\">", mine);
             // The editor's own data is JSON to the byte: nothing HTML-encoded inside the script.
             string data = string.Join("\n", InlineScript(mine).Split('\n').Take(4));
@@ -156,8 +159,9 @@ public partial class OrderPageTests
     private static string ListBody(string html)
     {
         int start = html.IndexOf("<div class=\"page-header\">", StringComparison.Ordinal);
-        int end = html.IndexOf("<style>", start, StringComparison.Ordinal);
-        string body = Regex.Replace(html[start..end], "<input name=\"__RequestVerificationToken\"[^>]*>", "");
+        var end = Regex.Match(html[start..], @"</table>\s*</div>\s*</div>");
+        Assert.True(end.Success, "the list's table has no end");
+        string body = Regex.Replace(html.Substring(start, end.Index + end.Length), "<input name=\"__RequestVerificationToken\"[^>]*>", "");
         body = Regex.Replace(body, "selected(=\"selected\")?", "selected");
         body = System.Net.WebUtility.HtmlDecode(Regex.Replace(body, ">\\s+<", "><"));
         return Regex.Replace(Regex.Replace(body, "\\s+", " "), " >", ">").Trim();

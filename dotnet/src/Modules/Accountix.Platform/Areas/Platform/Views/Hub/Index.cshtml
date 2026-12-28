@@ -1,5 +1,13 @@
 @model Accountix.Platform.Controllers.HubController.HubModel
-@{ Layout = null; }
+@{
+    Layout = null;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    bool sold = Model.Months.Any(m => m.Sales is not null), bought = Model.Months.Any(m => m.Purchases is not null);
+    var chart = Model.Months.Count == 0 ? null : new MonthColumns(sold && bought ? "Sales and purchases" : sold ? "Sales" : "Purchases",
+        sold && bought ? ["Sales", "Purchases"] : sold ? ["Sales"] : ["Purchases"],
+        Model.Months.Select(m => new MonthColumns.Slot(m.Start.ToString("MMM", inv), m.Start.ToString("MMMM yyyy", inv),
+            new[] { m.Sales, m.Purchases }.Where(v => v is not null).Select(v => v!.Value).ToList())).ToList());
+}
 <!doctype html>
 
 <html lang="en" data-ui="v2">
@@ -8,108 +16,143 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
     <title>@(Model.CompanyName ?? "Select Module")</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232B7263'/><text x='16' y='22' font-size='18' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'>A</text></svg>">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2317191A'/><text x='16' y='22' font-size='18' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'>A</text></svg>">
     <partial name="_V2Head" />
 <partial name="_Antiforgery" />
     <style>
-      body { background: var(--v2-ground); margin: 0; min-height: 100vh;
-             font-family: Inter, "Segoe UI", system-ui, sans-serif; }
-      .hub-wrap { width: 100%; max-width: 1080px; margin: 0 auto; padding: 40px 20px 32px;
-                  min-height: 100vh; display: flex; flex-direction: column; }
-      /* One hairline and real whitespace, not a bordered box inside a bordered
-         box (§1). The header was a blurred translucent card over a gradient. */
-      .hub-header { display: flex; align-items: center; gap: 14px; margin-bottom: 26px;
-                    padding-bottom: 18px; border-bottom: 1px solid var(--v2-line); }
-      .hub-brand { width: 44px; height: 44px; flex: none; border-radius: 11px;
-                   background: var(--v2-ink); color: var(--v2-ground);
-                   display: flex; align-items: center; justify-content: center;
-                   font-size: 19px; font-weight: 600; }
-      .hub-heading { min-width: 0; }
-      .hub-title { margin: 0; font-size: 21px; font-weight: 600; color: var(--v2-ink);
-                   letter-spacing: -.02em; white-space: nowrap; overflow: hidden;
-                   text-overflow: ellipsis; }
-      .hub-subtitle { margin: 2px 0 0; color: var(--v2-muted); font-size: 12px; }
-      .hub-count { margin-left: auto; flex: none; padding: 4px 10px; border-radius: 6px;
-                   background: var(--v2-sunk); color: var(--v2-body); font-size: 11.5px;
-                   font-weight: 500; font-variant-numeric: tabular-nums; }
-      .hub-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-      /* (0,2,0) so these answer ui.css's own component rules at equal
-         specificity and win on source order — the documented tie-break (§2). */
-      .hub-grid .mod-card { position: relative; display: flex; flex-direction: column; gap: 12px;
-                  background: var(--v2-surface); border-radius: 11px; padding: 18px 16px 16px;
-                  text-decoration: none; color: var(--v2-ink);
-                  border: 1px solid var(--v2-line); overflow: hidden;
-                  transition: border-color .15s ease, background .15s ease; }
-      .hub-grid .mod-card:hover { border-color: var(--v2-line-2); background: var(--v2-hover);
-                                  text-decoration: none; }
-      .hub-grid .mod-card:focus-visible { outline: 2px solid var(--v2-ink); outline-offset: 2px; }
-      .mod-ico { width: 40px; height: 40px; border-radius: 10px;
-                 background: var(--v2-sunk); color: var(--v2-ink); display: flex;
-                 align-items: center; justify-content: center; }
-      .mod-ico svg { width: 22px; height: 22px; }
-      .mod-body { display: flex; flex-direction: column; gap: 4px; }
-      .mod-title { font-size: 13.5px; font-weight: 600; color: var(--v2-ink); letter-spacing: -.01em; }
-      .mod-desc { font-size: 11.5px; color: var(--v2-muted); line-height: 1.5; }
-      .mod-go { margin-top: 2px; font-size: 11.5px; font-weight: 500; color: var(--v2-accent); }
-      .hub-footer { display: flex; justify-content: center; margin-top: 26px; }
-      .hub-footer a { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px;
-                      color: var(--v2-muted); text-decoration: none; padding: 7px 14px;
-                      border: 1px solid var(--v2-line); border-radius: 8px;
-                      background: var(--v2-surface);
-                      transition: color .15s, border-color .15s; }
-      .hub-footer a:hover { color: var(--v2-ink); border-color: var(--v2-line-2); }
-      @@media (max-width: 900px) { .hub-grid { grid-template-columns: repeat(2, 1fr); } }
-      @@media (max-width: 560px) {
-        .hub-wrap { padding: 20px 14px 24px; }
-        .hub-header { padding-bottom: 14px; gap: 12px; }
-        .hub-brand { width: 40px; height: 40px; font-size: 17px; border-radius: 10px; }
-        .hub-title { font-size: 18px; }
-        .hub-count { display: none; }
-        .hub-grid { grid-template-columns: 1fr; gap: 10px; }
-        .hub-grid .mod-card { flex-direction: row; align-items: center; gap: 14px; padding: 14px; }
-        .mod-go { display: none; }
-        .mod-desc { -webkit-line-clamp: 2; } }
-      @@media (prefers-reduced-motion: reduce) {
-        .hub-grid .mod-card { transition: none; } }
+      body { background: var(--v2-ground); color: var(--v2-ink); margin: 0; min-height: 100vh; font: 14px/1.5 Inter, "Segoe UI", system-ui, sans-serif; }
+      a { color: inherit; text-decoration: none; }
+      .hub-bar { background: var(--v2-surface); border-bottom: 1px solid var(--v2-line); }
+      .hub-in { width: min(1200px, 100%); margin: 0 auto; padding: 0 24px; box-sizing: border-box; }
+      .hub-tools { display: flex; align-items: center; gap: 4px; height: 56px; }
+      .hub-tools > :first-child { margin-right: auto; display: flex; align-items: center; gap: 10px; font-weight: 600; }
+      .hub-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: var(--v2-ink); color: var(--v2-surface); font-weight: 700; }
+      .hub-tools a { padding: 9px 12px; border-radius: 6px; color: var(--v2-body); font-weight: 500; font-size: 13px; }
+      .hub-tools a:hover { background: var(--v2-hover); color: var(--v2-ink); }
+      .hub-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 32px 0 24px; }
+      .hub-title { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -.022em; line-height: 1.2; overflow-wrap: anywhere; }
+      .hub-subtitle { margin: 5px 0 0; color: var(--v2-muted); }
+      .hub-find { display: flex; align-items: center; gap: 10px; width: min(340px, 100%); height: 42px; padding: 0 10px 0 13px; border: 1px solid var(--v2-line-2); border-radius: 8px;
+        background: var(--v2-surface); color: var(--v2-muted); font: inherit; cursor: pointer; text-align: left; }
+      .hub-find:hover { border-color: var(--v2-muted); }
+      .hub-find svg { width: 17px; height: 17px; } .hub-find span { flex: 1; }
+      .hub-find kbd { font: 500 12px/20px Inter, sans-serif; padding: 0 6px; border-radius: 4px; border: 1px solid var(--v2-line); }
+      .hub-main { padding-bottom: 56px; }
+      .hub-co { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      /* The modules: large, equal, one press each. */
+      .hub-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+      .mod-card { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 146px; padding: 18px; background: var(--v2-surface); border: 1px solid var(--v2-line);
+        border-radius: 10px; transition: border-color .15s, transform .15s; }
+      .mod-card:hover { border-color: var(--v2-ink); transform: translateY(-2px); }
+      .mod-card:focus-visible { outline: 2px solid var(--v2-accent); outline-offset: 2px; }
+      .mod-ico { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 9px; background: var(--v2-accent-soft); }
+      .mod-ico svg { width: 21px; height: 21px; color: var(--v2-accent); }
+      .mod-title { margin-top: 14px; font-size: 15.5px; font-weight: 600; letter-spacing: -.01em; }
+      .mod-desc { margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: var(--v2-muted); }
+      .mod-due { position: absolute; top: 18px; right: 18px; padding: 3px 9px; border-radius: 99px; background: var(--v2-warn-bg); color: var(--v2-warn); font-size: 12px; font-weight: 600; }
+      .hub-now { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+      .hub-now > * { grid-column: span 2; border-radius: 10px !important; } .hub-now > :only-child { grid-column: 1 / -1; }
+      .hub-side { display: grid; gap: 14px; align-content: start; }
+      .hub-box { background: var(--v2-surface); border: 1px solid var(--v2-line); border-radius: 10px; overflow: hidden; }
+      .hub-box h2 { margin: 0; padding: 14px 18px; font-size: 14px; font-weight: 600; border-bottom: 1px solid var(--v2-line); }
+      .hub-q { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 42px; padding: 0 18px; border-top: 1px solid var(--v2-line); }
+      .hub-q:first-of-type { border-top: 0; } .hub-q:hover { background: var(--v2-hover); }
+      .hub-q b { font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; }
+      .hub-q span { font-weight: 500; } .hub-q small { margin-left: 8px; color: var(--v2-muted); font-size: 12.5px; font-weight: 400; }
+      .hub-q em { font-style: normal; font-variant-numeric: tabular-nums; }
+      .hub-none { margin: 0; padding: 20px 18px; color: var(--v2-muted); }
+      .hub-jobs { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--v2-line); }
+      .hub-jobs a { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 18px; background: var(--v2-surface); font-weight: 500; }
+      .hub-jobs a:hover { background: var(--v2-hover); } .hub-jobs a:last-child:nth-child(odd) { grid-column: 1 / -1; }
+      .hub-jobs svg { width: 18px; height: 18px; color: var(--v2-muted); flex: none; }
+      .hub-now > .cc { display: flex; flex-direction: column; } .hub-now .cc-plot { flex: 1 0 250px; height: auto; min-height: 250px; }
+      @@media (max-width: 1020px) { .hub-now > * { grid-column: 1 / -1; } .mod-card { min-height: 122px; } .mod-desc, .mod-due i { display: none; } }
+      @@media (max-width: 720px) {
+        .hub-in { padding: 0 14px; } .hub-tools a { padding: 12px 7px; font-size: 13px; } .hub-find kbd { display: none; } .hub-find { width: 100%; height: 46px; }
+        .hub-head { padding: 20px 0 16px; gap: 14px; } .hub-title { font-size: 22px; }
+        .hub-grid { grid-template-columns: 1fr 1fr; gap: 10px; } .hub-now { gap: 10px; margin-top: 10px; } .hub-side { gap: 10px; }
+        .mod-card { min-height: 112px; padding: 14px; } .mod-desc { display: none; } .mod-title { font-size: 14.5px; line-height: 1.3; margin-top: 12px; } .mod-due { top: 14px; right: 12px; }
+        .mod-due i { display: none; }
+        .hub-q { min-height: 50px; padding: 0 14px; } .hub-q small { display: block; margin: 0; } .hub-jobs a { padding: 6px 14px; }
+        .hub-now > .hub-side { order: -1; }
+      }
+      .hub-where { display: none; }
+      @@media (max-width: 480px) { .hub-co { display: none; } .hub-mark { display: grid !important; } .hub-where { display: inline; } }
+      @@media (max-width: 380px) { .hub-tools a { font-size: 12.5px; } }
     </style>
 </head>
 <body>
     <partial name="_Flash" />
-    <div class="hub-wrap">
-        
-        <header class="hub-header">
-            <div class="hub-brand">@((Model.CompanyName ?? "?")[..1].ToUpperInvariant())</div>
-            <div class="hub-heading">
-                <h1 class="hub-title">@(Model.CompanyName ?? "Select Module")</h1>
-                <p class="hub-subtitle">@Model.UserName &bull; @ViewHelpers.Title(Model.RoleName)</p>
-            </div>
-            @if (Model.Modules.Count > 0) {<span class="hub-count">@Model.Modules.Count modules</span>}
+    <header class="hub-bar">
+        <div class="hub-in hub-tools">
+            <span><span class="hub-mark" aria-hidden="true">A</span><span class="hub-co">@(Model.CompanyName ?? "Accountix")</span></span>
             <partial name="_ThemeToggle" />
-        </header>
-        <div class="hub-grid">
-            @foreach (var m in Model.Modules) {
-<a href="@m.Url" class="mod-card" aria-label="@m.Title">
-  <span class="mod-ico" aria-hidden="true">@Html.Raw(HubController.IconSvg(m.Icon))</span>
-  <span class="mod-body">
-    <span class="mod-title">@m.Title</span>
-    <span class="mod-desc">@m.Desc</span>
-    <span class="mod-go">Open module &nbsp;&rarr;</span>
-  </span>
-</a>
-}
-<a href="/settings/" class="mod-card" aria-label="Settings">
-  <span class="mod-ico" aria-hidden="true">@Html.Raw(HubController.IconSvg("gear"))</span>
-  <span class="mod-body">
-    <span class="mod-title">Settings</span>
-    <span class="mod-desc">@if (Model.HasSettings) {<text>Account, company, reports, inventory, invoices &amp; rights</text>} else {<text>Your account &amp; preferences</text>}</span>
-    <span class="mod-go">Open settings &nbsp;&rarr;</span>
-  </span>
-</a>
+            <a href="/portal/">Companies</a>
+            <a href="/settings/" title="@(Model.HasSettings ? "Account, company, reports, inventory, invoices & rights" : "Your account & preferences")">Settings</a>
+            <a href="/auth/logout">Logout</a>
         </div>
-        <div class="hub-footer">
-            <a href="/auth/logout">&larr; Logout</a>
+    </header>
+    <main class="hub-in hub-main">
+        <div class="hub-head">
+            <div>
+                <h1 class="hub-title">Welcome, @Model.UserName</h1>
+                <p class="hub-subtitle"><span class="hub-where">@Model.CompanyName, </span>@Model.Today.ToString("dddd, d MMMM yyyy", inv)<span class="sr-only">, @ViewHelpers.Title(Model.RoleName), @Model.Modules.Count modules</span></p>
+            </div>
+            <button type="button" class="hub-find" data-finder aria-keyshortcuts="Control+K Meta+K">
+                @Icons.Svg("search")
+                <span>Find a page or job</span><kbd data-finder-key>Ctrl K</kbd>
+            </button>
         </div>
-    </div>
+        <nav class="hub-grid" aria-label="Modules">
+            @foreach (var m in Model.Modules)
+            {
+            <a href="@m.Url" class="mod-card">
+                <span class="mod-ico" aria-hidden="true">@Html.Raw(HubController.IconSvg(m.Icon))</span>
+                <span class="mod-title">@m.Title</span>
+                <span class="mod-desc">@m.Desc</span>
+                @if (m.ToApprove > 0) {<span class="mod-due">@m.ToApprove<i style="font-style:normal"> to approve</i></span>}
+            </a>
+            }
+        </nav>
+        @if (Model.Months.Count > 0 || Model.HasQueue || Model.Jobs.Count > 0)
+        {
+        <div class="hub-now">
+            @if (chart is not null) { <partial name="_MonthColumns" model="chart" /> }
+            @if (Model.HasQueue || Model.Jobs.Count > 0)
+            {
+            <div class="hub-side">
+            @if (Model.Jobs.Count > 0)
+            {
+            <section class="hub-box" aria-label="Start">
+                <h2>Start</h2>
+                <div class="hub-jobs">
+                    @foreach (var j in Model.Jobs)
+                    {
+                    <a href="@j.Url">@Icons.Svg(j.Svg)@j.Label</a>
+                    }
+                </div>
+            </section>
+            }
+            @if (Model.HasQueue)
+            {
+            <section class="hub-box" aria-label="Waiting for approval">
+                <h2>Waiting for approval</h2>
+                @foreach (var q in Model.Queue)
+                {
+                <a class="hub-q" href="@q.Url"><b>@q.Count</b><span>@q.Label@if (q.Oldest is DateTime o) {<small>since @o.ToString("d MMM yyyy", inv)</small>}</span><em>@if (q.Amount is decimal v) {@Html.Amount(v, 0)}</em></a>
+                }
+                @if (Model.Queue.Count == 0)
+                {
+                <p class="hub-none">Nothing is waiting. Every invoice, order and voucher is approved.</p>
+                }
+            </section>
+            }
+            </div>
+            }
+        </div>
+        }
+    </main>
+<script src="/static/js/ux.js"></script>
 <script src="/static/js/theme.js"></script>
 </body>
 </html>
