@@ -239,7 +239,7 @@ public sealed class InvoicePrint(AccountixDbContext db, DocSettings settings, IE
     public async Task<PrintDoc> SalesDocAsync(InvInvoice invoice, CancellationToken ct, IReadOnlyList<InvInvoiceItem>? items = null,
                                               IReadOnlyDictionary<int, InvProduct>? products = null, IReadOnlyList<AdditionalCharge>? charges = null,
                                               InvoiceTemplate? template = null, bool templateGiven = false, CompanyInfo? company = null,
-                                              string? numberFormat = null, decimal? returned = null)
+                                              string? numberFormat = null, decimal? returned = null, InvoicePaper.Copy? copy = null)
     {
         if (!templateGiven) template = await TemplateForAsync("sales", ct);
         company ??= await CompanyAsync(ct);
@@ -251,13 +251,13 @@ public sealed class InvoicePrint(AccountixDbContext db, DocSettings settings, IE
         foreach (var block in blocks ?? [])
             if (await block.MarkAsync(invoice.Id, ct) is { } mark) marks.Add(mark);
         returned ??= (await ReturnedAsync("sales", [invoice.Id], ct)).GetValueOrDefault(invoice.Id);
-        return InvoicePaper.Sales(invoice, customer, items, products, charges, company, template, numberFormat ?? company.NumberFormat ?? "en", marks, returned.Value);
+        return InvoicePaper.Sales(invoice, customer, items, products, charges, company, template, numberFormat ?? company.NumberFormat ?? "en", marks, returned.Value, copy);
     }
 
     /// <summary>The purchase invoice as the shared document.</summary>
     public async Task<PrintDoc> PurchaseDocAsync(InvPurchaseInvoice invoice, CancellationToken ct, IReadOnlyList<InvPurchaseInvoiceItem>? items = null,
                                                  IReadOnlyDictionary<int, InvProduct>? products = null, InvoiceTemplate? template = null,
-                                                 bool templateGiven = false, CompanyInfo? company = null, string? numberFormat = null, decimal? returned = null)
+                                                 bool templateGiven = false, CompanyInfo? company = null, string? numberFormat = null, decimal? returned = null, InvoicePaper.Copy? copy = null)
     {
         if (!templateGiven) template = await TemplateForAsync("purchase", ct);
         company ??= await CompanyAsync(ct);
@@ -265,8 +265,15 @@ public sealed class InvoicePrint(AccountixDbContext db, DocSettings settings, IE
         products ??= await ProductsAsync(items.Select(i => i.ProductId), ct);
         var supplier = invoice.Supplier ?? await db.Set<InvSupplier>().AsNoTracking().FirstOrDefaultAsync(s => s.Id == invoice.SupplierId, ct);
         returned ??= (await ReturnedAsync("purchase", [invoice.Id], ct)).GetValueOrDefault(invoice.Id);
-        return InvoicePaper.Purchase(invoice, supplier, items, products, company, template, numberFormat ?? company.NumberFormat ?? "en", returned.Value);
+        return InvoicePaper.Purchase(invoice, supplier, items, products, company, template, numberFormat ?? company.NumberFormat ?? "en", returned.Value, copy);
     }
+
+    /// <summary>One copy for the preview or a download: the columns asked for, and the order and project it belongs to.</summary>
+    public async Task<InvoicePaper.Copy> CopyAsync(Microsoft.Extensions.Primitives.StringValues cols, int? salesOrder, int? purchaseOrder, int? label, CancellationToken ct) => new(
+        PrintOption.Parse(cols.Count == 0 ? null : cols.ToString()),   // "?cols=" is a choice too: no optional column
+        salesOrder is int so ? await db.Set<InvSalesOrder>().Where(x => x.Id == so).Select(x => x.SoNumber).FirstOrDefaultAsync(ct) ?? ""
+            : purchaseOrder is int po ? await db.Set<InvPurchaseOrder>().Where(x => x.Id == po).Select(x => x.PoNumber).FirstOrDefaultAsync(ct) ?? "" : "",
+        label is int l ? await db.Set<ProjectLabel>().Where(x => x.Id == l).Select(x => x.Name).FirstOrDefaultAsync(ct) ?? "" : "");
 
     /// <summary>What approved returns have credited, per invoice.</summary>
     public async Task<Dictionary<int, decimal>> ReturnedAsync(string side, IReadOnlyCollection<int> ids, CancellationToken ct) => side == "sales"

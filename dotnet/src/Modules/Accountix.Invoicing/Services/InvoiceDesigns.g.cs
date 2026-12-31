@@ -16,24 +16,30 @@ public static partial class InvoiceDesigns
     /// <summary>DESIGNS: (key, label, description).</summary>
     public static readonly IReadOnlyList<(string Key, string Label, string Description)> Designs =
     [
-        ("classic", "Classic", "Centred letterhead with ruled divisions. Formal and conservative — the look most customers expect from an invoice."),
-        ("modern", "Modern", "Logo left, invoice details right, under a slim colour bar. Clean and current without being loud."),
-        ("minimal", "Minimal", "Generous white space and hairline rules. Understated; lets the numbers speak."),
-        ("bold", "Bold", "Solid colour header block. High contrast and easy to pick out of a pile of paperwork."),
-        ("letterhead", "Letterhead", "Logo on the left with the company name centred across the page and the invoice number and date on the right. Customer on the left, invoice details on the right below it."),
+        ("tax", "Tax invoice", "Seller and buyer side by side with their tax numbers, a strip of details and a tax summary."),
+        ("commercial", "Commercial", "The full ruled grid used in trade: both parties on the left, every detail in its own cell on the right."),
+        ("corporate", "Corporate", "Your name first, a strip of details, and the amount due in large figures."),
+        ("executive", "Executive", "Three open columns, no boxes, and the total in a solid bar."),
+        ("striped", "Striped", "Shaded alternate lines that are easy to follow across a wide invoice."),
+        ("letterhead", "Letterhead", "Your logo and name at the top left, with the customer and details in one box."),
+        ("classic", "Classic", "Centred name over a double rule. Formal and conservative."),
+        ("modern", "Modern", "A slim colour bar across the top and a large title."),
+        ("minimal", "Minimal", "No rules in the head and a quiet title."),
+        ("bold", "Bold", "Your name and the title in a solid colour block."),
+        ("compact", "Compact", "Small, tight type, for invoices with many lines."),
     ];
 
     /// <summary>ACCENT_PRESETS: (colour, name).</summary>
     public static readonly IReadOnlyList<(string Color, string Name)> AccentPresets =
     [
-        ("#0f766e", "Teal"),
-        ("#1d4ed8", "Blue"),
-        ("#6d28d9", "Purple"),
-        ("#b91c1c", "Red"),
-        ("#c2410c", "Orange"),
-        ("#166534", "Green"),
-        ("#334155", "Slate"),
         ("#0f172a", "Black"),
+        ("#334155", "Slate"),
+        ("#1e3a5f", "Navy"),
+        ("#0f766e", "Teal"),
+        ("#166534", "Green"),
+        ("#7f1d1d", "Burgundy"),
+        ("#b91c1c", "Red"),
+        ("#78502c", "Bronze"),
     ];
 
     /// <summary>PLACEHOLDER_HELP, in order.</summary>
@@ -78,7 +84,7 @@ public static partial class InvoiceDesigns
         ("Header", [("show_logo", "Company logo", "Your logo at the top of the page"), ("show_company_tax_id", "Your tax / NTN number", "Required on a tax invoice in most places"), ("show_status", "Approved / unapproved stamp", "Useful internally, usually hidden from customers"), ("show_due_date", "Due date", "When payment is expected")]),
         ("Customer details", [("show_party_address", "Their address", null), ("show_party_contact", "Their phone and email", null), ("show_party_tax_id", "Their tax / NTN number", "Needed if they claim input tax")]),
         ("Amounts", [("show_discount", "Discount line", "Hide to show only the discounted price"), ("show_tax", "Sales tax line", null), ("show_delivery", "Delivery charges", null), ("show_installation", "Installation charges", null), ("show_bank_details", "Bank details for payment", "Your bank name, account title and number, printed beside the totals")]),
-        ("Columns", [("discount_display", "Discount columns", "Show discount % and amount per line item or as a combined total in the footer"), ("tax_display", "Tax columns", "Show sales tax % and amount per line item or as a combined total in the footer"), ("charges_display", "Charges columns", "Show charges (delivery/installation/commission etc.) per line item or as a combined total in the footer")]),
+        ("Columns", [("discount_display", "Discount columns", "Custom HTML designs only. The other designs print the columns the invoice was entered with"), ("tax_display", "Tax columns", "Custom HTML designs only. The other designs print the columns the invoice was entered with"), ("charges_display", "Charges columns", "Custom HTML designs only. The other designs print the columns the invoice was entered with")]),
         ("Footer", [("show_notes", "Notes", "Whatever was typed in the invoice's notes box"), ("show_signature", "Signature lines", "Space to sign on the printed page"), ("show_thanks", "Closing line", null)]),
     ];
 
@@ -87,7 +93,7 @@ public static partial class InvoiceDesigns
         ("Header", [("show_logo", "Company logo", "Your logo at the top of the page"), ("show_company_tax_id", "Your tax / NTN number", "Required on a tax invoice in most places"), ("show_status", "Approved / unapproved stamp", "Useful internally, usually hidden from customers"), ("show_due_date", "Due date", "When payment is expected")]),
         ("Supplier details", [("show_party_address", "Their address", null), ("show_party_contact", "Their phone and email", null), ("show_party_tax_id", "Their tax / NTN number", "Needed if they claim input tax")]),
         ("Amounts", [("show_discount", "Discount line", "Hide to show only the discounted price"), ("show_tax", "Sales tax line", null), ("show_commission", "Commission", null), ("show_freight", "Freight", null), ("show_loading", "Loading / unloading", null), ("show_withholding", "Withholding tax", null)]),
-        ("Columns", [("discount_display", "Discount columns", "Show discount % and amount per line item or as a combined total in the footer"), ("tax_display", "Tax columns", "Show sales tax % and amount per line item or as a combined total in the footer"), ("charges_display", "Charges columns", "Show charges (delivery/installation/commission etc.) per line item or as a combined total in the footer")]),
+        ("Columns", [("discount_display", "Discount columns", "Custom HTML designs only. The other designs print the columns the invoice was entered with"), ("tax_display", "Tax columns", "Custom HTML designs only. The other designs print the columns the invoice was entered with"), ("charges_display", "Charges columns", "Custom HTML designs only. The other designs print the columns the invoice was entered with")]),
         ("Footer", [("show_notes", "Notes", "Whatever was typed in the invoice's notes box"), ("show_signature", "Signature lines", "Space to sign on the printed page"), ("show_thanks", "Closing line", null)]),
     ];
 

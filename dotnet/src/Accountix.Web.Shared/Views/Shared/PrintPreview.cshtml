@@ -21,9 +21,20 @@
     @if (Model.Draft) { <span class="pv-draft">Not approved yet</span> } else { <span>@Model.Status</span> }
   </div>
   <div class="pv-b">
+    @if (Model.Options.Count > 0)
+    {
+    <details class="pv-cols"><summary>Columns</summary>
+      <div role="group" aria-label="Columns on this copy">
+        @foreach (var o in Model.Options)
+        {
+        <label><input type="checkbox" value="@o.Key" data-col checked="@o.On"> @o.Label</label>
+        }
+      </div>
+    </details>
+    }
     <button type="button" class="pv-main" data-print>Print</button>
-    <a href="@(Model.ExportUrl)?fmt=pdf">PDF</a>
-    <a href="@(Model.ExportUrl)?fmt=excel">Excel</a>
+    <a href="@(Model.ExportUrl)?fmt=pdf@(Model.Cols)">PDF</a>
+    <a href="@(Model.ExportUrl)?fmt=excel@(Model.Cols)">Excel</a>
     <a href="@Model.BackUrl">@Model.BackLabel</a>
   </div>
 </div>

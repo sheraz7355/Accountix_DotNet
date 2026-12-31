@@ -1,6 +1,6 @@
 /* A business document on A4 (PaperHtml): invoices, orders, credit notes, vouchers.
    Paper is always white with dark ink, whatever theme the app is in. */
-.paper{--ink:#161616;--soft:#55555a;--hair:#d9d9d6;box-sizing:border-box;width:210mm;min-height:297mm;margin:0 auto;padding:14mm 14mm 12mm;
+.paper{--ink:#161616;--soft:#55555a;--hair:#d9d9d6;--rule:#a9a9a6;--fill:#f1f1ef;box-sizing:border-box;width:210mm;min-height:297mm;margin:0 auto;padding:14mm 14mm 12mm;
   background:#fff;color:var(--ink);font:400 12.5px/1.5 Inter,"Segoe UI",Arial,sans-serif;display:flex;flex-direction:column;text-align:left;font-variant-numeric:tabular-nums}
 .paper *{box-sizing:border-box}
 .paper>*{flex:none}
@@ -14,41 +14,45 @@
 .pp-name{font-size:19px;font-weight:700;line-height:1.25;letter-spacing:-.01em}
 .paper .pp-title{font-size:21px;font-weight:600;line-height:1.2;color:var(--pa);white-space:nowrap;letter-spacing:-.01em;border:0}
 
-.pp-info{display:flex;justify-content:space-between;gap:10mm;padding:6mm 0}
-.pp-party{min-width:0;max-width:95mm}
+.pp-info{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);margin:6mm 0;border:1px solid var(--rule);break-inside:avoid}
+.pp-party{min-width:0;padding:3.5mm 4mm}
 .pp-pname{font-size:14.5px;font-weight:600;line-height:1.35}
-.pp-facts{flex:none;min-width:62mm}
-.pp-facts>div{display:flex;justify-content:space-between;gap:8mm;padding:1.5px 0}
-.pp-facts dt{color:var(--soft)}
-.pp-facts dd{font-weight:600;text-align:right;max-width:70mm}
+.pp-facts{min-width:0;border-left:1px solid var(--rule)}
+.pp-facts>div{display:flex;justify-content:space-between;gap:6mm;padding:1.4mm 4mm;border-top:1px solid var(--hair)}
+.pp-facts>div:first-child{border-top:0}
+.pp-facts dt{color:var(--soft);white-space:nowrap}
+.pp-facts dd{font-weight:600;text-align:right;min-width:0;overflow-wrap:anywhere}
+.pp-alone{grid-template-columns:minmax(0,1fr)}.pp-alone .pp-party{display:none}.pp-alone .pp-facts{border-left:0}
 
 .paper table{border-collapse:collapse;margin:0;background:none;font-size:inherit;min-width:0}
 .pp-items{width:100%}
-.paper .pp-items th{padding:7px 8px;background:none;color:var(--ink);font-size:11.5px;font-weight:600;text-align:left;vertical-align:bottom;line-height:1.3;
-  border:0;border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);text-transform:none;letter-spacing:0;position:static}
-.paper .pp-items td{padding:6.5px 8px;border:0;border-bottom:1px solid var(--hair);vertical-align:top;color:var(--ink);background:none}
-.paper .pp-items :is(th,td):first-child{padding-left:0}
-.paper .pp-items :is(th,td):last-child{padding-right:0}
+.paper .pp-items{border:1px solid var(--rule)}
+.paper .pp-items th{padding:7px 8px;background:var(--fill);color:var(--ink);font-size:11.5px;font-weight:600;text-align:left;vertical-align:bottom;line-height:1.3;
+  border:0;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);white-space:normal;text-transform:none;letter-spacing:0;position:static;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.paper .pp-items td{padding:6.5px 8px;border:0;border-right:1px solid var(--hair);border-bottom:1px solid var(--hair);vertical-align:top;color:var(--ink);background:none}
+.paper .pp-items :is(th,td):last-child{border-right:0}
 .pp-items :is(th,td):not(.w){width:1%}
 .pp-items td:not(.w){white-space:nowrap}
 .paper .pp-items .n{text-align:right}
 .paper .pp-items .i{color:var(--soft)}
 .pp-items .w{min-width:32mm;overflow-wrap:anywhere}
-.paper .pp-dense{font-size:10.5px}
-.paper .pp-dense th{font-size:10px;padding:6px 5px}
-.paper .pp-dense td{padding:5.5px 5px}
-.paper .pp-foot-row td{border-bottom:2px solid var(--ink);border-top:1px solid var(--ink);font-weight:700}
+.paper .pp-dense{font-size:10px}
+.pp-dense .w{min-width:26mm}
+.paper .pp-dense th{font-size:9.5px;padding:6px 4px}
+.paper .pp-dense td{padding:5.5px 4px}
+.paper .pp-foot-row td{border-bottom:0;border-top:1px solid var(--rule);font-weight:700;background:var(--fill);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 
 .pp-sum{display:flex;justify-content:space-between;gap:12mm;padding-top:5mm;break-inside:avoid}
 .pp-left{flex:1;min-width:0;display:flex;flex-direction:column;gap:4mm}
 .pp-words::first-letter{text-transform:uppercase}
 .pp-bank dl>div{display:flex;gap:4mm;font-size:11.5px}
 .pp-bank dt{color:var(--soft);min-width:22mm}
-.paper .pp-totals{flex:none;width:76mm;align-self:flex-start}
-.paper .pp-totals td{padding:3.5px 0;border:0;color:var(--ink);background:none}
+.paper .pp-totals{flex:none;width:80mm;align-self:flex-start;border:1px solid var(--rule)}
+.paper .pp-totals td{padding:5px 3mm;border:0;color:var(--ink);background:none}
 .paper .pp-totals td:first-child{color:var(--soft)}
-.paper .pp-totals td:last-child{text-align:right;white-space:nowrap;padding-left:6mm}
-.paper .pp-totals .pp-grand td{padding:7px 0;border-top:1px solid var(--ink);border-bottom:2px solid var(--ink);font-size:15px;font-weight:700;color:var(--ink)}
+.paper .pp-totals td:last-child{text-align:right;white-space:nowrap;padding-left:4mm}
+.paper .pp-totals tr+tr td{border-top:1px solid var(--hair)}
+.paper .pp-totals .pp-grand td{padding:8px 3mm;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);background:var(--fill);-webkit-print-color-adjust:exact;print-color-adjust:exact;font-size:15px;font-weight:700;color:var(--ink)}
 .pp-notes{margin-top:6mm;white-space:pre-line;break-inside:avoid;max-width:150mm}
 
 .pp-end{margin-top:auto!important;padding-top:16mm;break-inside:avoid}
@@ -58,7 +62,66 @@
 .pp-signs span{border-top:1px solid var(--ink);padding-top:4px;color:var(--soft);font-size:11px}
 .pp-closing{margin-top:6mm;text-align:center;color:var(--soft);font-size:11px}
 
+.paper .pp-tax{width:100%;max-width:92mm;border:1px solid var(--rule);font-size:11px}
+.paper .pp-tax :is(th,td){padding:4px 2.5mm;border:0;text-align:right;color:var(--ink);background:none;white-space:nowrap;position:static;text-transform:none;letter-spacing:0;font-size:11px}
+.paper .pp-tax th{font-weight:600;background:var(--fill);border-bottom:1px solid var(--rule);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.paper .pp-tax tr+tr td{border-top:1px solid var(--hair)}
+.paper .pp-tax :is(th,td):first-child{text-align:left}
+/* Details as a strip of cells, and the two parties side by side (Tax invoice, Corporate). */
+.paper .pp-strip{display:grid;border:1px solid var(--rule);border-width:1px 0 0 1px;margin:0 0 5mm;break-inside:avoid}
+.pp-strip>div{padding:2mm 3mm;border:1px solid var(--rule);border-width:0 1px 1px 0;min-width:0}
+.pp-strip dt{color:var(--soft);font-size:10.5px}.pp-strip dd{font-weight:600;overflow-wrap:anywhere}
+.pp-two{display:grid;grid-template-columns:1fr 1fr;margin-bottom:5mm;break-inside:avoid}
+.pp-two>div{min-width:0}
+
 /* The designs a company can choose in Settings. */
+.paper-tax .pp-head{display:grid;grid-template-columns:1fr;gap:4mm;justify-items:center;border-bottom:0;padding-bottom:4mm}
+.paper.paper-tax .pp-title{justify-self:stretch;text-align:center;font-size:18px;padding:2.2mm 0!important;border:1px solid var(--rule)!important;background:var(--fill);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.paper-tax .pp-co:not(:has(img)){display:none}
+.paper-tax .pp-two{margin-bottom:0;border:1px solid var(--rule);border-bottom:0}
+.paper-tax .pp-two>div{padding:3mm 4mm}.paper-tax .pp-two>div+div{border-left:1px solid var(--rule)}
+.paper-commercial .pp-head{border-bottom:0;padding-bottom:4mm;align-items:flex-end}
+.paper.paper-commercial .pp-title{margin:0 auto;font-size:19px;color:var(--ink)}.paper-commercial .pp-co:has(img)+.pp-title{margin:0}
+.paper-commercial .pp-two{margin:0;border:1px solid var(--rule);border-top:2px solid var(--pa);border-bottom:0}
+.pp-stack>div{padding:3mm 4mm}.pp-stack>div+div{border-top:1px solid var(--rule)}
+.paper.paper-commercial .pp-strip{margin:0;border-width:0 0 0 1px;grid-auto-rows:1fr}
+.paper-commercial .pp-strip>div:nth-child(2n){border-right:0}.paper-commercial .pp-strip>div:last-child:nth-child(odd){grid-column:1/-1;border-right:0}
+.paper-commercial .pp-strip>div:last-child,.paper-commercial .pp-strip>div:nth-last-child(2):nth-child(odd){border-bottom:0}
+.paper.paper-commercial .pp-items td{border-right-color:var(--rule);border-bottom:0}
+.paper.paper-commercial .pp-items .pp-foot-row td{border-right-color:var(--rule)}
+.paper-commercial .pp-co:not(:has(img)),.paper-executive .pp-co:not(:has(img)){display:none}
+.paper-executive .pp-head{flex-direction:row-reverse;align-items:center;border-bottom:0;padding-bottom:3mm}
+.paper.paper-executive .pp-title{font-size:27px;font-weight:700;margin-right:auto}
+.paper-executive .pp-two{grid-template-columns:1fr 1fr 1.05fr;gap:7mm;border-top:2px solid var(--pa);padding-top:5mm;margin-bottom:7mm}
+.pp-list>div{display:flex;justify-content:space-between;gap:3mm}.pp-list dt{color:var(--soft)}.pp-list dd{font-weight:600;text-align:right;overflow-wrap:anywhere}
+.paper.paper-executive .pp-items{border:0}
+.paper.paper-executive .pp-items th{background:none;border-right:0;border-top:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink)}
+.paper.paper-executive .pp-items td{border-right:0;padding-top:8px;padding-bottom:8px}
+.paper.paper-executive .pp-foot-row td{background:none;border-top:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);padding-top:7px;padding-bottom:7px}
+.paper.paper-executive .pp-totals{border:0}
+.paper.paper-executive .pp-totals .pp-grand td{background:var(--pa);color:#fff;border:0}
+.paper-striped .pp-head{border-bottom:2px solid var(--pa)}
+.paper-striped .pp-info{border-width:0 0 1px}.paper-striped .pp-party{padding-left:0}.paper-striped .pp-facts{border-left:0}.paper-striped .pp-facts>div{padding-right:0}
+.paper-striped .pp-alone{border-width:0 0 1px}
+.paper.paper-striped .pp-items{border-width:0 0 1px}
+.paper.paper-striped .pp-items :is(th,td){border-right:0}
+.paper.paper-striped .pp-items th{background:none;color:var(--pa);border-bottom:1.5px solid var(--pa)}
+.paper.paper-striped .pp-items td{border-bottom:0}
+.paper.paper-striped .pp-items tbody tr:nth-child(odd):not(.pp-foot-row) td{background:#f6f6f4;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.paper.paper-striped .pp-foot-row td{background:none}
+.paper-corporate .pp-head{border-bottom:2px solid var(--pa);margin-bottom:6mm}
+.paper.paper-corporate .pp-title{font-size:26px}
+.paper-corporate .pp-two{align-items:end;margin:1mm 0 6mm}
+.pp-due{text-align:right}.pp-due b{display:block;font-size:24px;font-weight:700;line-height:1.2;letter-spacing:-.01em}
+.paper.paper-corporate .pp-items th{background:var(--pa);color:#fff;border-color:var(--pa)}
+.paper.paper-corporate .pp-items :is(th,td){border-right:0}
+.paper-compact{font-size:10.5px;line-height:1.4}
+.paper-compact .pp-name{font-size:15px}.paper.paper-compact .pp-title{font-size:16px}.paper-compact .pp-pname{font-size:12px}.paper-compact :is(.pp-sub,.pp-label){font-size:10px}
+.paper-compact .pp-head{padding-bottom:3mm}.paper-compact .pp-info{margin:3mm 0}.paper-compact .pp-party{padding:2mm 3mm}.paper-compact .pp-facts>div{padding:.5mm 3mm}
+.paper.paper-compact .pp-items th{font-size:10px;padding:3px 5px}.paper.paper-compact .pp-items td{padding:2px 5px}
+.paper.paper-compact .pp-dense th{font-size:9px;padding:3px}.paper.paper-compact .pp-dense td{font-size:9.5px;padding:2px 3px}
+.paper-compact .pp-sum{padding-top:3mm}.paper.paper-compact .pp-totals td{padding:2px 3mm}.paper.paper-compact .pp-totals .pp-grand td{font-size:12px;padding:4px 3mm}
+.paper-compact .pp-end{padding-top:12mm}
 .paper-classic .pp-head{flex-direction:column;align-items:center;gap:4mm;text-align:center;border-bottom:3px double var(--pa)}
 .paper-classic .pp-co{flex-direction:column;align-items:center;gap:2mm}
 .paper-classic .pp-name{font-size:23px}
@@ -69,7 +132,6 @@
 .paper-minimal .pp-head{border-bottom:0}
 .paper-minimal .pp-name{font-size:16px;font-weight:600}
 .paper-minimal .pp-title{color:var(--soft);font-size:16px;font-weight:500}
-.paper-minimal .pp-items th{border-top:0}
 .paper-bold .pp-head{background:var(--pa);border:0;border-radius:2mm;padding:6mm;align-items:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .paper-bold .pp-head :is(.pp-name,.pp-title,.pp-sub){color:#fff}
 
@@ -103,7 +165,17 @@
 .pv-b button:disabled{opacity:.45;cursor:not-allowed}
 .pv-sheets{padding:24px 16px 48px}
 .pv-sheets .doc+.doc{margin-top:24px}
+.pv-cols{position:relative}
+.pv-cols summary{display:inline-flex;align-items:center;min-height:38px;padding:0 16px;border-radius:8px;border:1px solid var(--v2-line-2,#dcdcda);box-sizing:border-box;
+  color:var(--v2-ink,#161616);font:500 13.5px/1 Inter,"Segoe UI",Arial,sans-serif;cursor:pointer;list-style:none}
+.pv-cols summary::-webkit-details-marker{display:none}
+.pv-cols summary:hover,.pv-cols[open] summary{border-color:var(--v2-ink,#161616)}
+.pv-cols>div{position:absolute;right:0;top:calc(100% + 6px);min-width:210px;padding:8px;border-radius:10px;border:1px solid var(--v2-line-2,#dcdcda);background:var(--v2-surface,#fff);box-shadow:0 10px 30px rgba(0,0,0,.14)}
+.pv-cols label{display:flex;align-items:center;gap:10px;min-height:38px;padding:0 10px;border-radius:7px;font-size:14px;color:var(--v2-ink,#161616);cursor:pointer}
+.pv-cols label:hover{background:var(--v2-hover,#f3f3f1)}
+.pv-cols input{width:17px;height:17px;accent-color:var(--v2-ink,#161616)}
 @media (max-width:640px){
+  .pv-cols{flex:1}.pv-cols summary{width:100%;min-height:44px;justify-content:center;padding:0 8px}.pv-cols>div{right:auto;left:0}.pv-cols label{min-height:44px}
   .pv-bar{padding:10px 12px}
   .pv-b{width:100%}
   .pv-b :is(a,button){flex:1;min-height:44px;padding:0 8px}

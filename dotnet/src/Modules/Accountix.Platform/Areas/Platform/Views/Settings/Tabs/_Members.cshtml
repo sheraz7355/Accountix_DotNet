@@ -1,20 +1,10 @@
 @model SettingsController.SettingsPage
 @{ var t = (SettingsController.MembersTab)Model.TabModel!; }
-<div class="set-card">
-  <h3>Members &amp; Roles</h3>
-  <p class="hint">Invite registered users by email and manage the role each one holds inside @t.Company?.Name. Roles are per company — the same user can be an admin here and an employee elsewhere.</p>
-
-  <div class="set-note" style="margin-top:0;">
-    <strong>Member quota:</strong> @t.ActiveCount of @t.MemberLimit active members in use.
-    @if (t.ActiveCount >= t.MemberLimit) {
-    <br><text>This company has reached its member limit. Remove a member or discard a removed membership before inviting anyone else.</text>
-    }
-  </div>
-
-  <div style="margin-top:18px;">
-    <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:10px;">Invite a member</div>
-    <form method="POST" asp-antiforgery="true" action="/settings/invite">
-      <div class="fgrid">
+<div class="card form-sheet">
+  <form method="POST" asp-antiforgery="true" action="/settings/invite">
+    <section class="fs">
+      <header><div><h3>Invite someone</h3><p>They need an Accountix account first. The invitation waits for them under Settings, Invitations. @t.ActiveCount of @t.MemberLimit places are used.@if (t.ActiveCount >= t.MemberLimit) {<text> This company is full: remove a member first.</text>}</p></div></header>
+      <div class="fg">
         <div class="fgroup">
           <label class="lbl">Email (registered user)</label>
           <input type="email" name="email" class="inp" placeholder="user@@company.com" required>
@@ -29,14 +19,16 @@
           </select>
         </div>
       </div>
-      <div class="set-actions" style="margin-top:0;">
-        <button type="submit" class="btn btn-p">Send Invitation</button>
-      </div>
-    </form>
-  </div>
 
-  <div style="margin-top:20px;border-top:1px solid var(--line);padding-top:16px;">
-    <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:10px;">Members</div>
+    </section>
+    <div class="set-actions">
+      <button type="submit" class="btn btn-p">Send invitation</button>
+    </div>
+  </form>
+</div>
+<div class="card form-sheet">
+    <section class="fs fs-wide">
+      <header><div><h3>Members</h3><p>The role is for this company only.</p></div></header>
     <div class="tbl-scroll">
       <table class="stbl m-tbl">
         <thead>
@@ -91,10 +83,10 @@
         </tbody>
       </table>
     </div>
-  </div>
 
-  <div style="margin-top:20px;border-top:1px solid var(--line);padding-top:16px;">
-    <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:10px;">Sent Invitations</div>
+    </section>
+    <section class="fs fs-wide">
+      <header><div><h3>Invitations sent</h3></div></header>
     <div class="tbl-scroll">
       <table class="stbl m-tbl">
         <thead>
@@ -131,7 +123,8 @@
         </tbody>
       </table>
     </div>
-  </div>
+
+    </section>
 </div>
 <style>
   .m-acts { display: flex; flex-wrap: wrap; gap: 6px; }

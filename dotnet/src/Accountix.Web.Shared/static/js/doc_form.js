@@ -49,11 +49,11 @@
     window.doPrint = function () {
       if (window.formDirty && DOC.editable) { toast('Save your changes before printing', 'warning'); return; }
       if (!$('#invoiceId').value) { toast('Save the document before printing', 'warning'); return; }
-      window.open(DOC.viewBase + $('#invoiceId').value + '/print', '_blank');
+      window.open(DOC.viewBase + $('#invoiceId').value + '/print' + (window.printCols ? printCols() : ''), '_blank');
     };
     window.escapeLayer = function () {
       var pop = $('#chgPopover'); if (pop && pop.classList.contains('show') && window.closeChgPopover) { closeChgPopover(); return; }
-      var mods = [['chargesModal', 'closeChargesModal'], ['orderModal', 'closeOrderModal'], ['confirmModal', 'closeConfirm']];
+      var mods = [['confirmModal', 'closeConfirm']];
       for (var i = 0; i < mods.length; i++) {
         var m = document.getElementById(mods[i][0]);
         if (m && m.classList.contains('show') && typeof window[mods[i][1]] === 'function') { window[mods[i][1]](); return; }
@@ -63,7 +63,7 @@
     };
     var inForm = function (el) {
       return !!(el && el.closest && (el.closest('.hdr-strip') || el.closest('#itemsBody') || el.closest('.btm') ||
-        el.closest('#sidePanel') || el.closest('.ga') || el.closest('#chargesModal')));
+        el.closest('#sidePanel') || el.closest('.ga')));
     };
     document.addEventListener('input', function (e) {
       var t = e.target; if (!inForm(t) || t.closest('.ac-dd')) return;
@@ -251,6 +251,7 @@
         if (t && t !== '#') td.dataset.label = t;
         if (th.classList.contains('desc-col')) td.classList.add('c-desc');
         if (t === 'Code') td.classList.add('c-code');
+        if (t === 'Unit') td.classList.add('c-unit');
         if (td.querySelector('.ra')) td.classList.add('c-act');
       });
     });
@@ -282,7 +283,7 @@
     if (pt && pt.value === '') { var o0 = pt.querySelector('option[value=""]'); if (o0) o0.textContent = '—'; }
   }
 
-  // ── plain language: options panel, mode note, charge editor ──────────
+  // ── plain language: options panel, charge editor ──────────
   // The calculation code names its modes "Combined / Per line / Per item"
   // and its sections "1 · Discount". People think "whole invoice / each
   // line". Text only — values, ids and data-value attributes are untouched.
@@ -296,29 +297,12 @@
     'Scope': 'Apply to', 'Method': 'Enter discount as', 'Sales tax scope': 'Apply sales tax to',
     'Sales Tax % (combined)': 'Sales tax rate (%)', 'Further Tax (sales only)': 'Further tax',
     'Further Tax %': 'Further tax rate (%)', 'Withholding Tax': 'Withholding tax', 'WHT %': 'Withholding rate (%)',
-    'Default scope for new charges': 'New charges apply to', 'Default distribution (per-item charges)': 'Spread new charges by',
-    'Default tax bases for billed charges': 'Taxes on new billed charges', 'Invoice Template': 'Print design', 'Copies': 'Copies to print',
+    'Default scope for new charges': 'Apply to', 'Default distribution (per-item charges)': 'Spread by',
+    'Default tax bases for billed charges': 'Taxes on billed charges', 'Invoice Template': 'Print design', 'Copies': 'Copies to print',
     'Input tax scope': 'Apply input tax to', 'Input Tax % (combined)': 'Input tax rate (%)',
     'Carriage columns (commission / freight / loading)': 'Commission, freight and loading'
   };
-  var SECTION_HELP = {
-    'Discount': 'Give one discount on the whole invoice, or a discount on each line.',
-    'Additional charges': 'Defaults for freight, installation and other charges you add.',
-    'Taxes': 'Sales tax for the whole invoice or line by line, plus further and withholding tax.',
-    'Expenses': 'Commission, freight and loading on the whole bill or on each line.',
-    'Columns & fields': 'Extra columns and what the printed copy looks like.'
-  };
   function relabelPanel() {
-    $$('#sidePanel .acc-h > span:first-child').forEach(function (sp) {
-      if (sp.dataset.plain) return;
-      var t = sp.textContent.replace(/^\s*\d+\s*·\s*/, '').trim();
-      sp.textContent = t; sp.dataset.plain = '1';
-      var help = SECTION_HELP[t] || SECTION_HELP[t.replace(/^Additional /, 'Additional ')];
-      var body = sp.closest('.accordion') && sp.closest('.accordion').querySelector('.acc-b');
-      if (help && body && !body.querySelector('.acc-help')) {
-        var p = document.createElement('p'); p.className = 'acc-help'; p.textContent = help; body.insertBefore(p, body.firstChild);
-      }
-    });
     $$('#sidePanel .lbl').forEach(function (l) { var t = l.textContent.trim(); if (LABELS[t]) l.textContent = LABELS[t]; });
     $$('#sidePanel .pill-b').forEach(function (b) { b.textContent = plain(b.textContent); });
     $$('#sidePanel .acc-sum').forEach(function (s) { s.textContent = plain(s.textContent); });
@@ -326,28 +310,12 @@
     $$('#sidePanel select option').forEach(function (o) { if (/^(Combined|Per item)$/.test(o.textContent.trim())) o.textContent = plain(o.textContent); });
   }
   // Mode note above the grid: say only what differs from the default.
-  function modeNote() {
-    var box = $('#modeChips'); if (!box) return;
-    var on = [];
-    $$('#modeChips .chip:not(.chip-off)').forEach(function (c) {
-      var k = (c.querySelector('.chip-k') || {}).textContent || '';
-      var v = c.textContent.replace(k, '').trim();
-      on.push(plain(k.charAt(0) + k.slice(1).toLowerCase() + ': ' + v));
-    });
-    var note = $('#modeNote');
-    if (!note) { note = document.createElement('button'); note.type = 'button'; note.id = 'modeNote'; note.className = 'mode-note';
-      note.addEventListener('click', function () { if (window.openSidePanel) openSidePanel(); });
-      box.parentNode.insertBefore(note, box); }
-    note.textContent = on.length ? on.join(' · ') : '';
-    note.hidden = !on.length;
-    note.title = 'Change in Invoice options';
-  }
   ['updatePanelSummaries', 'renderChips'].forEach(function (fn) {
     if (typeof window[fn] !== 'function') return;
     var orig = window[fn];
-    window[fn] = function () { var r = orig.apply(this, arguments); relabelPanel(); modeNote(); return r; };
+    window[fn] = function () { var r = orig.apply(this, arguments); relabelPanel(); return r; };
   });
-  relabelPanel(); modeNote();
+  relabelPanel();
 
   // Charge editor: the treatment is a choice between three plain outcomes,
   // shown as cards, not a select of accounting jargon. The select stays (hidden)
@@ -405,25 +373,100 @@
     window.renderCharges = function () { var r = _rch.apply(this, arguments); enhanceCharges(); return r; };
   }
 
-  // Summary rail quick links.
-  var addC = $('#sumAddCharge');
-  if (addC) {
-    if (!DOC.editable) addC.parentNode.style.display = 'none';
-    addC.addEventListener('click', function () {
-      if (typeof openChargesModal !== 'function') return;
-      openChargesModal();
-      if (typeof charges !== 'undefined' && (!charges.length || charges.every(function (c) { return !(parseFloat(c.amount) > 0); })) &&
-          typeof addChargeRow === 'function' && !charges.length) addChargeRow();
+  // Quick links beside the totals: straight to the section that sets that line.
+  var addC = $('#sumAddCharge'), addT = $('#sumAddTax');
+  if (!DOC.editable) $$('.sum-opt').forEach(function (r) { r.style.display = 'none'; });
+  if (addC) addC.addEventListener('click', function () {
+    openSidePanel('charges');
+    if (typeof charges !== 'undefined' && !charges.length && typeof addChargeRow === 'function') addChargeRow();
+  });
+  if (addT) addT.addEventListener('click', function () { openSidePanel('taxes'); });
+
+  // ── columns: a switch changes the lines at once, and the print takes the same ones ──
+  // Discount, tax and expenses per line belong to the invoice (its scope pills);
+  // code and unit are only shown or not, remembered on this device.
+  var colKey = 'ax-cols-' + (DOC.kind || 'sales'), hide = {};
+  try { hide = JSON.parse(localStorage.getItem(colKey) || '{}') || {}; } catch (e) { hide = {}; }
+  function modeOf(k) { var b = $('#' + k + 'Mode .pill-b.active'); return !!b && b.dataset.value === 'individual'; }
+  function applyCols() {
+    var t = $('#itemsTable'); if (!t) return;
+    Array.prototype.forEach.call(t.querySelectorAll('thead th'), function (th, i) {
+      var c = { Code: 'c-code', Unit: 'c-unit' }[th.textContent.trim()]; if (!c) return;
+      th.classList.add(c); $$('#itemsFoot tr').forEach(function (r) { if (r.children[i]) r.children[i].classList.add(c); });
     });
+    t.classList.toggle('no-code', !!hide.code); t.classList.toggle('no-unit', !!hide.unit);
+    $$('[data-col-switch]').forEach(function (x) { var k = x.dataset.colSwitch; x.checked = k === 'code' || k === 'unit' ? !hide[k] : modeOf(k); });
   }
-  var addT = $('#sumAddTax');
-  if (addT) addT.addEventListener('click', function () {
-    if (typeof openSidePanel !== 'function') return;
-    openSidePanel();
-    $$('#sidePanel .acc-h').forEach(function (h) {
-      if (/Tax/.test(h.textContent) && !h.classList.contains('open') && typeof toggleAccordion === 'function') toggleAccordion(h);
+  $$('[data-col-switch]').forEach(function (x) {
+    x.addEventListener('change', function () {
+      var k = x.dataset.colSwitch;
+      if (k === 'code' || k === 'unit') {
+        hide[k] = !x.checked; try { localStorage.setItem(colKey, JSON.stringify(hide)); } catch (e) { }
+      } else { var b = $('#' + k + 'Mode .pill-b[data-value="' + (x.checked ? 'individual' : 'general') + '"]'); if (b) b.click(); }
+      applyCols(); labelRows(); fitDesc();
     });
   });
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#sidePanel .pill-b')) applyCols(); });
+  window.printCols = function () {
+    if (!hide.code && !hide.unit) return '';
+    return '?cols=' + [hide.code ? '' : 'code', hide.unit ? '' : 'unit', modeOf('discount') ? 'discount' : '', modeOf('tax') ? 'tax' : ''].filter(Boolean).join(',');
+  };
+  applyCols();
+
+  // ── invoice options: one panel, one section at a time ─────────────────
+  // Nothing here waits for "Done": each choice acts on the form behind it.
+  var panel = $('#sidePanel'), opener = null, section = 'orders';
+  function showSection(k, focus) {
+    if (!document.getElementById('opt-' + k)) k = 'orders';
+    section = k;
+    $$('#sidePanel .opt-nav [data-sec]').forEach(function (b) {
+      var on = b.dataset.sec === k;
+      b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
+      if (on) { if (focus) b.focus(); if (b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    });
+    $$('#sidePanel .opt-pane').forEach(function (p) { p.hidden = p.id !== 'opt-' + k; });
+    $('#sidePanel .opt-panes').scrollTop = 0;
+    if (k === 'orders' && DOC.editable && typeof loadOrderList === 'function') loadOrderList();
+    if (k === 'charges' && typeof renderCharges === 'function') renderCharges();
+  }
+  function panelTotal() {
+    var t = $('#summaryNetTotal') || $('#summaryNetPayable'), o = $('#optTotal');
+    if (t && o) o.textContent = t.textContent;
+  }
+  window.openSidePanel = function (k) {
+    if (!panel) return;
+    opener = document.activeElement;
+    $('#spOverlay').classList.add('show'); panel.classList.add('open'); document.body.classList.add('opt-open');
+    if (typeof updatePanelSummaries === 'function') updatePanelSummaries();
+    showSection(typeof k === 'string' ? k : section, true); panelTotal();
+  };
+  window.closeSidePanel = function () {
+    if (!panel || !panel.classList.contains('open')) return;
+    $('#spOverlay').classList.remove('show'); panel.classList.remove('open'); document.body.classList.remove('opt-open');
+    if (typeof refreshCols === 'function') refreshCols();
+    if (typeof recalc === 'function') recalc();
+    if (typeof updatePanelSummaries === 'function') updatePanelSummaries();
+    if (opener && opener.focus && document.contains(opener)) opener.focus();
+  };
+  if (panel) {
+    $$('#sidePanel .opt-nav [data-sec]').forEach(function (b, i, all) {
+      b.addEventListener('click', function () { showSection(b.dataset.sec); });
+      b.addEventListener('keydown', function (e) {
+        var d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return;
+        e.preventDefault(); showSection(all[(i + d + all.length) % all.length].dataset.sec, true);
+      });
+    });
+    // Tab stays inside the open panel.
+    panel.addEventListener('keydown', function (e) {
+      if (e.key !== 'Tab') return;
+      var f = Array.prototype.filter.call(panel.querySelectorAll('button,input,select,textarea,summary'), function (x) { return !x.disabled && x.tabIndex >= 0 && x.offsetParent; });
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    });
+    var _rp = window.recalc;
+    if (typeof _rp === 'function') window.recalc = function () { var r = _rp.apply(this, arguments); panelTotal(); return r; };
+  }
 
   var bar0 = $('.ab');
   rebuildActionBar(bar0 ? bar0.dataset.state : 'new');

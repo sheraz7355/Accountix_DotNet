@@ -7,7 +7,7 @@ namespace Accountix.E2E.Accounting;
 
 /// <summary>
 /// The voucher screens in the browser: the register and its filters, the entry
-/// form (lines, totals, entry preview, cash balance, in-page validation), and the
+/// form (lines, totals, cash balance, in-page validation), and the
 /// life of a voucher — save, approve, unapprove, delete — checked in the ledger.
 /// Ports tests/e2e/test_voucher_ui.py, test_voucher_v3_and_sidebar.py and the
 /// browser side of test_accounting_voucher_form.py.
@@ -138,9 +138,6 @@ public sealed class VoucherFlowTests(AccountingApp app) : IClassFixture<Accounti
         await Expect(p.Locator("#sumDiff")).ToHaveTextAsync("0.00");
         await Expect(p.Locator("#jvBalanceChip")).ToContainTextAsync("Balanced");
         await Expect(p.Locator("#approveBtn")).ToBeEnabledAsync();
-        await Expect(p.Locator("#jePreview .vpre-row.dr")).ToHaveCountAsync(1);
-        await Expect(p.Locator("#jePreview .vpre-row.cr")).ToHaveCountAsync(1);
-        await Expect(p.Locator("#jePreview")).ToContainTextAsync("Balanced");
 
         // "+" on a row inserts under it; rows renumber.
         await VoucherUi.Row(p, 0).Locator(".add-after").ClickAsync();
@@ -163,7 +160,6 @@ public sealed class VoucherFlowTests(AccountingApp app) : IClassFixture<Accounti
         await Expect(rows).ToHaveCountAsync(1);
         Assert.Equal("", await VoucherUi.Row(p, 0).Locator(".dr-input").InputValueAsync());
         await Expect(p.Locator("#sumDr")).ToHaveTextAsync("0.00");
-        await Expect(p.Locator("#jePreview .vpre-empty")).ToBeVisibleAsync();
         // "−" on the only line empties it instead of removing it.
         await VoucherUi.Row(p, 0).Locator(".dr-input").FillAsync("5");
         await VoucherUi.Row(p, 0).Locator(".del").ClickAsync();
@@ -174,7 +170,7 @@ public sealed class VoucherFlowTests(AccountingApp app) : IClassFixture<Accounti
     }
 
     [E2EFact]
-    public async Task Entry_preview_and_cash_balance_follow_the_lines()
+    public async Task Totals_and_cash_balance_follow_the_lines_and_the_form_has_descriptions_only()
     {
         await using var s = await app.SessionAsync(Viewport.Desktop, E2EEnv.OwnerB, E2EEnv.CompanyB);
         await s.GoAsync("/accounting/vouchers?type=CPV");
@@ -182,15 +178,13 @@ public sealed class VoucherFlowTests(AccountingApp app) : IClassFixture<Accounti
         await VoucherUi.PickAsync(p, p.Locator("#cbSearch"), "Main Cash");
         Assert.Equal("Main Cash", await p.Locator("#cbSearch").InputValueAsync());
         await VoucherUi.FillLineAsync(p, 0, "5-04-01-01-0001", amount: "1500");
-        await Expect(p.Locator("#jePreview .vpre-row")).ToHaveCountAsync(2);
-        await Expect(p.Locator("#jePreview .vpre-row.dr")).ToHaveCountAsync(1);
-        await Expect(p.Locator("#jePreview .vpre-row.cr")).ToHaveCountAsync(1);
-        await Expect(p.Locator("#jePreview .vpre-row.cr")).ToContainTextAsync("Main Cash");
-        await Expect(p.Locator("#jePreview")).ToContainTextAsync("Balanced");
         await Expect(p.Locator("#sumTotal")).ToHaveTextAsync("1,500.00");
         await Expect(p.Locator("#contraAmt")).ToHaveTextAsync("1,500.00");
         // Cash balance before → after this voucher (GET /accounting/api/account-balance).
         await Expect(p.Locator("#cbBalance")).ToContainTextAsync("after this voucher");
+        // One text per line; no narration box and no entry preview.
+        await Expect(p.Locator(".desc-input").First).ToBeVisibleAsync();
+        await Expect(p.Locator("[name=notes],#jePreview,.vpreview")).ToHaveCountAsync(0);
         await s.AssertCleanAsync();
     }
 
@@ -237,11 +231,9 @@ public sealed class VoucherFlowTests(AccountingApp app) : IClassFixture<Accounti
     private async Task LifecycleAsync(string type, Viewport viewport)
     {
         var d = await AccountingSeed.EnsureAsync(app);
-        string note = $"E2E lifecycle {type} {Tag()}";
         await using var s = await app.SessionAsync(viewport, E2EEnv.OwnerB, E2EEnv.CompanyB, test: $"lifecycle_{type}");
         await s.GoAsync($"/accounting/vouchers?type={type}");
         var p = s.Page;
-        await p.Locator("#notes").FillAsync(note);
         if (type == "CPV")
         {
             await VoucherUi.PickAsync(p, p.Locator("#cbSearch"), "Main Cash");

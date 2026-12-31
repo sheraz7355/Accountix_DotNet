@@ -237,6 +237,30 @@ public class VoucherListingTests
     }
 
     [ReferenceFact]
+    public async Task Saving_without_a_note_keeps_the_one_an_older_voucher_has()
+    {
+        await using var host = await ModuleHost.StartAsync(typeof(AccountingModule).Assembly);
+        var c = host.ClientFor(OwnerB, CompanyB);
+        var company = new CompanyContext();
+        company.Set(CompanyB);
+        await using var db = Reference.NewDb(company);
+        int cash = db.Set<ChartOfAccount>().Single(a => a.Code == "1-01-01-01-0001").Id, expense = db.Set<ChartOfAccount>().Single(a => a.Code == "5-04-01-01-0001").Id;
+        KeyValuePair<string, string>[] form =
+        [
+            new("action", "save"), new("voucher_type", "CPV"), new("voucher_date", "2026-05-03T08:15"),
+            new("cash_bank_account_id", cash.ToString()), new("label_id", ""),
+            new("account_id[]", expense.ToString()), new("description[]", "Stamps"), new("debit[]", "90"), new("credit[]", ""), new("label_id[]", ""),
+        ];
+        var r = await c.PostFormAsync("/accounting/vouchers", [.. form, new("notes", "Older note")], "/accounting/vouchers?type=CPV");
+        int id = int.Parse(r.Headers.Location!.OriginalString.Split('/').Last());
+        await c.PostFormAsync($"/accounting/vouchers/{id}", form, $"/accounting/vouchers/{id}");
+        Assert.Equal("Older note", await db.Set<AccountingVoucher>().Where(v => v.Id == id).Select(v => v.Notes).SingleAsync());
+        string page = await (await c.GetAsync($"/accounting/vouchers/{id}")).Content.ReadAsStringAsync();
+        Assert.DoesNotContain("name=\"notes\"", page);
+        Assert.DoesNotContain("Older note", await (await c.GetAsync($"/accounting/vouchers/{id}/preview")).Content.ReadAsStringAsync());
+    }
+
+    [ReferenceFact]
     public async Task List_preview_register_and_documents_show_the_voucher()
     {
         await using var host = await ModuleHost.StartAsync(typeof(AccountingModule).Assembly);
@@ -246,6 +270,7 @@ public class VoucherListingTests
         string list = await (await c.GetAsync("/accounting/vouchers/list?filter_mode=custom&from=2026-05-01&to=2026-05-31")).Content.ReadAsStringAsync();
         Assert.Contains($"href=\"/accounting/vouchers/{id}\"", list);
         Assert.Contains("voucher-status-approved", list);
+        Assert.Contains("title=\"Courier May\">Courier May</span>", list);   // what its line says, not the old note
         Assert.Contains("480.00", list);   // the voucher's value, once, from its lines
 
         var preview = await c.GetAsync($"/accounting/vouchers/{id}/preview");

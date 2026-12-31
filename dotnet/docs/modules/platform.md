@@ -205,3 +205,7 @@ The Python sign-in test (a .NET cookie accepted by Python) became the .NET-only
 - `HubRouteTests` — `/dashboard/` is the hub and `/dashboard` HR's dashboard in one host. Whole-app `RouteTableTests` pass.
 
 Nothing left open.
+
+## Settings layout (28 Dec 2026)
+
+Every section is `.card.form-sheet` with one `.fs` per part (name and help on the left, fields on the right; `.fs-wide` for tables), switches in `.set-rows`, choices in `.radio-row`, and one Save per form. Styles: "Settings" at the end of `static/css/sheet.css`. FBR settings and Tax & Payroll settings use the same frame.

@@ -180,3 +180,11 @@ company-1 demo. Passes on a copy rebuilt fresh with `tools/Accountix.RefDb --onl
   the antiforgery check.
 
 `Services/InvoiceDesigns.cs` / `InvoiceDesigns.g.cs` (template `build_body`) were added by Platform; Invoicing does not use them.
+
+## Invoice options and the print (28 Dec 2026)
+
+- One panel, **Invoice options**, on both editors: Import from order, Charges, Discount, Taxes, Columns & print (`openSidePanel(section)` in `static/js/doc_form.js`).
+- Column switches act on the lines at once. Discount, tax and expenses per line are the invoice's own modes and are saved with it; Code and Unit are only shown or not, remembered per device.
+- `/print` and `/export` take `?cols=code,unit,discount,tax`. Without it the columns follow the invoice's modes. A column left out moves its amount to the totals, so the invoice total never changes (`InvoicePaper.Body`, `PrintOption`).
+- The `*_display` template options now apply to Custom HTML designs only.
+- Eleven formats (`PaperHtml.Designs`, described in `InvoiceDesigns.Designs`), chosen and edited in Settings → Invoice designs for sales and for purchase; the print preview offers columns only. "Use this" (`POST /settings/templates/use`) saves the format if needed, makes it the default and clears the older per-document pick (`ReportSetting.*TemplateId`), which would win over it. `InvoicePaper.TaxByRate` prints the tax summary only when it is exact.

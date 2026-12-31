@@ -1,68 +1,69 @@
 @model SettingsController.SettingsPage
 @{ var t = (SettingsController.TemplatesTab)Model.TabModel!; }
-<div class="set-card">
-  <h3 style="margin:0 0 4px;">Invoice Designs</h3>
-  <p class="hint" style="margin-bottom:16px;">
-    How your invoices look when printed. Pick a design, choose a colour, and tick what
-    should appear &mdash; there is a live preview, and no HTML to write. The design
-    marked <strong>In use</strong> is what prints.
-  </p>
-
-  @foreach (var (docType, heading, blurb, rows) in new[] { ("sales", "Sales invoices", "What your customer receives", t.Sales), ("purchase", "Purchase invoices", "Your own record of what you bought", t.Purchase) }) {
-  <div style="margin-bottom:22px;">
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:8px;">
+<link rel="stylesheet" href="/static/css/paper.css">
+<div class="card form-sheet">
+  @foreach (var (docType, heading, blurb, rows, used) in new[] {
+      ("sales", "Sales invoices", "What your customer receives, in the preview, the print and the PDF.", t.Sales, t.SalesInUse),
+      ("purchase", "Purchase invoices", "Your own copy of what you bought.", t.Purchase, t.PurchaseInUse) }) {
+    var inUse = rows.FirstOrDefault(r => r.Id == used);
+    <section class="fs fs-wide" id="designs-@docType">
+      <header>
+        <div><h3>@heading</h3><p>@blurb @if (inUse is not null) {<text>In use: <strong>@inUse.Name</strong>.</text>}</p></div>
+        <a href="/settings/templates/create?type=@docType" class="btn">New design</a>
+      </header>
       <div>
-        <h4 style="font-size:14px;margin:0;color:var(--text);">@heading</h4>
-        <div style="font-size:12px;color:var(--light);margin-top:1px;">@blurb</div>
-      </div>
-      <a href="/settings/templates/create?type=@docType"
-         class="btn btn-primary btn-sm">+ New design</a>
-    </div>
-
-    @if (rows.Count > 0) {
-    <div class="tbl-scroll">
-    <table class="stbl">
-      <thead>
-        <tr><th>Name</th><th>Look</th><th>Colour</th><th>Status</th><th>Actions</th></tr>
-      </thead>
-      <tbody>
-        @foreach (var tp in rows) { bool custom = tp.Design is null or "" or "custom";
-        <tr>
-          <td><strong>@tp.Name</strong></td>
-          <td style="text-transform:capitalize;color:var(--muted);">
-            @(custom ? "Custom HTML" : J.Or(tp.Design, "Classic"))
-          </td>
-          <td>
-            @if (custom) {
-              <span style="color:var(--light);">&mdash;</span>
-            } else {
-              <span style="display:inline-block;width:15px;height:15px;border-radius:50%;
-                background:@J.Or(tp.AccentColor, "#0f766e");box-shadow:0 0 0 1px var(--border);
-                vertical-align:middle;"></span>
+        <div class="set-sub">Ready formats</div>
+        <div class="fmt-grid">
+          @foreach (var (key, label, desc) in Accountix.Invoicing.Services.InvoiceDesigns.Designs) {
+            bool on = inUse?.Design == key;
+            var mine = on ? inUse : rows.Where(r => r.Design == key).OrderBy(r => r.Id).FirstOrDefault();
+            string edit = mine is null ? $"/settings/templates/create?type={docType}&design={key}" : $"/settings/templates/edit/{mine.Id}";
+          <article class="fmt @(on ? "on" : "")" data-format="@key">
+            <a class="fmt-sheet" href="@edit" tabindex="-1" aria-hidden="true"><div inert>@Html.Raw(t.Sheets[(docType, key)])</div></a>
+            <div class="fmt-t"><h4>@label @if (on) {<span class="pill pill-on">In use</span>}</h4><p>@desc</p></div>
+            <div class="fmt-a">
+              @if (!on) {
+              <form method="POST" asp-antiforgery="true" action="/settings/templates/use">
+                <input type="hidden" name="type" value="@docType"><input type="hidden" name="design" value="@key">
+                <button type="submit" class="btn btn-sm btn-primary" aria-label="Use @label for @heading.ToLowerInvariant()">Use this</button>
+              </form>
+              }
+              <a href="@edit" class="btn btn-sm btn-outline" aria-label="Edit @label for @heading.ToLowerInvariant()">Edit</a>
+            </div>
+          </article>
+          }
+        </div>
+        @if (rows.Count > 0) {
+        <div class="set-sub" style="margin-top:22px">Your saved designs</div>
+        <div class="tbl-scroll">
+        <table class="stbl">
+          <thead><tr><th>Name</th><th>Format</th><th>Colour</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+            @foreach (var tp in rows) { bool custom = tp.Design is null or "" or "custom";
+            <tr>
+              <td><strong>@tp.Name</strong></td>
+              <td>@(custom ? "Your own HTML" : Accountix.Invoicing.Services.InvoiceDesigns.Designs.FirstOrDefault(d => d.Key == tp.Design).Label ?? "Letterhead")</td>
+              <td>@if (custom) {<text>&mdash;</text>} else {<span class="fmt-dot" style="background:@J.Or(tp.AccentColor, "#0f172a")"></span>}</td>
+              <td>@if (tp.Id == used) {<span class="pill pill-on">In use</span>} else {<span class="muted">Not used</span>}</td>
+              <td class="actions">
+                @if (tp.Id != used) {
+                <form method="POST" asp-antiforgery="true" action="/settings/templates/use" style="display:inline;">
+                  <input type="hidden" name="id" value="@tp.Id"><button type="submit" class="btn btn-sm btn-outline">Use this</button>
+                </form>
+                }
+                <a href="/settings/templates/edit/@tp.Id" class="btn btn-sm btn-outline">Edit</a>
+                <form method="POST" asp-antiforgery="true" action="/settings/templates/delete/@tp.Id" style="display:inline;"
+                      onsubmit="return confirm('Delete the design &quot;' + @System.Text.Json.JsonSerializer.Serialize(tp.Name) + '&quot;? Invoices already printed are not affected.')">
+                  <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                </form>
+              </td>
+            </tr>
             }
-          </td>
-          <td>
-            @if (tp.IsDefault == true) {<span class="pill pill-on">In use</span>}
-            else {<span style="color:var(--light);font-size:12px;">Not used</span>}
-          </td>
-          <td class="actions">
-            <a href="/settings/templates/edit/@tp.Id" class="btn btn-sm btn-outline">Edit</a>
-            <form method="POST" asp-antiforgery="true" action="/settings/templates/delete/@tp.Id" style="display:inline;"
-                  onsubmit="return confirm('Delete the design &quot;' + @System.Text.Json.JsonSerializer.Serialize(tp.Name) + '&quot;? Invoices already printed are not affected.')">
-              <button type="submit" class="btn btn-sm btn-danger">Delete</button>
-            </form>
-          </td>
-        </tr>
+          </tbody>
+        </table>
+        </div>
         }
-      </tbody>
-    </table>
-    </div>
-    } else {
-    <p style="color:var(--muted);font-size:13px;margin:0;">
-      No design yet &mdash;
-      <a href="/settings/templates/create?type=@docType">create one</a>.
-    </p>
-    }
-  </div>
+      </div>
+    </section>
   }
 </div>

@@ -30,9 +30,13 @@ public sealed partial class VouchersController
         // A voucher's value: the larger side of its lines (a payment's lines carry only the debit).
         var amounts = await q.Select(v => new { v.Id, Dr = v.AccountingVoucherLines.Sum(l => l.Debit), Cr = v.AccountingVoucherLines.Sum(l => l.Credit) })
             .ToDictionaryAsync(v => v.Id, v => Math.Max(v.Dr ?? 0, v.Cr ?? 0), ct);
+        // What each voucher is for: the first description its user wrote.
+        var described = (await q.SelectMany(v => v.AccountingVoucherLines).Where(l => l.Description != null && l.Description != "")
+                .Select(l => new { l.VoucherId, l.LineNo, l.Description }).ToListAsync(ct))
+            .GroupBy(l => l.VoucherId).ToDictionary(g => g.Key, g => g.OrderBy(l => l.LineNo == 0).ThenBy(l => l.LineNo).First().Description!);
         return View(new VoucherListModel
         {
-            Vouchers = vouchers, Amounts = amounts, VType = vtype, Status = status,
+            Vouchers = vouchers, Amounts = amounts, Descriptions = described, VType = vtype, Status = status,
             Filter = new PeriodFilterModel
             {
                 FilterMode = mode, Periods = periods, SelectedPeriodId = selected,
@@ -135,7 +139,7 @@ public sealed partial class VouchersController
                 (l.Debit ?? 0) != 0 ? l.Debit : null, (l.Credit ?? 0) != 0 ? l.Credit : null,
             ]).ToList(),
             FootRow = ["", "", "Total", "", debit, credit],
-            AmountInWords = AmountWords.Of(debit, head.Currency, Access.NumberFormat), Notes = v.Notes ?? "",
+            AmountInWords = AmountWords.Of(debit, head.Currency, Access.NumberFormat),
             Signatures =
             [
                 ("Prepared by", v.CreatedByNavigation?.FullName ?? ""), ("Checked by", ""), ("Approved by", approver),
@@ -424,6 +428,7 @@ public sealed class VoucherListModel
 {
     public IReadOnlyList<AccountingVoucher> Vouchers { get; init; } = [];
     public IReadOnlyDictionary<int, decimal> Amounts { get; init; } = new Dictionary<int, decimal>();
+    public IReadOnlyDictionary<int, string> Descriptions { get; init; } = new Dictionary<int, string>();
     public string VType { get; init; } = "";
     public string Status { get; init; } = "";
     public required PeriodFilterModel Filter { get; init; }

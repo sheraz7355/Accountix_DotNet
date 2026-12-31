@@ -11,65 +11,51 @@
         <button class="btn btn-outline" title="Salaried individuals, Finance Act 2025">Load tax year 2026 slabs</button>
     </form>
 </div>
-<div class="card mb-20">
-    <div class="card-header">Payroll settings</div>
-    <form method="POST" style="padding:12px;">
-        <input type="hidden" name="action" value="policy">
-        <div class="form-row">
-            <div class="form-group"><label>Overtime rate (x hourly basic)</label><input type="number" name="overtime_multiplier" class="form-control" step="0.05" min="1" max="5" value="@F(policy.OvertimeMultiplier)"><small class="text-muted">Factories Act s.47: 2 for factory workers.</small></div>
-            <div class="form-group"><label>Hours a month (hourly basic = basic / hours)</label><input type="number" name="overtime_hours_basis" class="form-control" step="1" min="1" max="400" value="@F(policy.OvertimeHoursBasis)"></div>
-        </div>
-        <div class="form-group" style="display:flex;align-items:center;gap:8px;">
-            <input type="checkbox" id="eobi_enabled" name="eobi_enabled" value="1" checked="@(policy.EobiEnabled == true)">
-            <label for="eobi_enabled" style="margin:0;">Deduct and post EOBI</label>
-        </div>
-        <div class="form-row">
-            <div class="form-group"><label>EOBI wage base (Rs.)</label><input type="number" name="eobi_wage_base" class="form-control" step="1" min="0" value="@F(policy.EobiWageBase)"><small class="text-muted">The notified minimum wage.</small></div>
-            <div class="form-group"><label>Employee %</label><input type="number" name="eobi_employee_pct" class="form-control" step="0.01" min="0" max="100" value="@F(policy.EobiEmployeePct)"></div>
-            <div class="form-group"><label>Employer %</label><input type="number" name="eobi_employer_pct" class="form-control" step="0.01" min="0" max="100" value="@F(policy.EobiEmployerPct)"></div>
-        </div>
-        <div class="form-row">
-            <div class="form-group"><label>Surcharge above taxable income of (Rs.)</label><input type="number" name="surcharge_threshold" class="form-control" step="1" min="0" value="@F(policy.SurchargeThreshold)"></div>
-            <div class="form-group"><label>Surcharge (% of the tax)</label><input type="number" name="surcharge_pct" class="form-control" step="0.01" min="0" max="100" value="@F(policy.SurchargePct)"><small class="text-muted">Finance Act 2025: 9% for salaried income over 10m.</small></div>
-        </div>
-        <div style="font-weight:600;margin:6px 0;">Final settlement on leaving</div>
-        <div class="form-row">
-            <div class="form-group" style="display:flex;align-items:center;gap:8px;">
-                <input type="checkbox" id="gratuity_enabled" name="gratuity_enabled" value="1" checked="@(policy.GratuityEnabled == true)">
-                <label for="gratuity_enabled" style="margin:0;">Pay gratuity</label>
-            </div>
-            <div class="form-group"><label>Days' wages per year of service</label><input type="number" name="gratuity_days_per_year" class="form-control" step="1" min="0" max="365" value="@F(policy.GratuityDaysPerYear is null or 0 ? 30 : policy.GratuityDaysPerYear)"></div>
-            <div class="form-group"><label>On</label>
+<div class="set-main">
+<div class="card form-sheet">
+  <form method="POST">
+    <input type="hidden" name="action" value="policy">
+    <section class="fs"><header><div><h3>Overtime</h3><p>Paid by the hour, from basic pay.</p></div></header>
+      <div class="fg">
+        <div class="form-group"><label>Times the hourly basic</label><input type="number" name="overtime_multiplier" class="form-control" step="0.05" min="1" max="5" value="@F(policy.OvertimeMultiplier)"><small class="text-muted">Factories Act s.47: 2 for factory workers.</small></div>
+        <div class="form-group"><label>Working hours in a month</label><input type="number" name="overtime_hours_basis" class="form-control" step="1" min="1" max="400" value="@F(policy.OvertimeHoursBasis)"></div>
+      </div>
+    </section>
+    <section class="fs"><header><div><h3>EOBI</h3><p>Old-age benefits, taken from pay and added by the company.</p></div></header>
+      <div class="stack">
+      <div class="set-rows"><label class="set-row" for="eobi_enabled"><span><b>Deduct and post EOBI</b><small>On every payroll run</small></span><span class="stog"><input type="checkbox" id="eobi_enabled" name="eobi_enabled" value="1" checked="@(policy.EobiEnabled == true)"><span class="sl"></span></span></label></div>
+      <div class="fg">
+        <div class="form-group w4"><label>Worked out on (Rs.)</label><input type="number" name="eobi_wage_base" class="form-control" step="1" min="0" value="@F(policy.EobiWageBase)"><small class="text-muted">The notified minimum wage.</small></div>
+        <div class="form-group w4"><label>Employee %</label><input type="number" name="eobi_employee_pct" class="form-control" step="0.01" min="0" max="100" value="@F(policy.EobiEmployeePct)"></div>
+        <div class="form-group w4"><label>Employer %</label><input type="number" name="eobi_employer_pct" class="form-control" step="0.01" min="0" max="100" value="@F(policy.EobiEmployerPct)"></div>
+      </div>
+      </div>
+    </section>
+    <section class="fs"><header><div><h3>Surcharge</h3><p>Extra tax on high salaries.</p></div></header>
+      <div class="fg">
+        <div class="form-group"><label>Taxable income above (Rs.)</label><input type="number" name="surcharge_threshold" class="form-control" step="1" min="0" value="@F(policy.SurchargeThreshold)"></div>
+        <div class="form-group"><label>% of the tax</label><input type="number" name="surcharge_pct" class="form-control" step="0.01" min="0" max="100" value="@F(policy.SurchargePct)"><small class="text-muted">Finance Act 2025: 9% for salaried income over 10m.</small></div>
+      </div>
+    </section>
+    <section class="fs"><header><div><h3>Final settlement</h3><p>Paid with the last month&rsquo;s salary once HR sets the last working day, and taxed with it. A part year over six months counts as a full year.</p></div></header>
+      <div class="stack">
+      <div class="set-rows"><label class="set-row" for="gratuity_enabled"><span><b>Pay gratuity</b><small>For each year of service</small></span><span class="stog"><input type="checkbox" id="gratuity_enabled" name="gratuity_enabled" value="1" checked="@(policy.GratuityEnabled == true)"><span class="sl"></span></span></label></div>
+      <div class="fg">
+        <div class="form-group"><label>Days of pay for each year</label><input type="number" name="gratuity_days_per_year" class="form-control" step="1" min="0" max="365" value="@F(policy.GratuityDaysPerYear is null or 0 ? 30 : policy.GratuityDaysPerYear)"></div>
+        <div class="form-group"><label>Worked out on</label>
                 <select name="gratuity_basis" class="form-control">
                     <option value="basic" selected="@((string.IsNullOrEmpty(policy.GratuityBasis) ? "basic" : policy.GratuityBasis) == "basic")">Last basic salary</option>
                     <option value="gross" selected="@(policy.GratuityBasis == "gross")">Last gross salary</option>
                 </select></div>
-        </div>
-        <div class="form-group" style="display:flex;align-items:center;gap:8px;">
-            <input type="checkbox" id="leave_encashment_enabled" name="leave_encashment_enabled" value="1" checked="@(policy.LeaveEncashmentEnabled == true)">
-            <label for="leave_encashment_enabled" style="margin:0;">Encash unused leave (paid leave types that carry forward, at basic / 30 a day)</label>
-        </div>
-        <small class="text-muted" style="display:block;margin-bottom:8px;">Paid with the last month's salary once HR sets the last working day. A part year over six months counts as a full year. Both are taxed with that month as one-off pay and posted to their own expense accounts.</small>
-        <button type="submit" class="btn btn-primary btn-sm">Save settings</button>
-    </form>
+      </div>
+      <div class="set-rows"><label class="set-row" for="leave_encashment_enabled"><span><b>Pay for unused leave</b><small>Leave types that carry forward, at basic / 30 a day</small></span><span class="stog"><input type="checkbox" id="leave_encashment_enabled" name="leave_encashment_enabled" value="1" checked="@(policy.LeaveEncashmentEnabled == true)"><span class="sl"></span></span></label></div>
+      </div>
+    </section>
+    <div class="set-actions"><button type="submit" class="btn btn-primary">Save settings</button></div>
+  </form>
 </div>
-<div class="card mb-20">
-    <div class="card-header">Add Tax Slab</div>
-    <form method="POST" style="padding:12px;">
-        <input type="hidden" name="action" value="add">
-        <div class="form-row">
-            <div class="form-group"><label>Min Annual Income (Rs.)</label><input type="number" name="min_income" class="form-control" required step="0.01"></div>
-            <div class="form-group"><label>Max Annual Income (Rs.)</label><input type="number" name="max_income" class="form-control" required step="0.01"></div>
-        </div>
-        <div class="form-row">
-            <div class="form-group"><label>Rate (%)</label><input type="number" name="rate_pct" class="form-control" required step="0.01"></div>
-            <div class="form-group"><label>Fixed Amount (Rs.)</label><input type="number" name="fixed_amount" class="form-control" step="0.01" value="0"></div>
-        </div>
-        <button type="submit" class="btn btn-primary btn-sm">Add Slab</button>
-    </form>
-</div>
-<div class="card">
-    <div class="card-header">Current Slabs</div>
+<div class="card form-sheet">
+    <section class="fs fs-wide"><header><div><h3>Income tax slabs</h3><p>Yearly taxable income. The fixed amount is added to the rate on what is above the minimum.</p></div></header>
     <div class="table-wrap">
         <table>
             <thead><tr><th>Min (Rs.)</th><th>Max (Rs.)</th><th>Rate (%)</th><th>Fixed (Rs.)</th><th>Active</th><th></th></tr></thead>
@@ -98,4 +84,18 @@
             </tbody>
         </table>
     </div>
+    </section>
+  <form method="POST">
+    <input type="hidden" name="action" value="add">
+    <section class="fs"><header><div><h3>Add a slab</h3><p></p></div></header>
+      <div class="fg">
+        <div class="form-group"><label>Income from (Rs.)</label><input type="number" name="min_income" class="form-control" required step="0.01"></div>
+        <div class="form-group"><label>Income up to (Rs.)</label><input type="number" name="max_income" class="form-control" required step="0.01"></div>
+        <div class="form-group"><label>Rate %</label><input type="number" name="rate_pct" class="form-control" required step="0.01"></div>
+        <div class="form-group"><label>Fixed amount (Rs.)</label><input type="number" name="fixed_amount" class="form-control" step="0.01" value="0"></div>
+      </div>
+    </section>
+    <div class="set-actions"><button type="submit" class="btn btn-primary">Add slab</button></div>
+  </form>
+</div>
 </div>

@@ -31,6 +31,69 @@ public sealed class InvoicingTests(FullApp app) : IClassFixture<FullApp>
         await Expect(p.Locator(".overlay.open,.modal.open")).ToHaveCountAsync(0);
     }
 
+    // ── Settings → Invoice designs: every format is there to use and edit, and it is what prints ──
+
+    [E2ETheory("Invoicing")]
+    [InlineData("sales", "desktop"), InlineData("purchase", "desktop"), InlineData("sales", "phone"), InlineData("purchase", "phone")]
+    public async Task A_format_chosen_in_settings_is_marked_in_use_and_stays_on_its_page(string type, string screen)
+    {
+        await using var s = await AdminAsync(screen == "phone" ? Viewport.Phone320 : Viewport.Desktop);
+        var p = s.Page;
+        ILocator Card(string key) => p.Locator($"#designs-{type} [data-format={key}]");
+        foreach (string key in new[] { "executive", "classic" })   // ends on the usual one
+        {
+            await s.GoAsync("/settings/?tab=templates");
+            Assert.Equal(11, await p.Locator($"#designs-{type} .fmt").CountAsync());
+            Assert.True(await p.EvaluateAsync<bool>("() => [...document.querySelectorAll('.fmt .pp-items')].every(t => t.offsetWidth <= t.parentElement.clientWidth)"), "a format's lines leave the page");
+            if (await Card(key).GetByRole(AriaRole.Button).CountAsync() > 0) await Card(key).GetByRole(AriaRole.Button).ClickAsync();
+            await Expect(Card(key)).ToHaveClassAsync(new System.Text.RegularExpressions.Regex(@"\bon\b"));
+            await Expect(p.Locator($"#designs-{type} .fmt.on")).ToHaveCountAsync(1);
+        }
+        await Card("classic").GetByRole(AriaRole.Link, new() { Name = "Edit" }).ClickAsync();
+        await Expect(p.Locator(".tf-design.on[data-design=classic]")).ToBeVisibleAsync();
+    }
+
+    // ── Invoice options: one panel, and columns that act on the form at once ──
+
+    [E2ETheory("Invoicing")]
+    [InlineData(SalesInvoice, "desktop"), InlineData(PurchaseInvoice, "desktop"), InlineData(SalesInvoice, "phone"), InlineData(PurchaseInvoice, "phone")]
+    public async Task Invoice_options_is_one_panel_and_its_column_switches_change_the_form(string path, string screen)
+    {
+        await using var s = await AdminAsync(screen == "phone" ? Viewport.Phone320 : Viewport.Desktop);
+        await s.GoAsync(path);
+        var p = s.Page;
+        await FormReadyAsync(p);
+        await p.Locator(".bsm-settings").First.ClickAsync();
+        foreach (string part in new[] { "orders", "charges", "discount", "taxes", "columns" })
+        {
+            await p.Locator($"[data-sec={part}]").ClickAsync();
+            await Expect(p.Locator($"#opt-{part}")).ToBeVisibleAsync();
+            Assert.Equal(1, await p.Locator(".opt-pane:not([hidden])").CountAsync());
+        }
+        async Task SwitchAsync(string column) => await p.Locator($".col-row:has([data-col-switch={column}])").ClickAsync();
+        Task<bool> ShownAsync(string column) => p.EvaluateAsync<bool>("c => getComputedStyle(document.querySelector('#itemsTable thead ' + c)).display !== 'none'", column);
+        foreach (var (name, cell) in new[] { ("code", ".c-code"), ("unit", ".c-unit"), ("discount", ".c-disc-pct,#itemsTable thead .c-disc-amt"), ("tax", ".c-tax") })
+        {
+            bool before = await p.Locator($"[data-col-switch={name}]").IsCheckedAsync();
+            Assert.Equal(before, await ShownAsync(cell));
+            await SwitchAsync(name);
+            Assert.Equal(!before, await p.Locator($"[data-col-switch={name}]").IsCheckedAsync());
+            Assert.Equal(!before, await ShownAsync(cell));
+            // The totals row keeps a cell under every column.
+            if (screen == "desktop") Assert.True(await p.EvaluateAsync<bool>("() => { const n = r => [...document.querySelectorAll('#itemsTable ' + r + ' tr:first-child > *')].filter(c => getComputedStyle(c).display !== 'none').length; return n('thead') === n('tfoot'); }"), name);
+        }
+        Assert.Contains("cols=", await p.EvaluateAsync<string>("() => printCols()"));   // the print is asked for the same columns
+        // Tax on each line: the totals show its amount alone, in the same column as every other amount.
+        await Expect(p.Locator("#globalSalesTaxPct")).Not.ToBeVisibleAsync();
+        await Expect(p.Locator(".doc-summary .mbadge")).ToHaveCountAsync(0);
+        Assert.Equal(1, await p.EvaluateAsync<int>("() => new Set(['summarySubtotal','summaryDiscount','summaryTaxableValue','summarySalesTax'].map(i => Math.round(document.getElementById(i).getBoundingClientRect().right))).size"));
+        await SwitchAsync("code");
+        await SwitchAsync("unit");
+        await s.AssertFitsAsync();
+        await p.Keyboard.PressAsync("Escape");
+        await s.AssertCleanAsync();
+    }
+
     // ── Purchase invoice (AGENTS.md: form, add/clear items, pill toggles, calculations, global inputs) ──
 
     [E2EFact("Invoicing")]
@@ -158,8 +221,9 @@ public sealed class InvoicingTests(FullApp app) : IClassFixture<FullApp>
         await s.GoAsync(PurchaseInvoice);
         var p = s.Page;
         await FormReadyAsync(p);
-        // The scope pills live in the Additional Settings slide-over, which starts closed.
+        // The scope pills live in Invoice options, which starts closed.
         await p.Locator(".bsm-settings").First.ClickAsync();
+        await p.Locator("[data-sec=discount]").ClickAsync();
         var pills = p.Locator("#discountMode .pill-b");
         await Expect(pills.First).ToBeVisibleAsync();
         int n = await pills.CountAsync();

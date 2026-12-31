@@ -8,6 +8,7 @@
     ViewData["Module"] = "settings";
 }
 @section Head {
+<link rel="stylesheet" href="/static/css/paper.css">
 <style>
   .tf-grid{display:grid;grid-template-columns:380px 1fr;gap:18px;align-items:start}
   .tf-panel{background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden}
@@ -27,14 +28,6 @@
   .tf-design.on{border-color:var(--accent);box-shadow:0 0 0 3px var(--primary-light)}
   .tf-design-name{font-size:13px;font-weight:700;color:var(--text);margin-bottom:2px}
   .tf-design-desc{font-size:11px;color:var(--muted);line-height:1.45}
-  /* Tiny wireframe so the choice is visual, not just a name */
-  .tf-thumb{height:52px;border:1px solid var(--border);border-radius:4px;margin-bottom:8px;
-    padding:5px;background:var(--card);display:flex;flex-direction:column;gap:3px;overflow:hidden}
-  .tf-bar{height:3px;border-radius:2px;background:var(--border)}
-  .tf-bar.accent{background:var(--accent)}
-  .tf-row{display:flex;gap:3px;align-items:center}
-  .tf-block{height:13px;border-radius:2px;background:var(--accent)}
-
   /* Colours */
   .tf-swatches{display:flex;flex-wrap:wrap;gap:7px}
   .tf-sw{width:28px;height:28px;border-radius:50%;border:2px solid var(--card);cursor:pointer;
@@ -107,8 +100,8 @@
 }
 <form method="POST" id="tfForm">
   <input type="hidden" name="type" value="@m.DocType">
-  <input type="hidden" name="design" id="designField" value="@(t?.Design ?? "classic")">
-  <input type="hidden" name="accent_color" id="accentField" value="@(t?.AccentColor ?? "#0f766e")">
+  <input type="hidden" name="design" id="designField" value="@m.Design">
+  <input type="hidden" name="accent_color" id="accentField" value="@m.Accent">
 
   <div class="tf-grid">
     <!-- ── LEFT: the choices ─────────────────────────────────── -->
@@ -138,31 +131,9 @@
         <div class="tf-panel-b">
           <div class="tf-designs">
             @foreach (var (key, label, desc) in Accountix.Invoicing.Services.InvoiceDesigns.Designs) {
-            <div class="tf-design @((t?.Design ?? "classic") == key ? "on" : "")"
+            <div class="tf-design @(m.Design == key ? "on" : "")"
                  data-design="@key" role="button" tabindex="0" title="@desc">
-              <div class="tf-thumb">
-                @if (key == "classic") {
-                  <div class="tf-bar" style="width:46%;margin:0 auto;"></div>
-                  <div class="tf-bar accent" style="width:100%;height:2px;"></div>
-                  <div class="tf-bar accent" style="width:30%;margin:0 auto;"></div>
-                  <div class="tf-row"><div class="tf-bar" style="width:40%"></div><div class="tf-bar" style="width:40%;margin-left:auto"></div></div>
-                  <div class="tf-bar" style="width:100%;height:8px;background:var(--border);"></div>
-                } else if (key == "modern") {
-                  <div class="tf-bar accent" style="width:100%;height:4px;"></div>
-                  <div class="tf-row"><div class="tf-bar" style="width:35%"></div><div class="tf-bar accent" style="width:28%;margin-left:auto"></div></div>
-                  <div class="tf-bar" style="width:55%;background:var(--bg-top);height:9px;border-left:2px solid var(--accent)"></div>
-                  <div class="tf-bar" style="width:100%;height:8px;background:var(--border);"></div>
-                } else if (key == "minimal") {
-                  <div class="tf-row"><div class="tf-bar" style="width:30%"></div><div class="tf-bar" style="width:22%;margin-left:auto"></div></div>
-                  <div style="height:7px"></div>
-                  <div class="tf-bar" style="width:34%"></div>
-                  <div class="tf-bar" style="width:100%;height:8px;background:var(--border);"></div>
-                } else {
-                  <div class="tf-block" style="width:100%;"></div>
-                  <div class="tf-bar" style="width:38%"></div>
-                  <div class="tf-bar" style="width:100%;height:8px;background:var(--border);"></div>
-                }
-              </div>
+              <div class="fmt-sheet" aria-hidden="true"><div inert>@Html.Raw(m.Sheets[key])</div></div>
               <div class="tf-design-name">@label</div>
               <div class="tf-design-desc">@desc</div>
             </div>
@@ -177,7 +148,7 @@
           <p class="tf-lead">Used for headings, the total, and the accent line.</p>
           <div class="tf-swatches">
             @foreach (var (hex, cname) in Accountix.Invoicing.Services.InvoiceDesigns.AccentPresets) {
-            <div class="tf-sw @((t?.AccentColor ?? "#0f766e").ToLowerInvariant() == hex.ToLowerInvariant() ? "on" : "")"
+            <div class="tf-sw @(m.Accent.ToLowerInvariant() == hex.ToLowerInvariant() ? "on" : "")"
                  data-accent="@hex" style="background:@hex;" title="@cname"
                  role="button" tabindex="0"></div>
             }
@@ -322,7 +293,8 @@
   var frame = document.getElementById('tfPreview');
   var lastDesign = designField.value === 'custom' ? 'classic' : designField.value;
 
-  function setAccentVar(hex) { document.documentElement.style.setProperty('--accent', hex); }
+  function setAccentVar(hex) { document.documentElement.style.setProperty('--accent', hex);
+    document.querySelectorAll('.fmt-sheet .paper').forEach(function (p) { p.style.setProperty('--pa', hex); }); }
   setAccentVar(accentField.value);
 
   // The preview is rendered by the server: the design HTML is generated in

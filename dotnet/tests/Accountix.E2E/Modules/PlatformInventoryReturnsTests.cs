@@ -81,6 +81,8 @@ public sealed class PlatformInventoryReturnsTests(FullApp app) : IClassFixture<F
         await Expect(s.Page.GetByRole(AriaRole.Region, new() { Name = "Waiting for approval" })).ToBeVisibleAsync();
         await Expect(s.Page.GetByRole(AriaRole.Navigation, new() { Name = "Modules" }).GetByRole(AriaRole.Link, new() { Name = "Finance" })).ToBeVisibleAsync();
         await Expect(s.Page.GetByRole(AriaRole.Region, new() { Name = "Sales and purchases" })).ToBeVisibleAsync();
+        await s.Page.Locator(".mod-card").First.HoverAsync();   // a card is a button: nothing in it is underlined
+        await Expect(s.Page.Locator(".mod-card").First).ToHaveCSSAsync("text-decoration-line", "none");
         await s.AssertCleanAsync();
     }
 

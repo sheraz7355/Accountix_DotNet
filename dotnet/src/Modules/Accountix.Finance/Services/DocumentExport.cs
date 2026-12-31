@@ -73,7 +73,7 @@ public sealed class DocumentExport(ILogger<DocumentExport> log, IWebHostEnvironm
         Text(row, half, d.Title, bold: true, size: 15);
         Across(row, half, n);
         ws.Cell(row++, half).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
-        foreach (string line in new[] { d.Company.Address, d.Company.Contact, d.Company.TaxId.Length > 0 ? "NTN " + d.Company.TaxId : "" }.Where(l => l.Length > 0))
+        foreach (string line in new[] { d.Company.Address, d.Company.Contact, d.Company.TaxLine }.Where(l => l.Length > 0))
         {
             Text(row, 1, line, soft: true, size: 10);
             Across(row++, 1, n);
@@ -175,6 +175,11 @@ public sealed class DocumentExport(ILogger<DocumentExport> log, IWebHostEnvironm
         }
         row = Math.Max(row, foots) + 1;
         if (d.AmountInWords.Length > 0) Block("Amount in words", d.AmountInWords);
+        foreach (var t in d.Taxes)
+        {
+            Text(row, 1, $"Sales tax at {PrintText.Cell(t.Rate, PrintKind.Percent, d.NumberFormat)}: {Money.Format(t.Tax, 2, d.NumberFormat)} on {Money.Format(t.Taxable, 2, d.NumberFormat)}");
+            Across(row++, 1, n);
+        }
         foreach (var (label, value) in d.Bank.Where(b => !string.IsNullOrWhiteSpace(b.Value)))
         {
             Text(row, 1, $"{label}: {value}");
@@ -232,7 +237,8 @@ public sealed class DocumentExport(ILogger<DocumentExport> log, IWebHostEnvironm
         private readonly PdfDocument _pdf = new();
         private readonly Dictionary<(double, bool), XFont> _fonts = [];
         private readonly XBrush _ink = Brush("161616"), _soft = Brush("55555A"), _accent;
-        private readonly XPen _line = new(Colour("161616"), 0.75), _heavy = new(Colour("161616"), 1.5), _hair = new(Colour("D9D9D6"), 0.6);
+        private readonly XPen _line = new(Colour("161616"), 0.75), _hair = new(Colour("D9D9D6"), 0.6), _rule = new(Colour("A9A9A6"), 0.7);
+        private readonly XBrush _fill = Brush("F1F1EF");
         private XGraphics _g = null!;
         private double _y;
 
@@ -330,11 +336,11 @@ public sealed class DocumentExport(ILogger<DocumentExport> log, IWebHostEnvironm
         private void Head()
         {
             var c = _d.Company;
-            string[] subs = [c.Address, c.Contact, c.TaxId.Length > 0 ? "NTN " + c.TaxId : ""];
+            string[] subs = [c.Address, c.Contact, c.TaxLine];
             bool centred = c.Design == "classic", band = c.Design == "bold";
             var name = band ? XBrushes.White : _ink;
             var soft = band ? XBrushes.White : _soft;
-            double titleSize = c.Design == "modern" ? 19 : 16;
+            double titleSize = c.Design is "modern" or "corporate" ? 19 : c.Design == "compact" ? 13 : 16;
             if (c.Design == "modern") { _g.DrawRectangle(_accent, 0, 0, 210 * Mm, 2.5 * Mm); }
             double x = Left, w = W * 0.6;
             if (band)
@@ -350,7 +356,7 @@ public sealed class DocumentExport(ILogger<DocumentExport> log, IWebHostEnvironm
                 {
                     using var img = XImage.FromStream(new MemoryStream(_logo));
                     double k = Math.Min(42 * Mm / img.PointWidth, 16 * Mm / img.PointHeight), iw = img.PointWidth * k, ih = img.PointHeight * k;
-                    _g.DrawImage(img, centred ? Left + (W - iw) / 2 : x, y, iw, ih);
+                    _g.DrawImage(img, centred || c.Design == "tax" ? Left + (W - iw) / 2 : c.Design == "executive" ? Left + W - iw : x, y, iw, ih);
                     if (centred) y += ih + 6; else { x += iw + 4 * Mm; w -= iw + 4 * Mm; }
                 }
                 catch (Exception e) when (e is InvalidOperationException or NotSupportedException or ArgumentException or IOException) { /* an unreadable picture: the name stands alone */ }
@@ -365,6 +371,24 @@ public sealed class DocumentExport(ILogger<DocumentExport> log, IWebHostEnvironm
                 _g.DrawLine(pen, Left, y, Left + W, y);
                 _g.DrawLine(pen, Left, y + 2.2, Left + W, y + 2.2);
             }
+            else if (c.Design == "tax")
+            {
+                // The seller stands in its own box below; the head is the document's name in a ruled band.
+                if (_logo is not null) y += 16 * Mm + 4 * Mm;
+                _g.DrawRectangle(_rule, _fill, Left, y, W, 26);
+                Put(_d.Title, Left, y + 5, W, 13, true, _accent, 2);
+                y += 26 - 1 * Mm;
+            }
+            else if (c.Design is "commercial" or "executive")
+            {
+                // The company stands beside the other party below; a logo goes opposite the title.
+                bool exec = c.Design == "executive";
+                double tall = _logo is null ? 0 : 16 * Mm, at = y + Math.Max(0, tall - 24) / (exec ? 2 : 1);
+                Put(_d.Title, Left, at, W, exec ? 20 : 14, true, exec ? _accent : _ink, exec ? 0 : _logo is null ? 2 : 1);
+                y += Math.Max(tall, exec ? 27 : 20) + 2 * Mm;
+                _g.DrawLine(new XPen(((XSolidBrush)_accent).Color, 1.5), Left, y, Left + W, y);
+                if (!exec) y -= 5 * Mm;
+            }
             else
             {
                 double top = y;
@@ -377,29 +401,118 @@ public sealed class DocumentExport(ILogger<DocumentExport> log, IWebHostEnvironm
             _y = y + 5 * Mm;
         }
 
+        /// <summary>One framed box: the party on the left, the document's facts in rows on the right.</summary>
         private void Info()
         {
-            double l = _y, r = _y, fw = 66 * Mm, fx = Left + W - fw;
-            if (_d.PartyName.Length > 0)
+            if (PaperHtml.Strip(_d.Company.Design)) { Strip(); return; }
+            bool party = _d.PartyName.Length > 0;
+            double pad = 4 * Mm, split = party ? W * 0.535 : 0, fx = Left + split, fw = W - split, top = _y, l = top + 3 * Mm;
+            if (party)
             {
-                Put(_d.PartyTitle, Left, l, W, 8, false, _soft);
-                l = Paragraph(_d.PartyName, Left, l + 12, 95 * Mm, 11, true, _ink) + 1;
-                foreach (string s in _d.PartyLines) l = Paragraph(s, Left, l, 95 * Mm, 8.5, false, _soft);
+                Put(_d.PartyTitle, Left + pad, l, W, 8, false, _soft);
+                l = Paragraph(_d.PartyName, Left + pad, l + 12, split - 2 * pad, 11, true, _ink) + 1;
+                foreach (string s in _d.PartyLines) l = Paragraph(s, Left + pad, l, split - 2 * pad, 8.5, false, _soft);
+                l += 3 * Mm;
             }
-            foreach (var (label, value) in _d.Facts.Prepend(("Number", _d.Number)))
+            double r = top;
+            foreach (var (label, value) in _d.Facts.Prepend(("Number", _d.Number)).Where(f => !string.IsNullOrWhiteSpace(f.Item2)))
             {
-                if (string.IsNullOrWhiteSpace(value)) continue;
-                Put(label, fx, r, fw, 9, false, _soft);
-                r = Math.Max(r + 14, Paragraph(value, fx + 24 * Mm, r, fw - 24 * Mm, 9, true, _ink, 1) + 1);
+                if (r > top) _g.DrawLine(_hair, fx, r, fx + fw, r);
+                Put(label, fx + pad, r + 4, fw, 9, false, _soft);
+                r = Math.Max(r + 19, Paragraph(value, fx + 28 * Mm, r + 4, fw - 28 * Mm - pad, 9, true, _ink, 1) + 3);
             }
-            _y = Math.Max(l, r) + 5 * Mm;
+            double end = Math.Max(l, r);
+            _g.DrawRectangle(_rule, Left, top, W, end - top);
+            if (party) _g.DrawLine(_rule, fx, top, fx, end);
+            _y = end + 6 * Mm;
+        }
+
+        /// <summary>Tax invoice: seller and buyer side by side, then the details. Corporate: the details, then the party and what is due.</summary>
+        private void Strip()
+        {
+            var c = _d.Company;
+            var cells = PaperHtml.Cells(_d);
+            double half = W / 2, pad = 4 * Mm;
+            string us = _d.PartyTitle == "Supplier" ? "Buyer" : "Seller";
+            string[] ours = [c.Address, c.Contact, c.TaxLine];
+            double Tall((string Label, string Value)[] line, double w) => line.Max(x => Wrap(x.Value, w - 6 * Mm, 9, true).Count) * 12.2 + 21;
+            void Facts(double x0, double width, int per, double least = 0)
+            {
+                double inset = 3 * Mm;
+                foreach (var line in cells.Chunk(per))
+                {
+                    double w = width / (per == 2 ? line.Length : per), h = Math.Max(least, Tall(line, w));
+                    for (int i = 0; i < (per == 2 ? line.Length : per); i++)
+                    {
+                        _g.DrawRectangle(_rule, x0 + i * w, _y, w, h);
+                        if (i >= line.Length) continue;
+                        Put(line[i].Label, x0 + i * w + inset, _y + 5, w, 7.5, false, _soft);
+                        Paragraph(line[i].Value, x0 + i * w + inset, _y + 16, w - 2 * inset, 9, true, _ink);
+                    }
+                    _y += h;
+                }
+            }
+            double Who(double x, double y, double w, string title, string name, IEnumerable<string> lines)
+            {
+                Put(title, x, y, w, 8, false, _soft);
+                y = Paragraph(name, x, y + 12, w, 11, true, _ink) + 1;
+                foreach (string s in lines.Where(s => s.Length > 0)) y = Paragraph(s, x, y, w, 8.5, false, _soft);
+                return y;
+            }
+            if (c.Design == "tax")
+            {
+                double end = 3 * Mm + Math.Max(Who(Left + pad, _y + 3 * Mm, half - 2 * pad, us, c.Name, ours),
+                                               Who(Left + half + pad, _y + 3 * Mm, half - 2 * pad, _d.PartyTitle, _d.PartyName, _d.PartyLines));
+                _g.DrawRectangle(_rule, Left, _y, half, end - _y);
+                _g.DrawRectangle(_rule, Left + half, _y, half, end - _y);
+                _y = end;
+                Facts(Left, W, PaperHtml.PerRow(cells.Count));
+                _y += 5 * Mm;
+                return;
+            }
+            if (c.Design == "commercial")
+            {
+                double top = _y, mid = Who(Left + pad, top + 3 * Mm, half - 2 * pad, us, c.Name, ours) + 3 * Mm;
+                double end = _d.PartyName.Length > 0 ? Who(Left + pad, mid + 3 * Mm, half - 2 * pad, _d.PartyTitle, _d.PartyName, _d.PartyLines) + 3 * Mm : mid;
+                var rows = cells.Chunk(2).ToList();
+                Facts(Left + half, half, 2, Math.Max(0, (end - top) / rows.Count));
+                end = Math.Max(end, _y);
+                _g.DrawRectangle(_rule, Left, top, W, end - top);
+                _g.DrawLine(_rule, Left, mid, Left + half, mid);
+                _y = end;
+                return;
+            }
+            if (c.Design == "executive")
+            {
+                double gap = 7 * Mm, w = (W - 2 * gap) / 3, x = Left + 2 * (w + gap), r = _y;
+                double end = Math.Max(Who(Left, _y, w, us, c.Name, ours), Who(Left + w + gap, _y, w, _d.PartyTitle, _d.PartyName, _d.PartyLines));
+                foreach (var (label, value) in cells)
+                {
+                    Put(label, x, r, w, 9, false, _soft);
+                    r = Math.Max(r + 13, Paragraph(value, x + 22 * Mm, r, w - 22 * Mm, 9, true, _ink, 1) + 1);
+                }
+                _y = Math.Max(end, r) + 6 * Mm;
+                return;
+            }
+            Facts(Left, W, PaperHtml.PerRow(cells.Count));
+            _y += 5 * Mm;
+            double bottom = _d.PartyName.Length > 0 ? Who(Left, _y, half - 2 * pad, _d.PartyTitle, _d.PartyName, _d.PartyLines) : _y + 34;
+            if (PaperHtml.Due(_d) is { } due)
+            {
+                Put($"{due.Label} ({c.Currency})", Left, bottom - 34, W, 8, false, _soft, 1);
+                Put(Money.Format(due.Amount, 2, _d.NumberFormat), Left, bottom - 22, W, 18, true, _ink, 1);
+            }
+            _y = bottom + 5 * Mm;
         }
 
         private void Items()
         {
             var cols = _d.Columns;
             int n = cols.Count;
-            double size = n > 9 ? 7.5 : 9, pad = n > 9 ? 3 : 5;
+            bool compact = _d.Company.Design == "compact", corporate = _d.Company.Design == "corporate", executive = _d.Company.Design == "executive", striped = _d.Company.Design == "striped",
+                open = PaperHtml.Open(_d.Company.Design), grid = _d.Company.Design == "commercial";
+            var strong = new XPen(executive ? Colour("161616") : ((XSolidBrush)_accent).Color, 1.2);
+            double size = compact ? 7.5 : n > 9 ? 7.5 : 9, pad = n > 9 || compact ? 3 : 5, gap = compact ? 4 : 9;
             var text = _d.Rows.Concat(_d.FootRow is null ? [] : [_d.FootRow])
                 .Select(r => cols.Select((c, i) => PrintText.Cell(i < r.Count ? r[i] : null, c.Kind, _d.NumberFormat)).ToArray()).ToList();
             double[] widths;
@@ -424,23 +537,32 @@ public sealed class DocumentExport(ILogger<DocumentExport> log, IWebHostEnvironm
             }
             var xs = new double[n];
             for (int i = 1; i < n; i++) xs[i] = xs[i - 1] + widths[i - 1];
-            // The outer columns stand flush with the margins.
-            double In(int i) => Left + xs[i] + (i == 0 ? 0 : pad);
-            double Box(int i) => widths[i] - (i == 0 ? pad : i == n - 1 ? pad : 2 * pad);
+            double In(int i) => Left + xs[i] + pad;
+            double Box(int i) => widths[i] - 2 * pad;
+            void Frame(double y, double h, XPen inner, bool top = true)
+            {
+                if (executive || striped) return;
+                if (!open) for (int i = 1; i < n; i++) _g.DrawLine(inner, Left + xs[i], y, Left + xs[i], y + h);
+                _g.DrawLine(_rule, Left, y, Left, y + h);
+                _g.DrawLine(_rule, Left + W, y, Left + W, y + h);
+                if (top) _g.DrawLine(_rule, Left, y, Left + W, y);
+            }
 
             var heads = cols.Select((c, i) => Wrap(c.Header, Box(i) + 0.5, size - 0.5, true)).ToList();
             double lh = size * 1.32;
             void Header()
             {
                 double h = heads.Max(x => x.Count) * lh + 10;
-                _g.DrawLine(_line, Left, _y, Left + W, _y);
+                if (!executive && !striped) _g.DrawRectangle(corporate ? _accent : _fill, Left, _y, W, h);
+                if (executive) _g.DrawLine(strong, Left, _y, Left + W, _y);
+                if (!corporate) Frame(_y, h, _rule);
                 for (int i = 0; i < n; i++)
                 {
                     double y = _y + h - 5 - heads[i].Count * lh;
-                    foreach (string s in heads[i]) { Put(s, In(i), y, Box(i), size - 0.5, true, _ink, cols[i].Right ? 1 : 0); y += lh; }
+                    foreach (string s in heads[i]) { Put(s, In(i), y, Box(i), size - 0.5, true, corporate ? XBrushes.White : striped ? _accent : _ink, cols[i].Right ? 1 : 0); y += lh; }
                 }
                 _y += h;
-                _g.DrawLine(_line, Left, _y, Left + W, _y);
+                _g.DrawLine(executive || striped ? strong : _rule, Left, _y, Left + W, _y);
             }
             Need(60);
             Header();
@@ -448,16 +570,20 @@ public sealed class DocumentExport(ILogger<DocumentExport> log, IWebHostEnvironm
             {
                 bool foot = _d.FootRow is not null && r == text.Count - 1;
                 var lines = cols.Select((c, i) => Wrap(text[r][i], Box(i) + 0.5, size, foot)).ToList();
-                double h = lines.Max(x => x.Count) * lh + 9;
+                double h = lines.Max(x => x.Count) * lh + gap;
                 if (_y + h > Floor) { Page(); Header(); }
+                if (foot && !executive && !striped) _g.DrawRectangle(_fill, Left, _y, W, h);
+                if (striped && !foot && r % 2 == 0) _g.DrawRectangle(Brush("F6F6F4"), Left, _y, W, h);
+                if (executive && foot) _g.DrawLine(strong, Left, _y, Left + W, _y);
+                Frame(_y, h, grid ? _rule : _hair, foot);
                 for (int i = 0; i < n; i++)
                 {
-                    double y = _y + 4.5;
+                    double y = _y + gap / 2;
                     foreach (string s in lines[i]) { Put(s, In(i), y, Box(i), size, foot, cols[i].Kind == PrintKind.Index ? _soft : _ink, cols[i].Right ? 1 : 0); y += lh; }
                 }
-                if (foot) _g.DrawLine(_line, Left, _y, Left + W, _y);
                 _y += h;
-                _g.DrawLine(foot ? _heavy : _hair, Left, _y, Left + W, _y);
+                bool last = r == text.Count - 1 || _y + lh + gap > Floor;
+                if (last || !(striped || grid)) _g.DrawLine(last ? executive ? strong : _rule : _hair, Left, _y, Left + W, _y);
             }
             _y += 5 * Mm;
         }
@@ -465,14 +591,31 @@ public sealed class DocumentExport(ILogger<DocumentExport> log, IWebHostEnvironm
         private void Sum()
         {
             var bank = _d.Bank.Where(b => !string.IsNullOrWhiteSpace(b.Value)).ToList();
-            double tw = 76 * Mm, tx = Left + W - tw, lw = _d.Totals.Count > 0 ? W - tw - 12 * Mm : W;
-            double left = (_d.AmountInWords.Length > 0 ? 12 + Wrap(_d.AmountInWords, lw, 9).Count * 12.2 + 10 : 0) + (bank.Count > 0 ? 12 + bank.Count * 12 : 0);
-            Need(Math.Max(left, _d.Totals.Sum(t => t.Grand ? 24 : 15)) + 4);
+            double tw = 80 * Mm, tx = Left + W - tw, lw = _d.Totals.Count > 0 ? W - tw - 12 * Mm : W;
+            double left = (_d.AmountInWords.Length > 0 ? 12 + Wrap(_d.AmountInWords, lw, 9).Count * 12.2 + 10 : 0) + (bank.Count > 0 ? 12 + bank.Count * 12 : 0)
+                + (_d.Taxes.Count > 0 ? (_d.Taxes.Count + 1) * 15 + 10 : 0);
+            Need(Math.Max(left, _d.Totals.Sum(t => t.Grand ? 25 : 18)) + 4);
             double l = _y, r = _y;
             if (_d.AmountInWords.Length > 0)
             {
                 Put("Amount in words", Left, l, lw, 8, false, _soft);
                 l = Paragraph(_d.AmountInWords, Left, l + 12, lw, 9, false, _ink) + 10;
+            }
+            if (_d.Taxes.Count > 0)
+            {
+                double top = l, w = Math.Min(lw, 92 * Mm), edge = 2.5 * Mm;
+                _g.DrawRectangle(_fill, Left, l, w, 15);
+                foreach (var (a, b, c, bold) in _d.Taxes.Select(t => (PrintText.Cell(t.Rate, PrintKind.Percent, _d.NumberFormat), Money.Format(t.Taxable, 2, _d.NumberFormat), Money.Format(t.Tax, 2, _d.NumberFormat), false))
+                             .Prepend(("Sales tax summary", "Taxable value", "Sales tax", true)))
+                {
+                    if (l > top) _g.DrawLine(_hair, Left, l, Left + w, l);
+                    Put(a, Left + edge, l + 3, w, 8, bold, _ink);
+                    Put(b, Left, l + 3, w * 0.7 - edge, 8, bold, _ink, 1);
+                    Put(c, Left, l + 3, w - edge, 8, bold, _ink, 1);
+                    l += 15;
+                }
+                _g.DrawRectangle(_rule, Left, top, w, l - top);
+                l += 10;
             }
             if (bank.Count > 0)
             {
@@ -484,24 +627,19 @@ public sealed class DocumentExport(ILogger<DocumentExport> log, IWebHostEnvironm
                     l = Math.Max(l + 12, Paragraph(value, Left + 26 * Mm, l, lw - 26 * Mm, 8.5, false, _ink));
                 }
             }
+            double boxTop = r, inset = 3 * Mm;
+            bool plain = _d.Company.Design == "executive";
             foreach (var t in _d.Totals)
             {
                 string amount = Money.Format(t.Amount, 2, _d.NumberFormat);
-                if (t.Grand)
-                {
-                    _g.DrawLine(_line, tx, r + 1, tx + tw, r + 1);
-                    Put(t.Label, tx, r + 6, tw, 11, true, _ink);
-                    Put(amount, tx, r + 6, tw, 11, true, _ink, 1);
-                    _g.DrawLine(_heavy, tx, r + 22, tx + tw, r + 22);
-                    r += 26;
-                }
-                else
-                {
-                    Put(t.Label, tx, r, tw, 9, false, _soft);
-                    Put(amount, tx, r, tw, 9, false, _ink, 1);
-                    r += 15;
-                }
+                double h = t.Grand ? 25 : 18, size = t.Grand ? 11 : 9;
+                if (t.Grand) _g.DrawRectangle(plain ? _accent : _fill, tx, r, tw, h);
+                if (r > boxTop) _g.DrawLine(t.Grand ? _rule : _hair, tx, r, tx + tw, r);
+                Put(t.Label, tx + inset, r + (h - size * 1.2) / 2, tw, size, t.Grand, t.Grand ? plain ? XBrushes.White : _ink : _soft);
+                Put(amount, tx, r + (h - size * 1.2) / 2, tw - inset, size, t.Grand, t.Grand && plain ? XBrushes.White : _ink, 1);
+                r += h;
             }
+            if (r > boxTop && !plain) _g.DrawRectangle(_rule, tx, boxTop, tw, r - boxTop);
             _y = Math.Max(l, r) + 3 * Mm;
             string notes = _d.Notes.Trim();
             if (notes.Length == 0) return;

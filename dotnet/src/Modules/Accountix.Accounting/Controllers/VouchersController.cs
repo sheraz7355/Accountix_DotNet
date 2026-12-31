@@ -133,7 +133,8 @@ public sealed partial class VouchersController(
 
         voucher.VoucherDate = ParseVoucherDate(form["voucher_date"].FirstOrDefault()) ?? clock.UtcNow;
         voucher.CashBankAccountId = int.TryParse((form["cash_bank_account_id"].FirstOrDefault() ?? "").Trim(), out int cb) ? cb : null;
-        voucher.Notes = form["notes"].FirstOrDefault() ?? "";
+        // The form has line descriptions only; a note written before that stays with its voucher.
+        voucher.Notes = form.TryGetValue("notes", out var notes) ? notes.FirstOrDefault() ?? "" : voucher.Notes ?? "";
         await db.SaveChangesAsync(ct);
 
         var accounts = form["account_id[]"].ToArray();
