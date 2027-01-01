@@ -19,8 +19,26 @@
     <option value="@l.Id" selected="@(Model.LabelId == l.Id)">@l.Name</option>
     }
   </select>
+  @if (Model.HasStage) { <div id="stageMount"></div> }
   <small class="vm-hint">Tags the cost on every journal line, for label-wise reports.</small>
 </div>
+@if (Model.HasStage)
+{
+<link rel="stylesheet" href="/static/css/project_stage.css">
+<input type="hidden" name="project_stages" id="projectStages" value="@Model.StagesJson">
+<script src="/static/js/project_stage.js"></script>
+<script>
+(function () {
+  var sel = document.getElementById('docLabel'), stages = projectStages({
+    mount: document.getElementById('stageMount'), field: document.getElementById('projectStages'),
+    list: @Html.Raw(Model.StageListJson), chosen: @Html.Raw(Model.StagesJson),
+    editable: function () { return !sel.matches(':disabled'); },
+    projects: function () { return [{ id: sel.value, name: sel.options[sel.selectedIndex].text.trim() }]; }
+  });
+  sel.addEventListener('change', stages.refresh);
+})();
+</script>
+}
 <input type="hidden" name="status" value="@(string.IsNullOrEmpty(Model.Status) ? "unapproved" : Model.Status)">
 <style>
   .vm-hint{display:block;margin-top:4px;color:var(--muted);font-size:12px}

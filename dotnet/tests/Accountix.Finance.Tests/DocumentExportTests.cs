@@ -66,5 +66,39 @@ public class DocumentExportTests
     }
 
     [Fact]
+    public void Many_documents_make_one_workbook_with_a_full_sheet_each()
+    {
+        var docs = new[] { 2, 3, 1 }.Select(n => Doc(n)).ToList();   // three with the same number
+        var file = Exporter().ExportSheets("Sales Invoices Feb 2026", docs);
+        Assert.Equal("Sales_Invoices_Feb_2026.xlsx", file.FileName);
+        using var wb = new XLWorkbook(new MemoryStream(file.Content));
+        Assert.Equal(["SI-2026-7", "SI-2026-7 (2)", "SI-2026-7 (3)"], wb.Worksheets.Select(w => w.Name));
+        for (int i = 0; i < docs.Count; i++)
+        {
+            // Cell for cell what the document's own download holds.
+            using var one = new XLWorkbook(new MemoryStream(Exporter().Export("excel", docs[i]).Content));
+            static List<string> Cells(IXLWorksheet w) => [.. w.CellsUsed().Select(c => $"{c.Address}={c.Value}|{c.Style.NumberFormat.Format}|{c.Style.Font.Bold}")];
+            Assert.Equal(Cells(one.Worksheet(1)), Cells(wb.Worksheet(i + 1)));
+            Assert.Equal(XLPaperSize.A4Paper, wb.Worksheet(i + 1).PageSetup.PaperSize);
+        }
+        using var none = new XLWorkbook(new MemoryStream(Exporter().ExportSheets("Nothing", []).Content));
+        Assert.Contains("Nothing found", none.Worksheet(1).Cell(1, 1).GetString());
+    }
+
+    [Fact]
+    public void Sheet_names_are_ones_excel_accepts()
+    {
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Assert.Equal("A-B-C", DocumentExport.SheetName("A/B[:]C", taken));
+        Assert.Equal("a-b-c (2)", DocumentExport.SheetName("a/b/c", taken));
+        Assert.Equal("Document History", DocumentExport.SheetName("History", taken));
+        Assert.Equal("Document", DocumentExport.SheetName("''", taken));
+        string longName = DocumentExport.SheetName(new string('x', 40), taken), second = DocumentExport.SheetName(new string('x', 40), taken);
+        Assert.Equal(31, longName.Length);
+        Assert.Equal(31, second.Length);
+        Assert.NotEqual(longName, second);
+    }
+
+    [Fact]
     public void Another_format_is_refused() => Assert.Throws<UnknownExportFormatException>(() => Exporter().Export("doc", Doc(1)));
 }

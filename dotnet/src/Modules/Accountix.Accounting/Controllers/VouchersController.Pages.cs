@@ -296,13 +296,21 @@ public sealed partial class VouchersController
 
     [HttpGet("registers/vouchers/export")]
     [AnyMember]   // _voucher_listing
-    public async Task<IActionResult> RegisterExport([FromServices] IReportExport export, CancellationToken ct)
+    public async Task<IActionResult> RegisterExport([FromServices] IReportExport export, [FromServices] IDocumentExport documents, CancellationToken ct)
     {
         string fmt = (Request.Query["fmt"].FirstOrDefault() ?? "pdf").Trim().ToLowerInvariant();
         if (fmt is not ("excel" or "pdf" or "csv")) return NotFound();
         var (vtype, status) = RegisterArgs();
         if (ListingRefusal(vtype) is { } refused) return refused;
         var f = await RegisterFilter.ResolveAsync(Request.Query, db, clock.Today, ct: ct);
+        if (fmt == "excel" && Request.Query["layout"] == "sheets")
+        {
+            // Every voucher in full, a sheet each, in the register's order.
+            var ids = await RegisterQuery(vtype, status, f.From, f.To).OrderBy(v => v.VoucherDate).ThenBy(v => v.Id).Select(v => v.Id).ToListAsync(ct);
+            var head = await letterheads.CurrentAsync(ct);
+            var book = documents.ExportSheets($"Vouchers {f.Label}", (await DocsAsync(ids, ct)).Select(v => Paper(v, head)).ToList());
+            return File(book.Content, book.ContentType, book.FileName);
+        }
         var vouchers = await RegisterQuery(vtype, status, f.From, f.To)
             .Include(v => v.AccountingVoucherLines).ThenInclude(l => l.Account)
             .OrderBy(v => v.VoucherDate).ThenBy(v => v.Id).AsNoTracking().AsSplitQuery().ToListAsync(ct);

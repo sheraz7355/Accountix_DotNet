@@ -34,6 +34,7 @@ public sealed class SalesInvoicesController(
 
         var items = new List<Dictionary<string, object?>>();
         var charges = new List<Dictionary<string, object?>>();
+        var stages = invoice is null ? [] : await StagesOfAsync(invoice, ct);
         if (invoice is not null)
         {
             var rows = await db.Set<InvInvoiceItem>().AsNoTracking().Where(i => i.InvoiceId == invoice.Id).OrderBy(i => i.Id).ToListAsync(ct);
@@ -103,9 +104,15 @@ public sealed class SalesInvoicesController(
             FbrLocked = invoice is null ? null : await FbrLock.ReasonAsync(db, invoice.Id, ct),
             ProjectLabels = await settings.ActiveLabelsAsync(ct),
             DefaultLabel = await settings.DefaultInvoiceLabelAsync(ct),
+            StageListJson = ProjectStages.ListJson(await ProjectStages.AllAsync(db, ct)),
+            StagesJson = ProjectStages.Json(stages),
             CanApprove = Access.IsAdmin || Access.IsManager,
         });
     }
+
+    /// <summary>The stage of each project on the saved invoice and its lines.</summary>
+    private async Task<Dictionary<int, int>> StagesOfAsync(InvInvoice inv, CancellationToken ct) =>
+        ProjectStages.Of([inv, .. await db.Set<InvInvoiceItem>().AsNoTracking().Where(i => i.InvoiceId == inv.Id).OrderBy(i => i.Id).ToListAsync(ct)]);
 
     /// <summary>_read_manual: the stored manual split, or [] when absent or unreadable.</summary>
     public static List<double> ReadManual(string? raw)
@@ -344,6 +351,10 @@ public sealed class SalesInvoicesController(
         inv.CustomerId = customerId.Value;
         inv.PartyAccountId = data.Id("party_account_id");
         inv.LabelId = data.Id("label_id") ?? defaultLid;
+        // The stage of each project; a request without the field (another program) leaves the stages as they were.
+        var stages = data.Get(ProjectStages.Field) is { } chosenStages
+            ? await ProjectStages.ResolveAsync(db, chosenStages.GetRawText(), clock.UtcNow, ct) : await StagesOfAsync(inv, ct);
+        inv.StageId = stages.For(inv.LabelId);
         inv.SalesOrderId = data.Id("sales_order_id");
         string? due = data.Truthy("due_date") ? data.Str("due_date") : null;
         if (due is not null)
@@ -432,6 +443,7 @@ public sealed class SalesInvoicesController(
                 Unit = row.Str("unit", "pcs"),
                 UnitPrice = Py.Dec(price),
                 LabelId = row.Id("label_id") ?? inv.LabelId ?? defaultLid,
+                StageId = stages.For(row.Id("label_id") ?? inv.LabelId ?? defaultLid),
                 SourceOrderId = row.Id("source_order_id"),
                 SourceOrderItemId = row.Id("source_order_item_id"),
                 SourceOrderNumber = row.Truthy("source_order_number") ? row.Str("source_order_number", "") : "",
@@ -526,7 +538,7 @@ public sealed class SalesInvoicesController(
         inv.TotalAmount = Py.Dec(t.NetReceivable);
 
         if (approve)
-            await PostAsync(inv, saved, chargeRows, doc, t, totalCogs, cogsByLabel, userId, ct);
+            await PostAsync(inv, saved, chargeRows, doc, t, totalCogs, cogsByLabel, stages, userId, ct);
 
         await db.SaveChangesAsync(ct);
         return new(inv, null);
@@ -551,7 +563,7 @@ public sealed class SalesInvoicesController(
     /// <summary>The §12 sales journal, line for line as invoices.save_invoice builds it.</summary>
     private async Task PostAsync(InvInvoice inv, List<(InvInvoiceItem Item, double Qty, double Price, double After, double Before)> saved,
                                  List<TCharge> chargeRows, TDoc doc, SalesTotals t, decimal totalCogs,
-                                 List<(int? Label, decimal Cogs)> cogsByLabel, int userId, CancellationToken ct)
+                                 List<(int? Label, decimal Cogs)> cogsByLabel, Dictionary<int, int> stages, int userId, CancellationToken ct)
     {
         var customer = await db.Set<InvCustomer>().AsNoTracking().FirstOrDefaultAsync(c => c.Id == inv.CustomerId, ct);
         var arAcc = await ledger.PartyAccountAsync("customer", inv.CustomerId, customer?.Name ?? "", inv.PartyAccountId, ct);
@@ -638,7 +650,7 @@ public sealed class SalesInvoicesController(
             }
         }
         await ledger.PostAsync("SI", inv.Id, inv.VoucherNumber,
-            $"Sales Invoice {inv.InvoiceNumber} - {customer?.Name ?? ""}", lines, inv.InvoiceDate, userId, ct);
+            $"Sales Invoice {inv.InvoiceNumber} - {customer?.Name ?? ""}", lines.WithStages(stages), inv.InvoiceDate, userId, ct);
     }
 
     // ── Unapprove / delete / pay ────────────────────────────────────────

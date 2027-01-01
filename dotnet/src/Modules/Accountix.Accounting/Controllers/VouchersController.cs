@@ -21,6 +21,10 @@ public sealed partial class VouchersController(
         ["JV"] = "Journal Voucher",
     };
 
+    /// <summary>What a receipt or payment voucher writes on its own cash or bank line.</summary>
+    public static string CashLineText(string type) => $"{Labels[type]} - {(type is "CPV" or "BPV" ? "Payment" : "Receipt")}";
+    public static readonly IReadOnlyList<string?> CashLineTexts = [.. new[] { "CPV", "CRV", "BPV", "BRV" }.Select(CashLineText)];
+
     public static readonly string[] CashBankTypes = ["CPV", "CRV", "BPV", "BRV"];
 
     private EffectiveAccess Access => HttpContext.Access()!;
@@ -107,6 +111,7 @@ public sealed partial class VouchersController(
 
         bool isNew = voucher is null;
         int userId = Access.User.Id;
+        var keptStages = new Dictionary<int, int>();
         if (voucher is null)
         {
             string vtype = form["voucher_type"].FirstOrDefault() ?? "CPV";
@@ -125,6 +130,8 @@ public sealed partial class VouchersController(
         }
         else
         {
+            keptStages = ProjectStages.Of(await db.Set<AccountingVoucherLine>().AsNoTracking()
+                .Where(l => l.VoucherId == voucher.Id && l.StageId != null).OrderBy(l => l.LineNo).ToListAsync(ct));
             await db.Set<AccountingVoucherLine>().Where(l => l.VoucherId == voucher.Id).ExecuteDeleteAsync(ct);
             foreach (var e in db.ChangeTracker.Entries<AccountingVoucherLine>().ToList())
                 e.State = EntityState.Detached;
@@ -199,7 +206,8 @@ public sealed partial class VouchersController(
                 Description = i < descs.Length ? descs[i] ?? "" : "",
                 Debit = d,
                 Credit = c,
-                LabelId = i < labelIds.Length ? await ValidLabel(labelIds[i]) : null,
+                // No label column (Settings, "A label on each line" off): the line takes the label of the voucher.
+                LabelId = i < labelIds.Length ? await ValidLabel(labelIds[i]) : headerLid,
             });
             hasLines = true;
         }
@@ -222,7 +230,7 @@ public sealed partial class VouchersController(
             {
                 LineNo = 0,
                 AccountId = voucher.CashBankAccountId.Value,
-                Description = $"{Labels[voucher.VoucherType]} - {(payment ? "Payment" : "Receipt")}",
+                Description = CashLineText(voucher.VoucherType),
                 Debit = payment ? 0m : total,
                 Credit = payment ? total : 0m,
                 // The header label is the project of the money channel.
@@ -235,6 +243,11 @@ public sealed partial class VouchersController(
             if (totalD != totalC)
                 return await RenderError($"Debit total ({Py(totalD)}) does not match Credit total ({Py(totalC)}).");
         }
+        // The stage of each project named above; a form without the field leaves the stages as they were.
+        var stages = form.ContainsKey(ProjectStages.Field)
+            ? await ProjectStages.ResolveAsync(db, form[ProjectStages.Field].FirstOrDefault(), clock.UtcNow, ct) : keptStages;
+        foreach (var l in voucher.AccountingVoucherLines)
+            l.StageId = stages.For(l.LabelId);
         await db.SaveChangesAsync(ct);
 
         if (action == "approve")
@@ -278,7 +291,8 @@ public sealed partial class VouchersController(
             // new voucher's number goes back to the series.
             this.Flash(message, "error");
             ViewData["FlashNow"] = true;
-            return View("Form", await FormModelAsync(voucher, null, isNew ? voucher : null, ct));
+            return View("Form", await FormModelAsync(voucher, null, isNew ? voucher : null, ct,
+                form.ContainsKey(ProjectStages.Field) ? ProjectStages.Echo(form[ProjectStages.Field].FirstOrDefault()) : ProjectStages.Json(keptStages)));
         }
     }
 
@@ -291,7 +305,7 @@ public sealed partial class VouchersController(
         if (lines.Count == 0)
             return "No lines to post.";
         await ledger.PostAsync(v.VoucherType, v.Id, v.VoucherNumber, $"{Labels[v.VoucherType]} {v.VoucherNumber}",
-            lines.Select(l => new JournalLineInput(l.AccountId, l.Debit ?? 0, l.Credit ?? 0, l.Description, l.LabelId)).ToList(),
+            lines.Select(l => new JournalLineInput(l.AccountId, l.Debit ?? 0, l.Credit ?? 0, l.Description, l.LabelId, l.StageId)).ToList(),
             v.VoucherDate, userId, ct);
         v.ApprovedBy = userId;
         v.ApprovedAt = clock.UtcNow;
@@ -411,7 +425,7 @@ public sealed partial class VouchersController(
             .FirstOrDefaultAsync(v => v.Id == id, ct);
 
     private async Task<VoucherFormModel> FormModelAsync(AccountingVoucher? v, string? initialType, AccountingVoucher? renderedNew,
-                                                        CancellationToken ct)
+                                                        CancellationToken ct, string? stagesJson = null)
     {
         var settings = await db.Set<InventorySetting>().AsNoTracking().OrderBy(s => s.Id).FirstOrDefaultAsync(ct);
         var labels = await db.Set<ProjectLabel>().AsNoTracking().OrderBy(l => l.Name).ToListAsync(ct);
@@ -436,6 +450,8 @@ public sealed partial class VouchersController(
             DefaultLabel = await DefaultVoucherLabelAsync(ct),
             PerLineLabeling = settings?.PerLineLabelingVoucher == true,
             Now = clock.Now,
+            StageListJson = ProjectStages.ListJson(await ProjectStages.AllAsync(db, ct)),
+            StagesJson = stagesJson ?? ProjectStages.Json(ProjectStages.Of(v?.AccountingVoucherLines ?? [])),
         };
     }
 
@@ -518,6 +534,9 @@ public sealed class VoucherFormModel
     public ProjectLabel? DefaultLabel { get; init; }
     public bool PerLineLabeling { get; init; }
     public DateTime Now { get; init; }
+    /// <summary>The company's stages, and the stage chosen for each project of this voucher, for project_stage.js.</summary>
+    public string StageListJson { get; init; } = "[]";
+    public string StagesJson { get; init; } = "{}";
 
     public bool IsNew => Voucher is null;
     public string VType => Voucher?.VoucherType ?? (InitialType.Length > 0 ? InitialType : "CPV");

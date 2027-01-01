@@ -201,7 +201,8 @@ public class CoaAndBankRecTests
         {
             string html = await (await c.GetAsync($"/accounting/bank-reconciliation/{recId}")).Content.ReadAsStringAsync();
             var py = golden["steps"]![step]!;
-            var expected = Read(py["content"]!.GetValue<string>(),
+            // Python showed the bank line's own text; the page now says what the voucher was for.
+            var expected = Read(py["content"]!.GetValue<string>().Replace("Bank Receipt Voucher - Receipt", "Golden receipt").Replace("Bank Payment Voucher - Payment", "Golden payment"),
                                 py["flashes"]!.AsArray().Select(f => new[] { f![0]!.GetValue<string>(), f[1]!.GetValue<string>() }),
                                 pyCode, pyName, pyVouchers);
             Golden.Equal(Golden.Node(expected), ReadPage(html, bank.Code, bank.Name, vouchers), $"BankRec {step}");

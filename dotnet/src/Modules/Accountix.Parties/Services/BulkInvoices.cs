@@ -108,6 +108,39 @@ public sealed class BulkInvoices(AccountixDbContext db, InvoiceRegister register
         return output;
     }
 
+    /// <summary>The chunk as shared documents, each the same as the invoice's own download; read in a fixed number of queries.</summary>
+    public async Task<List<PrintDoc>> PapersAsync(string doc, IReadOnlyList<object> invoices, string? numberFormat, CancellationToken ct)
+    {
+        var output = new List<PrintDoc>(invoices.Count);
+        if (invoices.Count == 0) return output;
+        string kind = doc == "purchase" ? "purchase" : "sales";
+        var ids = invoices.Select(IdOf).ToList();
+        var template = await print.TemplateForAsync(kind, ct);
+        var company = await db.Set<CompanyInfo>().AsNoTracking().OrderBy(c => c.Id).FirstOrDefaultAsync(ct) ?? new CompanyInfo();
+        var pre = await PrefetchAsync(kind, invoices, purchaseCharges: false, ct);
+        if (kind == "sales") await print.PrepareBlocksAsync(ids, ct);
+        var returned = await print.ReturnedAsync(kind, ids, ct);
+        var orderIds = invoices.Select(OrderOf).OfType<int>().Distinct().ToList();
+        var orders = orderIds.Count == 0 ? [] : kind == "sales"
+            ? await db.Set<InvSalesOrder>().Where(x => orderIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.SoNumber, ct)
+            : await db.Set<InvPurchaseOrder>().Where(x => orderIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.PoNumber, ct);
+        var labelIds = invoices.Select(LabelOf).OfType<int>().Distinct().ToList();
+        var labels = labelIds.Count == 0 ? [] : await db.Set<ProjectLabel>().Where(x => labelIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Name, ct);
+        foreach (var o in invoices)
+        {
+            var copy = new InvoicePaper.Copy(null, orders.GetValueOrDefault(OrderOf(o) ?? 0) ?? "", labels.GetValueOrDefault(LabelOf(o) ?? 0) ?? "");
+            output.Add(o is InvInvoice si
+                ? await print.SalesDocAsync(si, ct, pre.SalesItems.GetValueOrDefault(si.Id) ?? [], pre.Products, pre.Charges.GetValueOrDefault(si.Id) ?? [],
+                    template, templateGiven: true, company, numberFormat, returned.GetValueOrDefault(si.Id), copy)
+                : await print.PurchaseDocAsync((InvPurchaseInvoice)o, ct, pre.PurchaseItems.GetValueOrDefault(IdOf(o)) ?? [], pre.Products,
+                    template, templateGiven: true, company, numberFormat, returned.GetValueOrDefault(IdOf(o)), copy));
+        }
+        return output;
+    }
+
+    private static int? OrderOf(object inv) => inv is InvInvoice s ? s.SalesOrderId : ((InvPurchaseInvoice)inv).PurchaseOrderId;
+    private static int? LabelOf(object inv) => inv is InvInvoice s ? s.LabelId : ((InvPurchaseInvoice)inv).LabelId;
+
     private static object? R2(double v) => Py.Round(v, 2);
 
     private static string TitleCase(string s) => ViewHelpers.Title(s);

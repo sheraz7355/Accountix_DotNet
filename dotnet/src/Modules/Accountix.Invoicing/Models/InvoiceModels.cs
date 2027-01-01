@@ -16,6 +16,9 @@ public sealed class SalesInvoiceFormModel
     public string PartyMode { get; init; } = "relevant";
     public IReadOnlyList<ProjectLabel> ProjectLabels { get; init; } = [];
     public ProjectLabel? DefaultLabel { get; init; }
+    /// <summary>The company's stages, and the stage chosen for each project of this invoice, for project_stage.js.</summary>
+    public string StageListJson { get; init; } = "[]";
+    public string StagesJson { get; init; } = "{}";
     /// <summary>current_user.is_admin() or current_user.is_manager().</summary>
     public bool CanApprove { get; init; }
 
@@ -37,6 +40,9 @@ public sealed class PurchaseInvoiceFormModel
     public string PartyMode { get; init; } = "relevant";
     public IReadOnlyList<ProjectLabel> ProjectLabels { get; init; } = [];
     public ProjectLabel? DefaultLabel { get; init; }
+    /// <summary>The company's stages, and the stage chosen for each project of this invoice, for project_stage.js.</summary>
+    public string StageListJson { get; init; } = "[]";
+    public string StagesJson { get; init; } = "{}";
     public bool CanApprove { get; init; }
 
     /// <summary>The template's `status`: invoice.status, else 'new' (Python: a None status prints "None").</summary>

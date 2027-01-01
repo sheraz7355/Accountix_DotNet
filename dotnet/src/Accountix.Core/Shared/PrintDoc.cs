@@ -102,6 +102,9 @@ public interface IDocumentExport
 {
     /// <summary>"pdf" | "excel"; anything else is an <see cref="UnknownExportFormatException"/>.</summary>
     ExportFile Export(string format, PrintDoc doc);
+
+    /// <summary>One workbook with every document on its own sheet, each laid out as <see cref="Export"/> does; the sheets are named by document number.</summary>
+    ExportFile ExportSheets(string name, IReadOnlyList<PrintDoc> docs);
 }
 
 /// <summary>Cell text shared by the page and the PDF.</summary>

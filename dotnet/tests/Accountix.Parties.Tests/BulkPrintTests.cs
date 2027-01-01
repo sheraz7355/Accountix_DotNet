@@ -238,6 +238,24 @@ public class BulkPrintTests
     }
 
     [ReferenceFact]
+    public async Task The_bulk_excel_button_gives_every_invoice_its_own_full_sheet()
+    {
+        int company = await Scenario.FreshCompanyAsync();
+        var (day, _, tag) = await InvoicesAsync(company);
+        await using var host = await HostAsync();
+        var c = host.ClientFor(Scenario.OwnerB, company);
+        Assert.Contains("layout=sheets", await (await c.GetAsync($"/invoicing/registers/documents?doc=sales&{Range(day)}")).Content.ReadAsStringAsync());
+        var r = await c.GetAsync($"/invoicing/registers/documents/export?doc=sales&{Range(day)}&fmt=excel&layout=sheets");
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        using var wb = new XLWorkbook(new MemoryStream(await r.Content.ReadAsByteArrayAsync()));
+        Assert.Equal(3, wb.Worksheets.Count);
+        var first = wb.Worksheet($"BP1-{tag}").CellsUsed().Select(x => x.GetString()).ToList();
+        Assert.Contains($"BP1-{tag}", first);
+        Assert.Contains("Bill to", first);
+        Assert.Contains("Amount in words", first);
+    }
+
+    [ReferenceFact]
     public async Task The_purchase_side_prints_and_exports()
     {
         await using var host = await HostAsync();
@@ -264,6 +282,7 @@ public class BulkPrintTests
                      $"/invoicing/registers/data?full=1&doc=sales&{Range(day)}", "/invoicing/registers/data?full=1&doc=sales&mode=year",
                      $"/invoicing/registers/documents?doc=sales&{Range(day)}", "/invoicing/registers/documents?doc=sales&mode=year&view=1",
                      "/invoicing/registers/documents/export?doc=sales&mode=year",
+                     "/invoicing/registers/documents/export?doc=sales&mode=year&layout=sheets",
                  })
             (await host.MeasureAsync(c, url, runs: 1)).Within(maxMilliseconds: 10000, maxQueries: 40);
     }

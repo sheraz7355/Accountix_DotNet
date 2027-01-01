@@ -184,7 +184,7 @@ public class SettingsFinanceTests
         Assert.Contains("Start month must be between 1 and 12.", await P.FollowAsync(c, bad));
         var gen = await P.PostAsync(c, "/settings/periods/generate", "/settings/?tab=periods", ("from_year", "2024"), ("to_year", "2025"));
         Assert.Contains("Periods generated from 2024 to 2025.", await P.FollowAsync(c, gen));
-        Assert.Equal(["FY 2024-2025", "FY 2025-2026"], await db.Set<AccountingPeriod>().OrderBy(p => p.StartDate).Select(p => p.PeriodName).ToListAsync());
+        Assert.Equal(["Tax Year 2025", "Tax Year 2026"], await db.Set<AccountingPeriod>().OrderBy(p => p.StartDate).Select(p => p.PeriodName).ToListAsync());
     }
 
     [ReferenceFact]
@@ -489,5 +489,29 @@ public class SettingsFinanceTests
         Assert.Null(s.DefaultVoucherLabelId);
         Assert.True(s.PerLineLabelingInvoice);
         Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/settings/labels")).StatusCode);
+    }
+
+    [ReferenceFact]
+    public async Task Project_stages_are_added_renamed_ordered_and_archived()
+    {
+        await using var host = await P.HostAsync();
+        var (cid, admin) = await P.FreshCompanyAsync(host);
+        var c = host.ClientFor(admin, cid);
+        const string tab = "/settings/?tab=labels";
+        foreach (string name in new[] { "Grey", "Finishing" })
+            Assert.Contains($"Stage \"{name}\" added.", await P.FollowAsync(c, await P.PostAsync(c, "/settings/stages", tab, ("name", name))));
+        Assert.Contains("already exists", await P.FollowAsync(c, await P.PostAsync(c, "/settings/stages", tab, ("name", " grey "))));
+        async Task<List<ProjectStage>> All()
+        {
+            await using var db = P.Db(cid);
+            return await db.Set<ProjectStage>().OrderBy(s => s.SortOrder).ToListAsync();
+        }
+        int finishing = (await All())[1].Id;
+        await P.PostAsync(c, $"/settings/stages/{finishing}/move", tab, ("dir", "up"));
+        await P.PostAsync(c, $"/settings/stages/{finishing}/rename", tab, ("name", "Final works"));
+        Assert.Contains("deactivated", await P.FollowAsync(c, await P.PostAsync(c, $"/settings/stages/{finishing}/toggle", tab)));
+        var stages = await All();
+        Assert.Equal(["Final works", "Grey"], stages.Select(s => s.Name));
+        Assert.Equal([false, true], stages.Select(s => s.IsActive));
     }
 }

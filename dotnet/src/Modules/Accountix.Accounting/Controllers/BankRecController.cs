@@ -14,6 +14,8 @@ public sealed class BankRecController(AccountixDbContext db, Ledger ledger, Comp
     public sealed record Row(JournalLine Line, JournalEntry Entry)
     {
         public decimal Net => Math.Round((Line.Debit ?? 0) - (Line.Credit ?? 0), 2, MidpointRounding.ToEven);
+        /// <summary>What the money was for: the line's own words, or the voucher's when the line only names its type.</summary>
+        public string Details { get; init; } = Line.Description is { Length: > 0 } own ? own : Entry.Description ?? "";
     }
 
     /// <summary>Everything the page and the statement show for one reconciliation (reconcile()).</summary>
@@ -42,6 +44,18 @@ public sealed class BankRecController(AccountixDbContext db, Ledger ledger, Comp
                 .OrderBy(l => l.JournalEntry.EntryDate).ThenBy(l => l.JournalEntry.Id).ThenBy(l => l.Id)
                 .ToListAsync(ct))
             .Select(l => new Row(l, l.JournalEntry)).ToList();
+        // A receipt or payment voucher writes "Bank Payment Voucher - Payment" on its bank line; what it was for is on the other lines.
+        var said = (await db.Set<JournalLine>().AsNoTracking()
+                .Where(l => l.AccountId != rec.AccountId && l.JournalEntry.IsPosted == true && l.JournalEntry.EntryDate <= end
+                            && l.JournalEntry.JournalLines.Any(b => b.AccountId == rec.AccountId && VouchersController.CashLineTexts.Contains(b.Description)))
+                .OrderBy(l => l.Id).Select(l => new { l.JournalEntryId, l.Description, l.Account.Name }).ToListAsync(ct))
+            .GroupBy(l => l.JournalEntryId).ToDictionary(g => g.Key, g =>
+            {
+                var words = g.Select(l => (l.Description ?? "").Trim()).Where(t => t.Length > 0).Distinct().ToList();
+                return string.Join("; ", words.Count > 0 ? words : g.Select(l => l.Name).Distinct());
+            });
+        rows = rows.Select(r => VouchersController.CashLineTexts.Contains(r.Line.Description) && said.TryGetValue(r.Entry.Id, out var text)
+            ? r with { Details = text } : r).ToList();
         // Line ids cleared by this account's other COMPLETED reconciliations.
         var before = (await db.Set<BankRecItem>()
                 .Where(i => i.Reconciliation.AccountId == rec.AccountId && i.Reconciliation.Status == "completed"
@@ -207,10 +221,10 @@ public sealed class BankRecController(AccountixDbContext db, Ledger ledger, Comp
             new(["Add: payments not yet presented", "", d.Unpresented]),
         };
         rows.AddRange(d.Unticked.Where(r => r.Net < 0).Select(r => new ReportRow(
-            [$"   {r.Entry.VoucherNumber} {r.Entry.EntryDate.ToString("dd MMM yyyy", Inv)}", r.Line.Description is { Length: > 0 } ld ? ld : r.Entry.Description ?? "", -r.Net])));
+            [$"   {r.Entry.VoucherNumber} {r.Entry.EntryDate.ToString("dd MMM yyyy", Inv)}", r.Details, -r.Net])));
         rows.Add(new ReportRow(["Less: deposits in transit", "", -d.InTransit]));
         rows.AddRange(d.Unticked.Where(r => r.Net > 0).Select(r => new ReportRow(
-            [$"   {r.Entry.VoucherNumber} {r.Entry.EntryDate.ToString("dd MMM yyyy", Inv)}", r.Line.Description is { Length: > 0 } ld ? ld : r.Entry.Description ?? "", -r.Net])));
+            [$"   {r.Entry.VoucherNumber} {r.Entry.EntryDate.ToString("dd MMM yyyy", Inv)}", r.Details, -r.Net])));
         rows.Add(new ReportRow(["Balance as per bank (books)", "", d.BankPerBooks], "total"));
         rows.Add(new ReportRow(["Balance as per bank statement", "", d.Statement], "total"));
         rows.Add(new ReportRow(["Difference", "", R2(d.Statement - d.BankPerBooks)], "grand"));

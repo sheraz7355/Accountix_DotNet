@@ -179,13 +179,14 @@ public sealed partial class ReportsController(AccountixDbContext db, FinanceData
         var labelsAll = await db.Set<ProjectLabel>().AsNoTracking().OrderBy(l => l.Name).ToListAsync(ct);
         var today = clock.Today;
         var q = Request.Query;
+        var yearStart = await PeriodFilters.DefaultAsync(db, today, ct) is { } fy && fy.StartDate <= today ? fy.StartDate : new DateOnly(today.Year, 1, 1);
         if (!new[] { "from", "to", "label_id", "format", "run" }.Any(k => q.ContainsKey(k)))
             return View(new LabelPlPage
             {
-                LabelsAll = labelsAll, FromStr = new DateOnly(today.Year, 1, 1).ToString("yyyy-MM-dd", Inv),
+                LabelsAll = labelsAll, FromStr = yearStart.ToString("yyyy-MM-dd", Inv),
                 ToStr = today.ToString("yyyy-MM-dd", Inv),
             });
-        var from = ReportPeriod.ParseDate(q["from"].FirstOrDefault()) ?? new DateOnly(today.Year, 1, 1);
+        var from = ReportPeriod.ParseDate(q["from"].FirstOrDefault()) ?? yearStart;
         var to = ReportPeriod.ParseDate(q["to"].FirstOrDefault()) ?? today;
         var picked = q["label_id"].Where(x => !string.IsNullOrEmpty(x) && x.All(char.IsAsciiDigit) && int.TryParse(x, out _))
             .Select(x => int.Parse(x!, Inv)).ToList();

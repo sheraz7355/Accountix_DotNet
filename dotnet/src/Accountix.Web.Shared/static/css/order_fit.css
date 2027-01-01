@@ -1,0 +1,23 @@
+/* Sales and purchase orders: nothing in a line or a header box is cut off.
+   Descriptions are as tall as their text, codes and amounts widen their box, and a
+   name too long for its box is written out under it (static/js/order_fit.js). */
+#itemsTable .ac-desc-input{field-sizing:content;overflow-wrap:anywhere}
+#itemsTable .ac-code{field-sizing:content;width:auto;min-width:100%;max-width:230px}
+#itemsTable input.ri.num{field-sizing:content;width:auto;min-width:100%}
+.vfull{margin-top:4px;padding:0 2px;font-size:12px;line-height:16px;color:var(--v2-body);white-space:normal;overflow-wrap:anywhere;text-align:left}
+#itemsTable .vfull{padding:0 10px 6px;margin-top:0}
+/* cells line up on their first line, beside a tall description */
+@media screen and (min-width:641px){
+  [data-ui="v2"] #itemsTable tbody td{vertical-align:top}
+  [data-ui="v2"] #itemsTable tbody td.rn{padding-top:7px;line-height:22px}
+  [data-ui="v2"] #itemsTable .ac-unit{display:block;padding:7px 10px}
+  [data-ui="v2"] #itemsTable .ra{padding-top:5px}
+}
+/* narrower windows: long codes go under their box, so the amount stays in view */
+@media screen and (min-width:641px) and (max-width:1200px){
+  #itemsTable .ac-code{max-width:110px}
+  #itemsTable .vfull{max-width:110px}
+  [data-ui="v2"] #itemsTable .desc-col{min-width:150px}
+  [data-ui="v2"] #itemsTable tbody td :is(.ri,.ac-code,.ac-desc-input,.ac-unit){padding-inline:6px}
+  [data-ui="v2"] #itemsTable thead th{padding-inline:6px}
+}

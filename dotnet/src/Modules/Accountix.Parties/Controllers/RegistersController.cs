@@ -178,7 +178,7 @@ public sealed class RegistersController(InvoiceRegister register, AccountixDbCon
 
     [HttpGet("documents/export")]
     [AnyRight("sales_invoices:view", "purchase_invoices:view")]
-    public async Task<IActionResult> DocumentsExport([FromServices] IReportExport export, [FromServices] BulkInvoices bulk, CancellationToken ct)
+    public async Task<IActionResult> DocumentsExport([FromServices] IReportExport export, [FromServices] IDocumentExport documents, [FromServices] BulkInvoices bulk, CancellationToken ct)
     {
         if (DocRefusal() is { } refused) return refused;
         string fmt = (Request.Query["fmt"].FirstOrDefault() ?? "excel").Trim().ToLowerInvariant();
@@ -190,7 +190,10 @@ public sealed class RegistersController(InvoiceRegister register, AccountixDbCon
         await using (var snap = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct))
         {
             var (_, invoices) = await bulk.InvoicesAsync(doc, status, f.From, f.To, ct: ct);
-            file = await bulk.WorkbookAsync(doc, invoices, subtitle, export, ct);
+            file = Request.Query["layout"] == "sheets"   // every invoice in full, a sheet each; otherwise the lists of invoices, items and charges
+                ? documents.ExportSheets($"{(doc == "purchase" ? "Purchase" : "Sales")} Invoices {f.Label}",
+                    await bulk.PapersAsync(doc, invoices, HttpContext.Access()?.Profile?.NumberFormat, ct))
+                : await bulk.WorkbookAsync(doc, invoices, subtitle, export, ct);
             await snap.CommitAsync(ct);
         }
         return File(file.Content, file.ContentType, file.FileName);

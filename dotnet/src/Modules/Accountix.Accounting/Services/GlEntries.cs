@@ -53,12 +53,15 @@ public sealed class GlEntries(AccountixDbContext db)
         var accounts = await db.Set<ChartOfAccount>().AsNoTracking().Where(a => accountIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, ct);
         var labelIds = lines.Where(l => l.LabelId is not null).Select(l => l.LabelId!.Value).Distinct().ToList();
         var labels = await db.Set<ProjectLabel>().AsNoTracking().Where(p => labelIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
+        var stageIds = lines.Where(l => l.StageId is not null).Select(l => l.StageId!.Value).Distinct().ToList();
+        var stages = stageIds.Count == 0 ? []
+            : await db.Set<ProjectStage>().AsNoTracking().Where(p => stageIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
         var extraTypes = also.Select(a => a.Type).ToHashSet();
         var byEntry = lines.GroupBy(l => l.JournalEntryId).ToDictionary(g => g.Key, g => g.ToList());
         List<Entry> posted = [], history = [];
         foreach (var e in entries)
         {
-            var d = Describe(e, byEntry.GetValueOrDefault(e.Id) ?? [], accounts, labels);
+            var d = Describe(e, byEntry.GetValueOrDefault(e.Id) ?? [], accounts, labels, stages);
             if (related.Contains(e.VoucherType) || extraTypes.Contains(e.VoucherType))
                 d = d with { kind = "related" };
             (e.IsPosted == true ? posted : history).Add(d);
@@ -67,7 +70,7 @@ public sealed class GlEntries(AccountixDbContext db)
     }
 
     private static Entry Describe(JournalEntry e, List<JournalLine> entryLines, Dictionary<int, ChartOfAccount> accounts,
-                                  Dictionary<int, string> labels)
+                                  Dictionary<int, string> labels, Dictionary<int, string> stages)
     {
         decimal dr = 0, cr = 0;
         var lines = new List<Line>();
@@ -79,7 +82,7 @@ public sealed class GlEntries(AccountixDbContext db)
             dr += d;
             cr += c;
             lines.Add(new Line(ln.AccountId, a?.Code ?? "", a?.Name ?? $"Account #{ln.AccountId}", a?.Type ?? "",
-                ln.Description ?? "", ln.LabelId is int lid ? labels.GetValueOrDefault(lid) : null, (double)d, (double)c));
+                ln.Description ?? "", ln.LabelId is int lid ? labels.GetValueOrDefault(lid) + (ln.StageId is int sid ? $" · {stages.GetValueOrDefault(sid)}" : "") : null, (double)d, (double)c));
         }
         string vtype = e.VoucherType ?? "";
         bool cadj = vtype.StartsWith("CADJ-");

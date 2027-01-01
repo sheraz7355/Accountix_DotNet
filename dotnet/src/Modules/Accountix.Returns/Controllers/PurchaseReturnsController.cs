@@ -402,7 +402,7 @@ public sealed class PurchaseReturnsController(
                 lines.Add(new(varAcc.Id, diff < 0 ? Py.Dec(-diff) : 0m, diff > 0 ? Py.Dec(diff) : 0m,
                               $"Purchase price difference - {num}", labelId));
             }
-            await ledger.PostAsync("PR", ret.Id, num, $"Purchase Return {num}", lines, ret.ReturnDate, uid, ct);
+            await ledger.PostAsync("PR", ret.Id, num, $"Purchase Return {num}", lines.WithStages(ProjectStages.Of([orig])), ret.ReturnDate, uid, ct);
 
             // Crediting a posted invoice restores the order balances it consumed (§4.4).
             await orders.ApplyReturnWritebackAsync(OrderLinkage.Purchase,

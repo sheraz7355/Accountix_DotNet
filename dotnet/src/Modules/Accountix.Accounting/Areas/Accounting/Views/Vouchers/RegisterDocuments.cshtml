@@ -3,8 +3,9 @@
     Layout = null;
     string ExcelQuery()
     {
-        var q = Context.Request.Query.Where(kv => kv.Key != "fmt").Select(kv => $"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(kv.Value.ToString())}").ToList();
+        var q = Context.Request.Query.Where(kv => kv.Key is not ("fmt" or "layout")).Select(kv => $"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(kv.Value.ToString())}").ToList();
         q.Add("fmt=excel");
+        q.Add("layout=sheets");   // every voucher in full on its own sheet; the list is on the register page
         return string.Join("&", q);
     }
 }
@@ -45,7 +46,7 @@ body[data-docs="loading"] #docList{padding-bottom:150px}
   <div class="pv-b" id="docActions">
     <button type="button" class="pv-main" id="printAllBtn" onclick="window.print()"
       @Html.Raw(Model.Docs is { Count: > 0 } ? "" : "disabled title=\"Wait until the vouchers have loaded\"")>Print all</button>
-    <a href="/accounting/registers/vouchers/export?@ExcelQuery()">Excel</a>
+    <a href="/accounting/registers/vouchers/export?@ExcelQuery()" title="One workbook, every voucher in full on its own sheet">Excel</a>
     <a href="/accounting/registers/vouchers@(Context.Request.QueryString)">Back</a>
   </div>
 </div>

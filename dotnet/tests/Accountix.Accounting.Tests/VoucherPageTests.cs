@@ -290,7 +290,9 @@ public class VoucherListingTests
         using var fjson = JsonDocument.Parse(await full.Content.ReadAsStringAsync());
         Assert.Contains("Cash Payment Voucher", fjson.RootElement.GetProperty("docs")[0].GetString());
         var docs = await c.GetAsync("/accounting/registers/vouchers/documents?mode=month&month=2026-05&view=1");
-        Assert.Contains("Courier May", await docs.Content.ReadAsStringAsync());
+        string all = await docs.Content.ReadAsStringAsync();
+        Assert.Contains("Courier May", all);
+        Assert.Contains("layout=sheets", all);   // its Excel button: every voucher in full, not the register's list
     }
 
     [ReferenceFact]

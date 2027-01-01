@@ -23,6 +23,33 @@ public sealed class DocumentExport(ILogger<DocumentExport> log, IWebHostEnvironm
         };
     }
 
+    public ExportFile ExportSheets(string name, IReadOnlyList<PrintDoc> docs)
+    {
+        using var wb = new XLWorkbook();
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var d in docs) Draw(wb.AddWorksheet(SheetName(d.Number.Trim().Length > 0 ? d.Number : d.Title, taken)), d);
+        if (docs.Count == 0) wb.AddWorksheet("Nothing found").Cell(1, 1).SetValue("Nothing found for this filter.");
+        return new($"{Safe(name)}.xlsx", ReportExport.XlsxType, Saved(wb));
+    }
+
+    /// <summary>A name Excel accepts: at most 31 characters, none of []:*?/\, no quote at either end, and used once in the workbook.</summary>
+    internal static string SheetName(string text, HashSet<string> taken)
+    {
+        string name = System.Text.RegularExpressions.Regex.Replace(text, @"[\[\]:*?/\\\p{Cc}]+", "-").Trim().Trim('\'');
+        if (name.Length == 0 || name.Equals("History", StringComparison.OrdinalIgnoreCase)) name = $"Document {name}".Trim();
+        string Cut(int max) => name.Length > max ? name[..max].TrimEnd(' ', '\'') : name;
+        string unique = Cut(31);
+        for (int i = 2; !taken.Add(unique); i++) unique = Cut(31 - $" ({i})".Length) + $" ({i})";
+        return unique;
+    }
+
+    private static byte[] Saved(XLWorkbook wb)
+    {
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        return ms.ToArray();
+    }
+
     private static string Safe(string s) =>
         System.Text.RegularExpressions.Regex.Replace(s, "[^A-Za-z0-9-]+", "_").Trim('_');
 
@@ -52,7 +79,12 @@ public sealed class DocumentExport(ILogger<DocumentExport> log, IWebHostEnvironm
     private static byte[] Workbook(PrintDoc d)
     {
         using var wb = new XLWorkbook();
-        var ws = wb.AddWorksheet(d.Title.Length > 31 ? d.Title[..31] : d.Title);
+        Draw(wb.AddWorksheet(d.Title.Length > 31 ? d.Title[..31] : d.Title), d);
+        return Saved(wb);
+    }
+
+    private static void Draw(IXLWorksheet ws, PrintDoc d)
+    {
         ws.Style.Font.FontName = "Calibri";
         ws.Style.Font.FontSize = 11;
         ws.ShowGridLines = false;
@@ -221,9 +253,6 @@ public sealed class DocumentExport(ILogger<DocumentExport> log, IWebHostEnvironm
         ws.PageSetup.Margins.Top = ws.PageSetup.Margins.Bottom = 0.6;
         ws.PageSetup.SetRowsToRepeatAtTop(head, head);
         ws.PageSetup.Footer.Right.AddText("&8Page &P of &N");
-        using var ms = new MemoryStream();
-        wb.SaveAs(ms);
-        return ms.ToArray();
     }
 
     // ── PDF ─────────────────────────────────────────────────────────────
