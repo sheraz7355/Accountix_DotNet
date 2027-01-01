@@ -499,6 +499,7 @@ body{background:var(--card);font-size:10px}
 
 </style>
 <link rel="stylesheet" href="/static/css/doc_form.css">
+<link rel="stylesheet" href="/static/css/project_stage.css">
 }
 
 
@@ -583,7 +584,8 @@ body{background:var(--card);font-size:10px}
             <!option value="@(l.Id)" @(inv?.LabelId == l.Id ? "selected" : "")>@(l.Name)</!option>
             </text>}}
           </select>
-          <input type="text" id="invLabelSearch" class="inp inp-sm" placeholder="None" autocomplete="off" @(Dis())></div>
+          <input type="text" id="invLabelSearch" class="inp inp-sm" placeholder="None" autocomplete="off" @(Dis())>
+          <div id="stageMount"></div></div>
       </div>
       </div>
     </section>
@@ -1428,7 +1430,7 @@ function recalc(){
 }
 
 // COLLECT DATA
-function collectData(){var items=[];qsa('#itemsBody tr').forEach(function(tr){items.push({product_id:tr.dataset.productId||null,source_order_id:parseInt(tr.dataset.sourceOrderId)||null,source_order_item_id:parseInt(tr.dataset.sourceOrderItemId)||null,source_order_number:tr.dataset.orderRef||'',description:tr.querySelector('.ac-desc-input')?.value||'',quantity:parseFloat(tr.querySelector('[data-col="quantity"]')?.value)||0,unit:tr.querySelector('.ac-unit')?.textContent||'pcs',unit_price:parseFloat(tr.querySelector('[data-col="unit_price"]')?.value)||0,discount_pct:parseFloat(tr.querySelector('[data-col="discount_pct"]')?.value)||0,discount_amount:parseFloat(tr.querySelector('[data-col="discount_amount"]')?.value)||0,commission:parseFloat(tr.querySelector('[data-col="commission"]')?.value)||0,freight:parseFloat(tr.querySelector('[data-col="freight"]')?.value)||0,loading_unloading:parseFloat(tr.querySelector('[data-col="loading_unloading"]')?.value)||0,sales_tax_pct:parseFloat(tr.querySelector('[data-col="sales_tax_pct"]')?.value)||0,total_before_discount:cv(tr.querySelector('[data-col="amount"]')?.value),total_after_discount:cv(tr.querySelector('[data-col="net_amount"]')?.value),label_id:parseInt(tr.querySelector('[data-col="label_id"]')?.value)||null,comments:''})});return{id:document.getElementById('invoiceId').value||null,supplier_id:parseInt(document.getElementById('supplierId').value)||null,party_account_id:parseInt(document.getElementById('partyAccountId')?.value)||null,label_id:parseInt(document.getElementById('invLabel').value)||null,invoice_date:document.getElementById('invDate').value||'',driver_name:document.getElementById('driverName').value,driver_contact:document.getElementById('driverContact').value,vehicle_number:document.getElementById('vehicleNumber').value,discount_mode:getMode('discount'),expenses_mode:getMode('expenses'),tax_mode:getMode('tax'),global_discount_pct:parseFloat(document.getElementById('globalDiscPct').value)||0,global_discount_value:parseFloat(document.getElementById('globalDiscVal').value)||0,global_commission:parseFloat(document.getElementById('globalCommission')?.value)||0,global_freight:parseFloat(document.getElementById('globalFreight')?.value)||0,global_loading:parseFloat(document.getElementById('globalLoading')?.value)||0,global_sales_tax_pct:parseFloat(document.getElementById('globalSalesTaxPct').value)||0,global_withholding_tax_pct:parseFloat(document.getElementById('globalWithholdingTaxPct').value)||0,further_tax_pct:0,apply_further_tax:false,apply_withholding_tax:document.getElementById('withholdingTaxRow')?.style.display!=='none',subtotal:cv(document.getElementById('summarySubtotal').textContent),total_discount:Math.abs(cv(document.getElementById('summaryDiscount').textContent)),total_expenses:lastAbsorb+lastBilled+lastExpense,total_absorbed_charges:lastAbsorb,total_billed_charges:lastBilled,total_expense_charges:lastExpense,taxable_value:lastTaxBase,total_tax:cv(document.getElementById('summarySalesTax').textContent),total_further_tax:0,total_withholding_tax:Math.abs(cv(document.getElementById('summaryWithholdingTax').textContent)),net_payable:cv(document.getElementById('summaryNetPayable').textContent.replace('Rs. ','')),total_amount:cv(document.getElementById('summaryNetPayable').textContent.replace('Rs. ','')),payment_status:'unpaid',notes:document.getElementById('invoiceNotes').value||'',charges:collectCharges(),items:items}}
+function collectData(){var items=[];qsa('#itemsBody tr').forEach(function(tr){items.push({product_id:tr.dataset.productId||null,source_order_id:parseInt(tr.dataset.sourceOrderId)||null,source_order_item_id:parseInt(tr.dataset.sourceOrderItemId)||null,source_order_number:tr.dataset.orderRef||'',description:tr.querySelector('.ac-desc-input')?.value||'',quantity:parseFloat(tr.querySelector('[data-col="quantity"]')?.value)||0,unit:tr.querySelector('.ac-unit')?.textContent||'pcs',unit_price:parseFloat(tr.querySelector('[data-col="unit_price"]')?.value)||0,discount_pct:parseFloat(tr.querySelector('[data-col="discount_pct"]')?.value)||0,discount_amount:parseFloat(tr.querySelector('[data-col="discount_amount"]')?.value)||0,commission:parseFloat(tr.querySelector('[data-col="commission"]')?.value)||0,freight:parseFloat(tr.querySelector('[data-col="freight"]')?.value)||0,loading_unloading:parseFloat(tr.querySelector('[data-col="loading_unloading"]')?.value)||0,sales_tax_pct:parseFloat(tr.querySelector('[data-col="sales_tax_pct"]')?.value)||0,total_before_discount:cv(tr.querySelector('[data-col="amount"]')?.value),total_after_discount:cv(tr.querySelector('[data-col="net_amount"]')?.value),label_id:parseInt(tr.querySelector('[data-col="label_id"]')?.value)||null,comments:''})});return{id:document.getElementById('invoiceId').value||null,supplier_id:parseInt(document.getElementById('supplierId').value)||null,party_account_id:parseInt(document.getElementById('partyAccountId')?.value)||null,label_id:parseInt(document.getElementById('invLabel').value)||null,invoice_date:document.getElementById('invDate').value||'',driver_name:document.getElementById('driverName').value,driver_contact:document.getElementById('driverContact').value,vehicle_number:document.getElementById('vehicleNumber').value,discount_mode:getMode('discount'),expenses_mode:getMode('expenses'),tax_mode:getMode('tax'),global_discount_pct:parseFloat(document.getElementById('globalDiscPct').value)||0,global_discount_value:parseFloat(document.getElementById('globalDiscVal').value)||0,global_commission:parseFloat(document.getElementById('globalCommission')?.value)||0,global_freight:parseFloat(document.getElementById('globalFreight')?.value)||0,global_loading:parseFloat(document.getElementById('globalLoading')?.value)||0,global_sales_tax_pct:parseFloat(document.getElementById('globalSalesTaxPct').value)||0,global_withholding_tax_pct:parseFloat(document.getElementById('globalWithholdingTaxPct').value)||0,further_tax_pct:0,apply_further_tax:false,apply_withholding_tax:document.getElementById('withholdingTaxRow')?.style.display!=='none',subtotal:cv(document.getElementById('summarySubtotal').textContent),total_discount:Math.abs(cv(document.getElementById('summaryDiscount').textContent)),total_expenses:lastAbsorb+lastBilled+lastExpense,total_absorbed_charges:lastAbsorb,total_billed_charges:lastBilled,total_expense_charges:lastExpense,taxable_value:lastTaxBase,total_tax:cv(document.getElementById('summarySalesTax').textContent),total_further_tax:0,total_withholding_tax:Math.abs(cv(document.getElementById('summaryWithholdingTax').textContent)),net_payable:cv(document.getElementById('summaryNetPayable').textContent.replace('Rs. ','')),total_amount:cv(document.getElementById('summaryNetPayable').textContent.replace('Rs. ','')),payment_status:'unpaid',notes:document.getElementById('invoiceNotes').value||'',charges:collectCharges(),project_stages:window.invStages?invStages.value():undefined,items:items}}
 
 // SAVE / APPROVE
 function fmt(v){return window.formatAmount(v,2)}
@@ -1625,6 +1627,21 @@ window.DOC = {
   approveMsg: 'Save and approve this purchase invoice? It is posted to the ledger, stock is received at cost and the invoice is locked.',
   unapproveMsg: 'Unapprove this purchase invoice? Its journal is reversed and the stock it received is taken back out (refused if already used).'
 };
+</script>
+<script src="/static/js/project_stage.js"></script>
+<script>
+// The stage of the invoice's project, and of any other project its lines name: the button under Project label.
+window.invStages = projectStages({
+  mount: document.getElementById('stageMount'), watch: document.getElementById('itemsBody'),
+  list: @Html.Raw(Model.StageListJson), chosen: @Html.Raw(Model.StagesJson),
+  editable: function () { return DOC.editable; },
+  projects: function () {
+    return [document.getElementById('invLabel')].concat(qsa('#itemsBody tr [data-col="label_id"]')).map(function (s) {
+      return { id: s.value, name: s.selectedIndex >= 0 ? s.options[s.selectedIndex].text.trim() : '' };
+    });
+  }
+});
+document.getElementById('invLabel').addEventListener('change', function () { invStages.refresh(); });
 </script>
 <script src="/static/js/doc_form.js"></script>
 }

@@ -4,7 +4,13 @@ using Accountix.Inventory.Services;
 namespace Accountix.Inventory.Controllers;
 
 /// <summary>Header fields every stock voucher form shows (vouchers/_voucher_meta.html).</summary>
-public sealed record VoucherMeta(DateTime? Date, int? LabelId, string? Status, IReadOnlyList<ProjectLabel> Labels, string TodayIso);
+public sealed record VoucherMeta(DateTime? Date, int? LabelId, string? Status, IReadOnlyList<ProjectLabel> Labels, string TodayIso)
+{
+    /// <summary>Consumption, scrap and adjustments carry the stage of their project; a stock take has no project of its own.</summary>
+    public bool HasStage { get; init; }
+    public string StageListJson { get; init; } = "[]";
+    public string StagesJson { get; init; } = "{}";
+}
 
 /// <summary>One line of a voucher form.</summary>
 public sealed record VoucherItemRow(int ProductId, string? ProductName, decimal Quantity, decimal? SystemQty, decimal? PhysicalQty,
@@ -67,6 +73,19 @@ public sealed class VouchersController(AccountixDbContext db, StockCosting costi
         return null;
     }
 
+    private async Task<VoucherMeta> StagedMetaAsync(DateTime? date, IStaged? doc, string? status, CancellationToken ct) =>
+        await MetaAsync(date, doc?.LabelId, status, ct) with
+        {
+            HasStage = true, StageListJson = ProjectStages.ListJson(await ProjectStages.AllAsync(db, ct)),
+            StagesJson = ProjectStages.Json(doc is null ? [] : ProjectStages.Of([doc])),
+        };
+
+    /// <summary>The stage the form chose for the voucher's project; a form without the field leaves it as it was.</summary>
+    private async Task<int?> FormStageAsync(int? label, IStaged voucher, CancellationToken ct) =>
+        Request.Form.ContainsKey(ProjectStages.Field)
+            ? (await ProjectStages.ResolveAsync(db, Request.Form[ProjectStages.Field].FirstOrDefault(), clock.UtcNow, ct)).For(label)
+            : ProjectStages.Of([voucher]).For(label);
+
     private async Task<VoucherMeta> MetaAsync(DateTime? date, int? labelId, string? status, CancellationToken ct) =>
         new(date, labelId, status,
             await db.Set<ProjectLabel>().AsNoTracking().Where(l => l.IsActive == true).OrderBy(l => l.Name).ToListAsync(ct),
@@ -100,11 +119,11 @@ public sealed class VouchersController(AccountixDbContext db, StockCosting costi
     }
 
     /// <summary>_post_voucher_journal: the voucher's label on every line; description "{kind} {number}: {reason}".</summary>
-    private async Task PostVoucherJournalAsync(string vtype, int id, string number, string? reason, int? labelId,
+    private async Task PostVoucherJournalAsync(string vtype, int id, string number, string? reason, IStaged doc,
                                                IEnumerable<JournalLineInput> lines, DateTime? entryDate, CancellationToken ct)
     {
         string name = vtype switch { "CONS" => "Consumption", "SCRAP" => "Scrap", "ADJ" => "Stock Adjustment", "ST" => "Stock Take", _ => vtype };
-        var withLabel = lines.Select(l => l with { LabelId = labelId }).ToList();
+        var withLabel = lines.Select(l => l with { LabelId = doc.LabelId, StageId = doc.StageId }).ToList();
         await ledger.PostAsync(vtype, id, number, $"{name} {number}: {reason ?? ""}", withLabel, entryDate, UserId, ct);
     }
 
@@ -193,7 +212,7 @@ public sealed class VouchersController(AccountixDbContext db, StockCosting costi
                     Kind = k.Key, Id = c.Id, Number = c.VoucherNumber, Status = c.Status, ApprovedAt = c.ApprovedAt, Department = c.Department,
                     Reason = c.Reason, ChargeAccountId = c.ChargeAccountId, Accounts = accounts,
                     Items = items.Select(i => new VoucherItemRow(i.ProductId, i.ProductName, i.Quantity, null, null, null, i.UnitCost, i.TotalCost)).ToList(),
-                    Meta = await MetaAsync(c.Date, c.LabelId, c.Status, ct),
+                    Meta = await StagedMetaAsync(c.Date, c, c.Status, ct),
                 };
             }
             case ScrapVoucher s:
@@ -204,11 +223,11 @@ public sealed class VouchersController(AccountixDbContext db, StockCosting costi
                     Kind = k.Key, Id = s.Id, Number = s.VoucherNumber, Status = s.Status, ApprovedAt = s.ApprovedAt, Reason = s.Reason,
                     ChargeAccountId = s.ChargeAccountId, Accounts = accounts,
                     Items = items.Select(i => new VoucherItemRow(i.ProductId, i.ProductName, i.Quantity, null, null, null, i.UnitCost, i.TotalCost)).ToList(),
-                    Meta = await MetaAsync(s.Date, s.LabelId, s.Status, ct),
+                    Meta = await StagedMetaAsync(s.Date, s, s.Status, ct),
                 };
             }
             default:
-                return new VoucherFormModel { Kind = k.Key, Accounts = accounts, Meta = await MetaAsync(null, null, null, ct) };
+                return new VoucherFormModel { Kind = k.Key, Accounts = accounts, Meta = await StagedMetaAsync(null, null, null, ct) };
         }
     }
 
@@ -265,6 +284,7 @@ public sealed class VouchersController(AccountixDbContext db, StockCosting costi
 
         string reason = form["reason"].FirstOrDefault() ?? "";
         int? charge = FormInt("charge_account_id"), label = FormInt("label_id");
+        int? stage = await FormStageAsync(label, (IStaged)voucher!, ct);
         DateTime date;
         switch (voucher)
         {
@@ -274,12 +294,14 @@ public sealed class VouchersController(AccountixDbContext db, StockCosting costi
                 c.Reason = reason;
                 c.ChargeAccountId = charge;
                 c.LabelId = label;
+                c.StageId = stage;
                 break;
             case ScrapVoucher s:
                 s.Date = date = DocumentDates.Parse(form["date"].FirstOrDefault(), s.Date, clock);
                 s.Reason = reason;
                 s.ChargeAccountId = charge;
                 s.LabelId = label;
+                s.StageId = stage;
                 break;
             default:
                 throw new InvalidOperationException();
@@ -342,7 +364,7 @@ public sealed class VouchersController(AccountixDbContext db, StockCosting costi
                 ? ca
                 : (await ledger.GetOrCreateAccountAsync(k.DefaultCode, k.DefaultName, "expense", null, ct)).Id;
             int inventory = (await ledger.GetOrCreateAccountAsync("1200", "Inventory", "asset", null, ct)).Id;
-            await PostVoucherJournalAsync(k.VType, vid, vnum, reason, label,
+            await PostVoucherJournalAsync(k.VType, vid, vnum, reason, (IStaged)voucher,
             [
                 new(chargeId, totalValue, 0, $"{k.NotePrefix}: {reason}"),
                 new(inventory, 0, totalValue, k.CreditText),
@@ -483,12 +505,12 @@ public sealed class VouchersController(AccountixDbContext db, StockCosting costi
     {
         var accounts = await ChargeAccountsAsync(ct);
         if (v is null)
-            return new VoucherFormModel { Kind = "adjustment", Accounts = accounts, Meta = await MetaAsync(null, null, null, ct) };
+            return new VoucherFormModel { Kind = "adjustment", Accounts = accounts, Meta = await StagedMetaAsync(null, null, null, ct) };
         var items = await db.Set<StockAdjustmentItem>().AsNoTracking().Where(i => i.VoucherId == v.Id).OrderBy(i => i.Id).ToListAsync(ct);
         return new VoucherFormModel
         {
             Kind = "adjustment", Id = v.Id, Number = v.VoucherNumber, Status = v.Status, ApprovedAt = v.ApprovedAt, Reason = v.Reason,
-            Accounts = accounts, Meta = await MetaAsync(v.Date, v.LabelId, v.Status, ct),
+            Accounts = accounts, Meta = await StagedMetaAsync(v.Date, v, v.Status, ct),
             Items = items.Select(i => new VoucherItemRow(i.ProductId, i.ProductName, i.Difference ?? 0, i.SystemQty, i.PhysicalQty, i.Difference,
                                                           i.UnitCost, i.TotalCost)).ToList(),
         };
@@ -546,7 +568,9 @@ public sealed class VouchersController(AccountixDbContext db, StockCosting costi
             await db.Set<StockAdjustmentItem>().Where(i => i.VoucherId == voucher.Id).ExecuteDeleteAsync(ct);
         voucher.Date = DocumentDates.Parse(form["date"].FirstOrDefault(), voucher.Date, clock);
         voucher.Reason = form["reason"].FirstOrDefault() ?? "";
-        voucher.LabelId = FormInt("label_id");
+        int? label = FormInt("label_id");
+        voucher.StageId = await FormStageAsync(label, voucher, ct);
+        voucher.LabelId = label;
         await db.SaveChangesAsync(ct);
 
         var products = List(form, "product_id[]");
@@ -625,7 +649,7 @@ public sealed class VouchersController(AccountixDbContext db, StockCosting costi
                     jlines.Add(new(inv, 0, val));
                 }
             }
-            await PostVoucherJournalAsync("ADJ", voucher.Id, voucher.VoucherNumber, voucher.Reason, voucher.LabelId, jlines, voucher.Date, ct);
+            await PostVoucherJournalAsync("ADJ", voucher.Id, voucher.VoucherNumber, voucher.Reason, voucher, jlines, voucher.Date, ct);
             voucher.ApprovedBy = UserId;
             voucher.ApprovedAt = clock.UtcNow;
         }
@@ -831,7 +855,7 @@ public sealed class VouchersController(AccountixDbContext db, StockCosting costi
             // Posted under the ADJUSTMENT voucher that carries the stock rows, so unapproving it reverses
             // stock and journal together.
             if (jlines.Count > 0)
-                await PostVoucherJournalAsync("ADJ", adj.Id, adj.VoucherNumber, adj.Reason, adj.LabelId, jlines, st.Date, ct);
+                await PostVoucherJournalAsync("ADJ", adj.Id, adj.VoucherNumber, adj.Reason, adj, jlines, st.Date, ct);
         }
         st.Status = status;
         await db.SaveChangesAsync(ct);

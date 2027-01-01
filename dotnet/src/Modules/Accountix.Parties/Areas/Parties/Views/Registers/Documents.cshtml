@@ -3,11 +3,12 @@
     Layout = null;
     var m = Model;
     string qs = Context.Request.QueryString.HasValue ? Context.Request.QueryString.Value![1..] : "";
-    string ExcelQuery()
+    string ExcelQuery(bool sheets = false)
     {
-        var q = Context.Request.Query.Where(kv => kv.Key != "fmt")
+        var q = Context.Request.Query.Where(kv => kv.Key is not ("fmt" or "layout"))
             .Select(kv => $"{System.Net.WebUtility.UrlEncode(kv.Key)}={System.Net.WebUtility.UrlEncode(kv.Value.FirstOrDefault() ?? "")}").ToList();
         q.Add("fmt=excel");
+        if (sheets) q.Add("layout=sheets");
         return string.Join("&", q);
     }
 }
@@ -67,7 +68,8 @@ body[data-docs="loading"] #docList{padding-bottom:150px}
     <button type="button" class="pv-main" id="printAllBtn" onclick="window.print()"
       >Print all</button>
     }
-    <a href="/invoicing/registers/documents/export?@ExcelQuery()">Excel</a>
+    <a href="/invoicing/registers/documents/export?@ExcelQuery(sheets: true)" title="One workbook, every invoice in full on its own sheet">Excel</a>
+    <a href="/invoicing/registers/documents/export?@ExcelQuery()" title="Invoices, items and charges as lists">Excel list</a>
     <a href="/invoicing/registers/?@qs">Back</a>
   </div>
 </div>

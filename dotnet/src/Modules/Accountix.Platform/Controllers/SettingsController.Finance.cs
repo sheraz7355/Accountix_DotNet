@@ -16,7 +16,11 @@ public sealed partial class SettingsController
     public sealed record CloseReview(int Id, IReadOnlyList<string> Issues);
     public sealed record ReportsTab(ReportSetting Settings, IReadOnlyList<PlRow> Rows);
     public sealed record LabelsTab(IReadOnlyList<ProjectLabel> Labels, bool PerLineVoucher, bool PerLineInvoice,
-                                   int? DefaultVoucher, int? DefaultInvoice, IReadOnlySet<int> InUse);
+                                   int? DefaultVoucher, int? DefaultInvoice, IReadOnlySet<int> InUse)
+    {
+        public IReadOnlyList<ProjectStage> Stages { get; init; } = [];
+        public IReadOnlySet<int> StagesInUse { get; init; } = new HashSet<int>();
+    }
     public sealed record InventoryTab(InventorySetting Settings, IReadOnlyList<ChartOfAccount> Accounts);
 
     /// <summary>DEFAULT_PL_STRUCTURE.</summary>
@@ -126,7 +130,16 @@ public sealed partial class SettingsController
             "UNION SELECT label_id FROM inv_purchase_invoice_items WHERE company_id = {0} AND label_id IS NOT NULL",
             Me.CompanyId!.Value).ToListAsync(ct);
         return new LabelsTab(labels, s.PerLineLabelingVoucher == true, s.PerLineLabelingInvoice == true,
-                             s.DefaultVoucherLabelId, s.DefaultInvoiceLabelId, inUse.ToHashSet());
+                             s.DefaultVoucherLabelId, s.DefaultInvoiceLabelId, inUse.ToHashSet())
+        {
+            Stages = await ProjectStages.AllAsync(db, ct),
+            StagesInUse = (await db.Database.SqlQueryRaw<int>(
+                "SELECT stage_id AS \"Value\" FROM journal_lines WHERE company_id = {0} AND label_id IS NOT NULL AND stage_id IS NOT NULL " +
+                "UNION SELECT stage_id FROM accounting_voucher_lines WHERE company_id = {0} AND stage_id IS NOT NULL " +
+                "UNION SELECT stage_id FROM inv_invoices WHERE company_id = {0} AND stage_id IS NOT NULL " +
+                "UNION SELECT stage_id FROM inv_purchase_invoices WHERE company_id = {0} AND stage_id IS NOT NULL",
+                Me.CompanyId!.Value).ToListAsync(ct)).ToHashSet(),
+        };
     }
 
     private Task<List<ChartOfAccount>> PostableAccountsAsync(CancellationToken ct) =>
@@ -193,6 +206,7 @@ public sealed partial class SettingsController
             var rule = await firstUse.FiscalYearRuleAsync(ct);
             rule.StartMonth = month;
             rule.StartDay = day;
+            (await firstUse.CompanyInfoAsync(ct)).FiscalYearStartMonth = month;   // the company profile says the same
             TouchUpdated();
             await db.SaveChangesAsync(ct);
             await setup.GeneratePeriodsAsync(rule, null, null, ct);
@@ -458,6 +472,73 @@ public sealed partial class SettingsController
             return 0;
         }, ct);
         this.Flash($"Label \"{label.Name}\" {(label.IsActive != true ? "deactivated" : "activated")}.", "success");
+        return ToTab("labels");
+    }
+
+    // ── Project stages: one ordered list for every project ───────────────
+
+    [HttpPost("stages")]
+    public async Task<IActionResult> CreateStage(CancellationToken ct)
+    {
+        if (Require("labels") is { } denied) return denied;
+        string name = ProjectStages.Clean(Request.Form["name"]);
+        if (name.Length == 0)
+            this.Flash("Stage name is required.", "error");
+        else if (await db.Set<ProjectStage>().AnyAsync(s => s.Name.ToLower() == name.ToLower(), ct))
+            this.Flash($"A stage named \"{name}\" already exists.", "error");
+        else
+        {
+            await ProjectStages.AddAsync(db, name, UtcNowMicro, ct);
+            this.Flash($"Stage \"{name}\" added.", "success");
+        }
+        return ToTab("labels");
+    }
+
+    [HttpPost("stages/{id:int}/rename")]
+    public async Task<IActionResult> StageRename(int id, CancellationToken ct)
+    {
+        if (Require("labels") is { } denied) return denied;
+        var stage = await db.Set<ProjectStage>().FirstOrDefaultAsync(s => s.Id == id, ct);
+        if (stage is null) return NotFound();
+        string name = ProjectStages.Clean(Request.Form["name"]);
+        if (name.Length == 0)
+            this.Flash("Stage name is required.", "error");
+        else if (await db.Set<ProjectStage>().AnyAsync(s => s.Id != id && s.Name.ToLower() == name.ToLower(), ct))
+            this.Flash($"A stage named \"{name}\" already exists.", "error");
+        else
+        {
+            stage.Name = name;
+            await db.SaveChangesAsync(ct);
+            this.Flash("Stage renamed.", "success");
+        }
+        return ToTab("labels");
+    }
+
+    [HttpPost("stages/{id:int}/move")]
+    public async Task<IActionResult> StageMove(int id, CancellationToken ct)
+    {
+        if (Require("labels") is { } denied) return denied;
+        var stages = await db.Set<ProjectStage>().OrderBy(s => s.SortOrder).ThenBy(s => s.Name).ToListAsync(ct);
+        int at = stages.FindIndex(s => s.Id == id);
+        if (at < 0) return NotFound();
+        int to = Request.Form["dir"] == "up" ? at - 1 : at + 1;
+        if (to >= 0 && to < stages.Count)
+            (stages[at], stages[to]) = (stages[to], stages[at]);
+        for (int i = 0; i < stages.Count; i++)
+            stages[i].SortOrder = i + 1;
+        await db.SaveChangesAsync(ct);
+        return ToTab("labels");
+    }
+
+    [HttpPost("stages/{id:int}/toggle")]
+    public async Task<IActionResult> StageToggle(int id, CancellationToken ct)
+    {
+        if (Require("labels") is { } denied) return denied;
+        var stage = await db.Set<ProjectStage>().FirstOrDefaultAsync(s => s.Id == id, ct);
+        if (stage is null) return NotFound();
+        stage.IsActive = !stage.IsActive;
+        await db.SaveChangesAsync(ct);
+        this.Flash($"Stage \"{stage.Name}\" {(stage.IsActive ? "activated" : "deactivated")}.", "success");
         return ToTab("labels");
     }
 

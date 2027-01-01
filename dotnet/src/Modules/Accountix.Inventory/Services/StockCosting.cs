@@ -1211,7 +1211,7 @@ public sealed class StockCosting(AccountixDbContext db, ILedger ledger, IPeriods
             var records = new List<StockCostAdjustment>();
             foreach (var (row, old, @new, delta) in groups[key])
             {
-                var (counter, label) = await counters(row, accounts);
+                var (counter, label, stage) = await counters(row, accounts);
                 int stock = await InventoryAccountAsync(row, accounts, ct);
                 decimal amount = Math.Abs(delta);
                 // More cost on an issue is a further charge to its account; on a receipt that mirrors
@@ -1219,8 +1219,8 @@ public sealed class StockCosting(AccountixDbContext db, ILedger ledger, IPeriods
                 bool moreCharge = (delta > 0) == (row.TransactionType == "OUT");
                 var (dr, cr) = moreCharge ? (counter, stock) : (stock, counter);
                 string text = $"Cost adjustment {row.VoucherNumber}: {Py.Dec(old)} -> {Py.Dec(@new)} ({trigger})";
-                lines.Add(new JournalLineInput(dr, amount, 0, text, label));
-                lines.Add(new JournalLineInput(cr, 0, amount, text, label));
+                lines.Add(new JournalLineInput(dr, amount, 0, text, label, stage));
+                lines.Add(new JournalLineInput(cr, 0, amount, text, label, stage));
                 records.Add(new StockCostAdjustment
                 {
                     ProductId = row.ProductId, LedgerId = row.Id, VoucherType = row.VoucherType, VoucherId = row.VoucherId,
@@ -1275,6 +1275,7 @@ public sealed class StockCosting(AccountixDbContext db, ILedger ledger, IPeriods
                 je.JournalLines.Add(new JournalLine
                 {
                     AccountId = l.AccountId, Debit = l.Debit, Credit = l.Credit, Description = l.Description ?? "", LabelId = l.LabelId,
+                    StageId = l.StageId,
                 });
             db.Add(je);
             entries.Add((je, b.Records));
@@ -1306,27 +1307,27 @@ public sealed class StockCosting(AccountixDbContext db, ILedger ledger, IPeriods
         }
     }
 
-    /// <summary>_counter_account, batched: (account, label) each re-costed row's voucher charged its cost to.</summary>
-    private async Task<Func<StockLedger, Accounts, Task<(int Account, int? Label)>>> CounterAccountsAsync(List<StockLedger> rows,
+    /// <summary>_counter_account, batched: (account, label, stage) each re-costed row's voucher charged its cost to.</summary>
+    private async Task<Func<StockLedger, Accounts, Task<(int Account, int? Label, int? Stage)>>> CounterAccountsAsync(List<StockLedger> rows,
                                                                                                           CancellationToken ct)
     {
         List<int> Ids(string t) => rows.Where(r => r.VoucherType == t).Select(r => r.VoucherId).Distinct().ToList();
         var si = Ids("SI");
         var siItems = si.Count == 0 ? []
             : await db.Set<InvInvoiceItem>().AsNoTracking().Where(i => si.Contains(i.InvoiceId))
-                .OrderBy(i => i.Id).Select(i => new { i.InvoiceId, i.ProductId, i.LabelId }).ToListAsync(ct);
+                .OrderBy(i => i.Id).Select(i => new { i.InvoiceId, i.ProductId, i.LabelId, i.StageId }).ToListAsync(ct);
         var cons = Ids("CONS");
-        var consV = cons.Count == 0 ? new Dictionary<int, (int?, int?)>()
+        var consV = cons.Count == 0 ? new Dictionary<int, (int?, int?, int?)>()
             : await db.Set<ConsumptionVoucher>().AsNoTracking().Where(v => cons.Contains(v.Id))
-                .ToDictionaryAsync(v => v.Id, v => (v.ChargeAccountId, v.LabelId), ct);
+                .ToDictionaryAsync(v => v.Id, v => (v.ChargeAccountId, v.LabelId, v.StageId), ct);
         var scrap = Ids("SCRAP");
-        var scrapV = scrap.Count == 0 ? new Dictionary<int, (int?, int?)>()
+        var scrapV = scrap.Count == 0 ? new Dictionary<int, (int?, int?, int?)>()
             : await db.Set<ScrapVoucher>().AsNoTracking().Where(v => scrap.Contains(v.Id))
-                .ToDictionaryAsync(v => v.Id, v => (v.ChargeAccountId, v.LabelId), ct);
+                .ToDictionaryAsync(v => v.Id, v => (v.ChargeAccountId, v.LabelId, v.StageId), ct);
         var adj = Ids("ADJ");
-        var adjV = adj.Count == 0 ? new Dictionary<int, int?>()
+        var adjV = adj.Count == 0 ? new Dictionary<int, (int?, int?)>()
             : await db.Set<StockAdjustmentVoucher>().AsNoTracking().Where(v => adj.Contains(v.Id))
-                .ToDictionaryAsync(v => v.Id, v => v.LabelId, ct);
+                .ToDictionaryAsync(v => v.Id, v => (v.LabelId, v.StageId), ct);
         var cap = Ids("FA-CAP");
         var capAssets = cap.Count == 0 ? new Dictionary<int, (int?, int?)>()
             : await (from t in db.Set<AssetTransfer>().AsNoTracking()
@@ -1341,23 +1342,24 @@ public sealed class StockCosting(AccountixDbContext db, ILedger ledger, IPeriods
             switch (row.VoucherType)
             {
                 case "SI" or "SRV":
-                    int? label = row.VoucherType == "SI"
-                        ? siItems.FirstOrDefault(i => i.InvoiceId == vid && i.ProductId == row.ProductId)?.LabelId
+                    var item = row.VoucherType == "SI"
+                        ? siItems.FirstOrDefault(i => i.InvoiceId == vid && i.ProductId == row.ProductId)
                         : null;
-                    return (await accounts.RoleAsync("cogs", ct), label);
+                    return (await accounts.RoleAsync("cogs", ct), item?.LabelId, item?.StageId);
                 case "CONS" or "SCRAP":
                     var v = (row.VoucherType == "CONS" ? consV : scrapV).GetValueOrDefault(vid);
                     if (v.Item1 is int charge and not 0)
-                        return (charge, v.Item2);
+                        return (charge, v.Item2, v.Item3);
                     return row.VoucherType == "CONS"
-                        ? (await accounts.CodeAsync("5700", "Consumption Expense", "expense", ct), null)
-                        : (await accounts.CodeAsync("5800", "Scrap/Write-off", "expense", ct), null);
+                        ? (await accounts.CodeAsync("5700", "Consumption Expense", "expense", ct), null, null)
+                        : (await accounts.CodeAsync("5800", "Scrap/Write-off", "expense", ct), null, null);
                 case "ADJ":
-                    return (await accounts.CodeAsync("5900", "Inventory Adjustment", "expense", ct), adjV.GetValueOrDefault(vid));
+                    var (adjLabel, adjStage) = adjV.GetValueOrDefault(vid);
+                    return (await accounts.CodeAsync("5900", "Inventory Adjustment", "expense", ct), adjLabel, adjStage);
                 case "FA-CAP" when capAssets.TryGetValue(vid, out var asset) && asset.Item1 is int fa and not 0:
-                    return (fa, asset.Item2);
+                    return (fa, asset.Item2, null);
                 default:
-                    return (await accounts.RoleAsync("inventory_variance", ct), null);
+                    return (await accounts.RoleAsync("inventory_variance", ct), null, null);
             }
         };
     }

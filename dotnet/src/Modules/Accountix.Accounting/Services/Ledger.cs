@@ -58,6 +58,7 @@ public sealed class Ledger(AccountixDbContext db, IPeriods periods) : ILedger
                 Credit = l.Credit,
                 Description = l.Description ?? "",
                 LabelId = l.LabelId,
+                StageId = l.StageId,
             });
         db.Add(entry);
         await db.SaveChangesAsync(ct);

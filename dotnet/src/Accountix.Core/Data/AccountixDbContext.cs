@@ -67,6 +67,7 @@ public class AccountixDbContext(DbContextOptions<AccountixDbContext> options, Co
     {
         GeneratedModel.Configure(b);
         FbrModel.Configure(b);
+        StageModel.Configure(b);
 
         // The Python app stores naive UTC (datetime.utcnow()) in
         // "timestamp without time zone": read it back as UTC, write UTC.

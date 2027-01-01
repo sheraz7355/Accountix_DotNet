@@ -44,6 +44,7 @@ public static class Icons
         ["alert"] = """<path d="M12 4l9 15.500H3z"/><path d="M12 10v4M12 16.800v.2"/>""",
         ["key"] = """<circle cx="8" cy="15" r="4"/><path d="M11 12l8.500-8.500M16 7l3 3"/>""",
         ["flag"] = """<path d="M5 21V4h13l-3 4.500 3 4.500H5"/>""",
+        ["funnel"] = """<path d="M3.500 5h17l-6.500 8v5.500L10 20.500V13z"/>""",
         ["dot"] = """<circle cx="12" cy="12" r="6.5"/>""",
     };
 
@@ -64,7 +65,7 @@ public static class Icons
         ("tab=purchase", "truck"), ("tab=sales", "tag"), ("tab=invoicing", "cog"), ("tab=rights", "key"),
         ("tab=members", "users"), ("tab=audit", "clock"),
         ("/registers", "book"), ("/bank-reconciliation", "bank"), ("/coa", "tree"), ("/accounting/vouchers/list", "layers"),
-        ("/finance/ledger", "book"), ("/trial-balance", "scale"), ("/profit-loss", "trend-up"), ("/label-pl", "tag"),
+        ("/finance/ledger", "book"), ("/trial-balance", "scale"), ("/profit-loss", "trend-up"), ("/label-pl", "tag"), ("/project-costing", "funnel"),
         ("/balance-sheet", "scale"), ("/socie", "layers"), ("/twcf", "calendar"), ("/cash-flow", "cash"),
         ("/receivables", "trend-up"), ("/payables", "trend-dn"), ("/integrity", "check"),
         ("/products", "package"), ("/categories", "layers"), ("/units", "ruler"), ("/hs-codes", "flag"), ("/stock-ledger", "book"),

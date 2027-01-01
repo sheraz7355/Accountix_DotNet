@@ -30,6 +30,7 @@ public sealed class PurchaseInvoicesController(
             : null;
         var items = new List<Dictionary<string, object?>>();
         var charges = new List<Dictionary<string, object?>>();
+        var stages = invoice is null ? [] : await StagesOfAsync(invoice, ct);
         if (invoice is not null)
         {
             var rows = await db.Set<InvPurchaseInvoiceItem>().AsNoTracking().Where(i => i.InvoiceId == invoice.Id).OrderBy(i => i.Id).ToListAsync(ct);
@@ -93,9 +94,15 @@ public sealed class PurchaseInvoicesController(
             PartyMode = DocSettings.PartyMode(rs, "purchase"),
             ProjectLabels = await settings.ActiveLabelsAsync(ct),
             DefaultLabel = await settings.DefaultInvoiceLabelAsync(ct),
+            StageListJson = ProjectStages.ListJson(await ProjectStages.AllAsync(db, ct)),
+            StagesJson = ProjectStages.Json(stages),
             CanApprove = Access.IsAdmin || Access.IsManager,
         });
     }
+
+    /// <summary>The stage of each project on the saved invoice and its lines.</summary>
+    private async Task<Dictionary<int, int>> StagesOfAsync(InvPurchaseInvoice inv, CancellationToken ct) =>
+        ProjectStages.Of([inv, .. await db.Set<InvPurchaseInvoiceItem>().AsNoTracking().Where(i => i.InvoiceId == inv.Id).OrderBy(i => i.Id).ToListAsync(ct)]);
 
     // ── The list ────────────────────────────────────────────────────────
 
@@ -271,6 +278,10 @@ public sealed class PurchaseInvoicesController(
         var defaultLabel = await settings.DefaultInvoiceLabelAsync(ct);
         int? defaultLid = defaultLabel?.Id;
         inv.LabelId = data.Id("label_id") ?? defaultLid;
+        // The stage of each project; a request without the field (another program) leaves the stages as they were.
+        var stages = data.Get(ProjectStages.Field) is { } chosenStages
+            ? await ProjectStages.ResolveAsync(db, chosenStages.GetRawText(), clock.UtcNow, ct) : await StagesOfAsync(inv, ct);
+        inv.StageId = stages.For(inv.LabelId);
         inv.DriverName = data.Str("driver_name", "");
         inv.DriverContact = data.Str("driver_contact", "");
         inv.VehicleNumber = data.Str("vehicle_number", "");
@@ -349,6 +360,7 @@ public sealed class PurchaseInvoicesController(
                 Unit = row.Str("unit", "pcs"),
                 UnitPrice = Py.Dec(row.Float("unit_price")),
                 LabelId = row.Id("label_id") ?? inv.LabelId ?? defaultLid,
+                StageId = stages.For(row.Id("label_id") ?? inv.LabelId ?? defaultLid),
                 SourceOrderId = row.Id("source_order_id"),
                 SourceOrderItemId = row.Id("source_order_item_id"),
                 SourceOrderNumber = row.Truthy("source_order_number") ? row.Str("source_order_number", "") : "",
@@ -482,7 +494,7 @@ public sealed class PurchaseInvoicesController(
                 lines.Add(new JournalLineInput(accrued.Id, 0m, Py.Dec(Py.Round(expenseTotal, 2)), $"Charges payable - {inv.InvoiceNumber}"));
             }
             await ledger.PostAsync("PI", inv.Id, inv.VoucherNumber, $"Purchase Invoice {inv.InvoiceNumber} - {supplier?.Name ?? ""}",
-                lines, inv.InvoiceDate, userId, ct);
+                lines.WithStages(stages), inv.InvoiceDate, userId, ct);
         }
 
         await db.SaveChangesAsync(ct);

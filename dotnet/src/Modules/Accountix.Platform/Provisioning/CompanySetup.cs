@@ -166,7 +166,8 @@ public sealed class CompanySetup(AccountixDbContext db, FirstUse firstUse, TimeP
         else
         {
             DateTime? earliest = await db.Set<JournalEntry>().MinAsync(j => (DateTime?)j.EntryDate, ct);
-            min = earliest?.Year ?? todayYear - 5;
+            // An entry before the start day belongs to the year that began the calendar year before.
+            min = earliest is DateTime first ? first.Year - (first < new DateTime(first.Year, rule.StartMonth, rule.StartDay) ? 1 : 0) : todayYear - 5;
             max = todayYear + 2;
         }
         int sm = rule.StartMonth, sd = rule.StartDay;
@@ -175,11 +176,11 @@ public sealed class CompanySetup(AccountixDbContext db, FirstUse firstUse, TimeP
         {
             var start = new DateOnly(y, sm, sd);
             var end = new DateOnly(y + 1, sm, sd).AddDays(-1);
-            bool calendar = sm == 1 && sd == 1;
+            bool calendar = sm == 1 && sd == 1, tax = sm == 7 && sd == 1;   // July to June is a tax year, called by the year it ends in
             periods.Add(new AccountingPeriod
             {
                 FiscalYear = calendar ? y.ToString() : $"{y}-{y + 1}",
-                PeriodName = calendar ? $"FY {y}" : $"FY {y}-{y + 1}",
+                PeriodName = calendar ? $"FY {y}" : tax ? $"Tax Year {y + 1}" : $"FY {y}-{y + 1}",
                 StartDate = start, EndDate = end, IsOpen = true, IsClosed = false, IsActive = true, CreatedAt = Now,
             });
         }

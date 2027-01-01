@@ -24,7 +24,8 @@ public sealed class NegativeStockException(string message) : BusinessRuleExcepti
 public sealed class ConsumedLayerException(string message) : BusinessRuleException(message);
 
 /// <summary>One journal line to post (shared/ledger_utils.post_journal_entry's line dict).</summary>
-public sealed record JournalLineInput(int AccountId, decimal Debit, decimal Credit, string? Description = null, int? LabelId = null);
+public sealed record JournalLineInput(int AccountId, decimal Debit, decimal Credit, string? Description = null, int? LabelId = null,
+                                       int? StageId = null);
 
 /// <summary>
 /// General-ledger posting. Owner: Accounting. Python: shared/ledger_utils.py,

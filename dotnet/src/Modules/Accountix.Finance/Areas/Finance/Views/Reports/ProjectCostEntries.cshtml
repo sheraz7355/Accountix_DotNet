@@ -1,0 +1,56 @@
+@model Accountix.Finance.Controllers.CostEntriesPage
+@using System.Globalization
+@{
+    var r = Model.Report;
+    ViewData["Title"] = "Project Cost Entries";
+    ViewData["Heading"] = "Project cost entries";
+    var inv = CultureInfo.InvariantCulture;
+    var projects = r.Projects.ToDictionary(p => p.Id, p => p.Name);
+    var ledgers = r.Ledgers.ToDictionary(l => l.Id);
+    string back = "/finance/project-costing";
+    var exportButtons = new ExportButtons("excel", "pdf", "csv");
+    string All(IEnumerable<string> names, int of, string all) { var n = names.ToList(); return n.Count == of ? all : string.Join(", ", n); }
+    string? Open(Accountix.Finance.Services.CostEntry e) => e.VoucherType switch
+    {
+        "CPV" or "CRV" or "BPV" or "BRV" or "JV" => $"/accounting/vouchers/{e.VoucherId}",
+        "SI" => $"/inventory/invoices/{e.VoucherId}", "PI" => $"/inventory/purchase-invoice/{e.VoucherId}", _ => null,
+    };
+}
+@section Head { <partial name="_FinanceHead" /><link rel="stylesheet" href="/static/css/project_costing.css"> }
+@section Actions {
+@if (Model.Entries.Count > 0) { <partial name="_ExportButtons" model="exportButtons" /> }
+}
+<p class="pc-back no-print"><a href="@back" id="pcBack">&larr; Project costing</a></p>
+<section class="pc-card">
+  <h2>@All(r.Projects.Where(p => r.Filter.Projects.Contains(p.Id)).Select(p => p.Name), r.Projects.Count, "All projects"):
+    @All(r.Stages.Select(s => s.Id).Append(0).Where(r.Filter.Stages.Contains).Select(r.StageName), r.Stages.Count + 1, "all stages")</h2>
+  <p class="pc-sub">@r.PeriodText@(r.Filter.Ledgers.Count == 1 ? " · " + ledgers[r.Filter.Ledgers[0]].Name : "")</p>
+  @if (r.Problem is not null || Model.Entries.Count == 0)
+  {
+  <div class="pc-empty" role="status">@(r.Problem ?? "No entries for this choice.")</div>
+  }
+  else
+  {
+  @if (Model.More) {<p class="pc-sub">The first @Model.Entries.Count.ToString("N0", inv) entries are shown. The Excel, PDF and CSV files hold them all.</p>}
+  <div class="pc-scroll" tabindex="0" role="region" aria-label="Entries">
+    <table class="pc-table pc-entries">
+      <thead><tr><th scope="col">Date</th><th scope="col">Voucher</th><th scope="col">Project</th><th scope="col">Stage</th><th scope="col">Ledger</th><th scope="col">Description</th><th scope="col" class="num">Amount</th></tr></thead>
+      <tbody>
+        @foreach (var e in Model.Entries)
+        {
+        <tr><td class="nw">@e.When.ToString("dd MMM yyyy", inv)</td>
+          <td class="nw">@if (Open(e) is { } url) {<a href="@url">@e.VoucherNumber</a>} else {@e.VoucherNumber}</td>
+          <td class="nw">@projects[e.Project]</td><td>@r.StageName(e.Stage)</td><td>@ledgers[e.Ledger].Name</td><td class="pc-text">@e.Text</td><td class="num">@Html.Amount(e.Amount, 2)</td></tr>
+        }
+      </tbody>
+      @if (!Model.More) {<tfoot><tr><th scope="row" colspan="6">Total</th><td class="num">@Html.Amount(Model.Entries.Sum(e => e.Amount), 2)</td></tr></tfoot>}
+    </table>
+  </div>
+  }
+</section>
+<script>
+// Back to the report as it was, not to a fresh one.
+document.getElementById('pcBack').addEventListener('click', function (e) {
+  if (/\/finance\/project-costing(\?|$)/.test(document.referrer) && history.length > 1) { e.preventDefault(); history.back(); }
+});
+</script>

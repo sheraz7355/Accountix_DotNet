@@ -1,0 +1,159 @@
+@model Accountix.Finance.Controllers.ProjectCostingPage
+@using System.Globalization
+@{
+    ViewData["Title"] = "Project Costing";
+    ViewData["Heading"] = "Project costing by stage";
+    var inv = CultureInfo.InvariantCulture;
+    var f = Model.Filter;
+    var exportButtons = new ExportButtons("excel", "pdf", "csv");
+    bool ready = Model.Problem is null;
+    const string entries = "/finance/project-costing/entries";
+    decimal most = Model.Columns.Count > 0 ? Model.Columns.Max(c => Math.Abs(c.Amount)) : 0;
+    var top = Model.Columns.Where(c => c.Id != 0).OrderByDescending(c => c.Amount).FirstOrDefault();
+    var noStage = Model.Columns.FirstOrDefault(c => c.Id == 0);
+    string Pct(decimal share) => (share * 100).ToString(Math.Abs(share) is > 0 and < 0.001m ? "0.00" : "0.0", inv) + "%";
+    var costIds = Model.Ledgers.Where(l => l.Cost).Select(l => l.Id).ToHashSet();
+}
+@section Head { <partial name="_FinanceHead" /><link rel="stylesheet" href="/static/css/project_costing.css"> }
+@section Actions {
+@if (ready && Model.Rows.Count > 0) { <partial name="_ExportButtons" model="exportButtons" /> }
+}
+
+<form method="get" action="/finance/project-costing" class="pc-filter no-print" id="pcForm">
+  <div class="pc-line pc-dates">
+    <div class="pc-f"><label for="pcPeriod">Period</label>
+      <select id="pcPeriod">
+        <option value="|">From the start</option>
+        @foreach (var p in Model.Periods)
+        {
+        string span = $"{p.StartDate:yyyy-MM-dd}|{p.EndDate:yyyy-MM-dd}";
+        <option value="@span">@p.PeriodName</option>
+        }
+        <option value="custom">Own dates</option>
+      </select></div>
+    <div class="pc-f"><label for="pcFrom">From</label><input type="date" id="pcFrom" name="from" value="@Model.FromStr"></div>
+    <div class="pc-f"><label for="pcTo">To</label><input type="date" id="pcTo" name="to" value="@Model.ToStr"></div>
+    <div class="pc-f"><label for="pcShow">Rows</label>
+      <select id="pcShow" name="show">
+        <option value="both" selected="@(Model.Show == "both")">Projects with ledgers</option>
+        <option value="projects" selected="@(Model.Show == "projects")">Projects only</option>
+        <option value="ledgers" selected="@(Model.Show == "ledgers")">Ledgers only</option>
+      </select></div>
+  </div>
+  <fieldset class="pc-line pc-pick" data-list="projects">
+    <legend>Projects</legend>
+    <div class="pc-chips">
+      @foreach (var p in Model.Projects)
+      {
+      <label class="pc-chip"><input type="checkbox" value="@p.Id" checked="@f.Projects.Contains(p.Id)"><span>@p.Name@(p.IsActive == true ? "" : " (inactive)")</span></label>
+      }
+    </div>
+    <span class="pc-all"><button type="button" data-set="1">All</button><button type="button" data-set="0">None</button></span>
+  </fieldset>
+  <fieldset class="pc-line pc-pick" data-list="stages">
+    <legend>Stages</legend>
+    <div class="pc-chips">
+      @foreach (var s in Model.Stages)
+      {
+      <label class="pc-chip"><input type="checkbox" value="@s.Id" checked="@f.Stages.Contains(s.Id)"><span>@s.Name</span></label>
+      }
+      <label class="pc-chip"><input type="checkbox" value="0" checked="@f.Stages.Contains(0)"><span>No stage</span></label>
+    </div>
+    <span class="pc-all"><button type="button" data-set="1">All</button><button type="button" data-set="0">None</button></span>
+  </fieldset>
+  <fieldset class="pc-line pc-pick" data-list="ledgers" data-usual="@string.Join(",", costIds)">
+    <legend>Ledgers</legend>
+    <details class="pc-led" id="pcLed">
+      <summary><span id="pcLedSum">Cost ledgers</span></summary>
+      <div class="pc-ledbox">
+        <div class="pc-ledtop">
+          <input type="search" id="pcLedFind" placeholder="Search by name or code" aria-label="Search ledgers" autocomplete="off">
+          <button type="button" data-set="usual">Cost ledgers</button><button type="button" data-set="1">All</button><button type="button" data-set="0">None</button>
+        </div>
+        <div class="pc-ledlist">
+          @foreach (var part in new[] { (Title: "Cost ledgers", Cost: true), (Title: "Other ledgers posted to these projects", Cost: false) })
+          {
+          var list = Model.Ledgers.Where(l => l.Cost == part.Cost).ToList();
+          if (list.Count == 0) { continue; }
+          <p class="pc-ledh">@part.Title</p>
+          @foreach (var l in list)
+          {
+          <label class="pc-ledi"><input type="checkbox" value="@l.Id" checked="@f.Ledgers.Contains(l.Id)"><span><b>@l.Name</b><small>@l.Code · @l.Group</small></span></label>
+          }
+          }
+          <p class="pc-ledno" id="pcLedNo" hidden>No ledger matches.</p>
+        </div>
+      </div>
+    </details>
+    <label class="pc-check"><input type="checkbox" name="transfers" value="1" checked="@f.Transfers"> <span>Show cost moved between ledgers</span></label>
+  </fieldset>
+  <div class="pc-line pc-go"><p id="pcErr" role="alert" hidden></p><a href="/finance/project-costing">Reset</a><button type="submit" class="btn btn-primary">Show report</button></div>
+</form>
+
+@if (!ready)
+{
+<div class="pc-empty" role="status">@Model.Problem</div>
+}
+else if (Model.Rows.Count == 0)
+{
+<div class="pc-empty" role="status">No cost was posted for these projects, stages and ledgers in this period.</div>
+}
+else
+{
+<div class="pc-tiles">
+  <div><span>Total cost</span><b>@Html.Amount(Model.Total, 0)</b><small>@Model.PeriodText</small></div>
+  <div><span>Projects with cost</span><b>@Model.ProjectCount</b><small>of @Model.Projects.Count</small></div>
+  <div><span>Costliest stage</span><b class="pc-word">@(top?.Name ?? "None")</b><small>@(top is null ? "No line has a stage" : $"{Html.Amount(top.Amount, 0)}, {Pct(top.Share)}")</small></div>
+  <div><span>Without a stage</span><b>@Html.Amount(noStage?.Amount ?? 0, 0)</b><small>@(noStage is null ? "Every line has a stage" : Pct(noStage.Share) + " of the cost")</small></div>
+</div>
+
+<section class="pc-card" aria-labelledby="pcFunnelH">
+  <h2 id="pcFunnelH">Cost through the stages</h2>
+  <p class="pc-sub">In the order of the work. Choose a stage to see its vouchers.</p>
+  <div class="pc-legend" aria-hidden="true"><span></span><span></span><span>Amount</span><span>Share</span><span>So far</span></div>
+  <ol class="pc-funnel">
+    @foreach (var c in Model.Columns)
+    {
+    <li><a href="@Model.Url(entries, stages: [c.Id])" title="@c.Name: @Html.Amount(c.Amount, 2), @Pct(c.Share) of the cost; @Pct(c.Running) by the end of this stage">
+      <span class="pc-n">@c.Name</span>
+      <span class="pc-bar"><i class="@(c.Id == 0 ? "none" : "")" style="width:@((most == 0 ? 0 : Math.Max(0, c.Amount) / most * 100).ToString("0.##", inv))%"></i></span>
+      <span class="pc-a">@Html.Amount(c.Amount, 0)</span><span class="pc-p">@Pct(c.Share)</span><span class="pc-r">@Pct(c.Running)</span></a></li>
+    }
+  </ol>
+</section>
+
+<section class="pc-card" aria-labelledby="pcTableH">
+  <div class="report-head pc-printhead"><div><div class="report-company"><partial name="_CompanyName" /></div><div class="report-title-lg">Project Costing by Stage</div><div class="report-period">@Model.PeriodText</div></div></div>
+  <h2 id="pcTableH">@(Model.Show == "ledgers" ? "Ledgers by stage" : Model.Show == "projects" ? "Projects by stage" : "Projects and ledgers by stage")</h2>
+  <p class="pc-sub">Choose a figure to see the vouchers behind it.</p>
+  <div class="pc-scroll" tabindex="0" role="region" aria-labelledby="pcTableH">
+    <table class="pc-table">
+      <thead><tr><th scope="col">@(Model.Show == "ledgers" ? "Ledger" : Model.Show == "projects" ? "Project" : "Project and ledger")</th>
+        @foreach (var c in Model.Columns) {<th scope="col" class="num">@c.Name</th>}
+        <th scope="col" class="num">Total</th></tr></thead>
+      <tbody>
+        @foreach (var r in Model.Rows)
+        {
+        int[]? one = r.Project is int p ? [p] : null, led = r.Ledger is int l ? [l] : null;
+        <tr class="pc-@r.Kind"><th scope="row">@r.Name@if (r.Code.Length > 0) {<small>@r.Code</small>}</th>
+          @for (int i = 0; i < r.Cells.Count; i++)
+          {
+          <td class="num">@if (r.Cells[i] != 0) {<a href="@Model.Url(entries, one, [Model.Columns[i].Id], led)">@Html.Amount(r.Cells[i], 0)</a>} else {<span class="t-faint">–</span>}</td>
+          }
+          <td class="num pc-t"><a href="@Model.Url(entries, one, null, led)">@Html.Amount(r.Total, 0)</a></td></tr>
+        }
+      </tbody>
+      <tfoot><tr><th scope="row">Total cost</th>@foreach (var c in Model.Columns) {<td class="num">@Html.Amount(c.Amount, 0)</td>}<td class="num">@Html.Amount(Model.Total, 0)</td></tr></tfoot>
+    </table>
+  </div>
+</section>
+}
+@if (ready && (Model.Moved != 0 || Model.Unlabelled != 0 || Model.InStock != 0))
+{
+<ul class="pc-notes">
+  @if (Model.Moved != 0) {<li>@Html.Amount(Model.Moved, 0) moved from one cost ledger to another (such as work in progress into plots) is left out, because it is the same cost twice.</li>}
+  @if (Model.InStock != 0) {<li>@Html.Amount(Model.InStock, 0) bought for these projects is still in stock and is not counted until it is used. Tick the stock ledger to include it.</li>}
+  @if (Model.Unlabelled != 0) {<li>@Html.Amount(Model.Unlabelled, 0) in the cost ledgers has no project label, so it is in no project.</li>}
+</ul>
+}
+<script src="/static/js/project_costing.js"></script>

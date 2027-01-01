@@ -13,6 +13,7 @@
     var approver = v?.ApprovedByNavigation;
 }
 @section Head {
+<link rel="stylesheet" href="/static/css/project_stage.css">
 <style>
 *,*::before,*::after{box-sizing:border-box}
 .vwrap{max-width:1160px;margin:0 auto}
@@ -215,14 +216,38 @@
 .vbal .warn{color:var(--v2-neg);font-weight:600}
 .vcard-h{padding:12px 16px}
 .vcard-title{font-size:14px;font-weight:650}
-.vtb .code-cell{width:96px}
+.vtb .code-cell{width:136px}
 .vtb .code-cell .ri{font-size:11.5px;min-width:0}
 @@media(min-width:641px){.vtb td{padding:5px 4px}}
 .vtb .ri:not([readonly]):not(:disabled){border-color:var(--v2-line-2);background:var(--v2-surface)}
 .vtb .ri:not([readonly]):not(:disabled):hover{border-color:var(--v2-faint)}
 .vtb .ri::placeholder{color:var(--v2-faint)}
 .vtb .acct-input{min-width:200px;text-overflow:ellipsis}
-.vtb .desc-input{display:block;line-height:20px}
+.vtb .desc-input{display:block;line-height:20px;field-sizing:content}
+/* Nothing in a line is cut off: descriptions grow with their text, long account names widen their box,
+   and an approved voucher shows plain text that wraps. Cells line up on their first line. */
+.vtb .acct-input{field-sizing:content;width:auto;min-width:max(180px,100%);max-width:320px}
+.vtb .ro-txt{display:block;border:1px solid transparent;padding:7px 8px;min-height:34px;font-size:13px;line-height:20px;color:var(--v2-ink);white-space:pre-line;overflow-wrap:anywhere}
+.vtb .code-cell .ro-txt{font-family:ui-monospace,monospace;font-size:11.5px;color:var(--v2-muted);white-space:nowrap}
+.vtb#entriesTable .amt-display{display:block;border:1px solid transparent;padding:7px 8px;min-height:34px;line-height:20px;white-space:nowrap}
+.vtb#entriesTable .code-display{font:400 11.5px/20px ui-monospace,monospace;padding-inline:8px 4px}
+.vtb#entriesTable .amt-input{field-sizing:content;width:auto;min-width:100%}
+/* read-only lines wrap to the card instead of scrolling sideways */
+.is-locked .vtb#entriesTable{min-width:0}
+.is-locked .vtb#entriesTable td[data-label=Label] .ro-txt{min-width:76px}
+.is-locked .vtb#entriesTable th{min-width:0!important}
+.is-locked .vtb#entriesTable th:nth-child(3){width:22%}
+.is-locked .vtb#entriesTable th:nth-child(4){width:40%}
+.is-locked .vtb#entriesTable th.amt-col{width:110px}
+.is-locked .vtb#entriesTable th:last-child{width:20px!important}
+@@media(min-width:641px) and (max-width:1200px){.vtb#entriesTable th{min-width:0!important}.vtb .acct-input{min-width:max(150px,100%);max-width:200px}.vtb .ri.ld-inp{min-width:100px}.vtb .desc-input{min-width:150px}}
+@@media(min-width:641px){
+  .vbody .vtb#entriesTable tbody td{vertical-align:top}
+  .vbody .vtb#entriesTable tbody td.rn{padding-top:8px;line-height:20px}
+  .vtb .row-acts{padding-top:6px}
+}
+@@media(min-width:641px){.vtb#entriesTable .code-display{min-width:128px}}
+@@media(max-width:640px){.vtb#entriesTable td:is(.code-cell,.amt-col){width:100%;text-align:left}.vtb#entriesTable .amt-display{text-align:left}.vtb td .ro-txt{flex:1;min-width:0;text-align:left}.vtb td .acct-input{min-width:0;max-width:none}.vtb td{align-items:flex-start}}
 
 .vsum-h{margin:0 0 6px;font-size:15px;font-weight:650;color:var(--v2-ink)}
 .vrail .vsummary{padding:0;border:0;background:transparent}
@@ -240,6 +265,9 @@
 .vmodal-acts{display:flex;justify-content:flex-end;gap:8px}
 
 /* read-only voucher reads as a document */
+.vro{padding:8px 0;min-height:38px;font-size:13.5px;line-height:22px;font-weight:450;color:var(--v2-ink);overflow-wrap:anywhere}
+/* the whole value of a one-line box, shown under it only while it does not fit */
+.vfull{margin-top:4px;padding:0 2px;font-size:12px;line-height:16px;color:var(--v2-body);overflow-wrap:anywhere;white-space:normal;text-align:left}
 .is-locked .vinp:disabled{background:transparent;border-color:transparent;color:var(--v2-ink);padding-left:0}
 .is-locked .vinp:disabled::placeholder{color:var(--v2-faint)}
 
@@ -265,6 +293,7 @@
 <form method="POST" id="voucherForm">
   <input type="hidden" name="action" id="formAction" value="save">
   <input type="hidden" name="voucher_type" id="voucherTypeInput" value="@vtype">
+  <input type="hidden" name="project_stages" id="projectStages" value="@Model.StagesJson">
 
   @if (Model.IsApproved)
   {
@@ -347,7 +376,8 @@
           <div id="cbAccountWrap" @Html.Raw(Model.IsCb ? "" : "style=display:none")>
             <label class="vlbl" for="cbSearch">@Model.CbLabel <span style="color:var(--v2-neg)">*</span></label>
             <div class="ac-wrap">
-              <input type="text" class="vinp" id="cbSearch" placeholder="Search @(vtype is "BPV" or "BRV" ? "bank" : "cash") accounts…"
+              @if (!Model.FormActive) { <div class="vro">@(v?.CashBankAccount?.Name ?? "—")</div> }
+              <input type="@(Model.FormActive ? "text" : "hidden")" class="vinp" id="cbSearch" placeholder="Search @(vtype is "BPV" or "BRV" ? "bank" : "cash") accounts…"
                      value="@(v?.CashBankAccount?.Name ?? "")" autocomplete="off"
                      @Dis()>
               <input type="hidden" name="cash_bank_account_id" id="cbAccountId"
@@ -363,11 +393,13 @@
             <div class="ac-wrap">
               <input type="hidden" name="label_id" id="headLabelId"
                      value="@(v?.LabelId?.ToString() ?? "")">
-              <input type="text" class="vinp" id="headLabelSearch" placeholder="None"
+              @if (!Model.FormActive) { <div class="vro">@(v?.Label?.Name ?? "None")</div> }
+              <input type="@(Model.FormActive ? "text" : "hidden")" class="vinp" id="headLabelSearch" placeholder="None"
                      value="@(v?.Label?.Name ?? "")" autocomplete="off"
                      @Dis()>
               <div class="ac-dd" id="headLabelDropdown"></div>
             </div>
+            <div id="stageMount"></div>
           </div>
           }
         </div>
@@ -377,6 +409,7 @@
     <section class="vcard">
       <div class="vcard-h">
         <span class="vcard-title">@(Model.IsCb && !Model.IsReceipt ? "Paid to" : Model.IsReceipt ? "Received from" : "Entries")</span>
+        @if (!Model.IsCb) { <div id="stageMount" class="ps-inline"></div> }
         <span id="jvBalanceChip"></span>
       </div>
       <div class="vtb-w">
@@ -384,7 +417,7 @@
           <thead>
             <tr>
               <th style="width:30px">#</th>
-              <th style="width:96px">Code</th>
+              <th style="width:136px">Code</th>
               <th style="min-width:220px">Account</th>
               <th style="min-width:220px">Description</th>
               @if (Model.PerLineLabeling) { <th style="min-width:150px">Label</th> }
@@ -572,6 +605,7 @@ function makeLabelDD(inp,hidden,onChange){
     inp.value=el.dataset.v?LABEL_NAME(el.dataset.v):'';
     dd.classList.remove('show');
     if(onChange)onChange(hidden.value);
+    if(window.voucherStages)window.voucherStages.refresh();
   }
   // Space (or a click) always opens the FULL list; typing filters it.
   inp.addEventListener('focus',function(){if(LABELS.length)render('')});
@@ -641,6 +675,16 @@ function rowHtml(d){
               +'<td class="num amt-col" data-label="Credit"><span class="amt-display">'+fmt(d.credit||0)+'</span><input type="hidden" class="cr-input" name="credit[]" value="'+(d.credit||0)+'"></td>';
     }
   }
+  if(!EDITABLE){
+    // Read-only: plain text, so a long value wraps instead of being cut off inside a box.
+    var ro=function(t){return '<span class="ro-txt">'+esc(t||'')+'</span>'};
+    return '<td class="rn" data-label="#" aria-hidden="true"></td>'
+      +'<td class="code-cell" data-label="Code">'+ro(d.code)+'</td>'
+      +'<td data-label="Account"><input type="hidden" name="account_id[]" value="'+(d.id||'')+'">'+ro(d.name)+'</td>'
+      +'<td data-label="Description">'+ro(d.desc)+'</td>'
+      +(PER_LINE ? '<td data-label="Label"><input type="hidden" name="label_id[]" value="'+lbl+'">'+ro(LABEL_NAME(lbl))+'</td>' : '')
+      +amtCells+'<td></td>';
+  }
   return '<td class="rn" data-label="#" aria-hidden="true"></td>'
     +'<td class="code-cell" data-label="Code"><input type="text" class="ri code-display" value="'+(d.code||'')+'" readonly tabindex="-1" aria-label="Account code"></td>'
     +'<td data-label="Account"><div class="ac-wrap">'
@@ -654,6 +698,28 @@ function rowHtml(d){
     +'<td><div class="row-acts">'+(EDITABLE?'<button type="button" class="add-after" title="Insert line">+</button><button type="button" class="del" title="Remove line">&minus;</button>':'')+'</div></td>';
 }
 
+// Description boxes are as tall as their text: on load, while typing and on resize.
+// Browsers with field-sizing do it in CSS; this is for the others.
+function fitDesc(ta){
+  if(window.CSS&&CSS.supports&&CSS.supports('field-sizing','content'))return;
+  ta.style.height='auto';
+  if(ta.scrollHeight)ta.style.height=(ta.scrollHeight+ta.offsetHeight-ta.clientHeight)+'px';
+}
+window.addEventListener('resize',function(){qsa('#entriesBody .desc-input').forEach(fitDesc)});
+// A name too long for its one-line box is written out in full under it.
+function showFull(){
+  qsa('#cbSearch,#headLabelSearch,#entriesBody .acct-input,#entriesBody .ld-inp').forEach(function(inp){
+    if(inp.type==='hidden')return;
+    var n=inp.nextElementSibling, has=n&&n.classList.contains('vfull');
+    if(inp.value&&inp.scrollWidth>inp.clientWidth+1){
+      if(!has){n=document.createElement('div');n.className='vfull';n.setAttribute('aria-hidden','true');inp.insertAdjacentElement('afterend',n);}
+      n.textContent=inp.value;
+    }else if(has)n.remove();
+  });
+}
+document.addEventListener('focusout',function(){setTimeout(showFull,0)});
+window.addEventListener('resize',showFull);
+window.addEventListener('load',showFull);
 function wireRow(tr){
   var acct=qs('.acct-input',tr);
   if(acct && EDITABLE){
@@ -689,7 +755,8 @@ function wireRow(tr){
   });
   var di=qs('.desc-input',tr);
   if(di && di.tagName==='TEXTAREA'){
-    di.addEventListener('input',function(){this.style.height='auto';this.style.height=this.scrollHeight+'px'});
+    di.addEventListener('input',function(){fitDesc(this)});
+    fitDesc(di);
   }
   var plus=qs('.add-after',tr);
   if(plus)plus.addEventListener('click',function(){
@@ -742,6 +809,7 @@ function recalc(){
       :(dr||cr?'<span class="bal-chip bal-bad">&#9888; Out by '+fmt(Math.abs(diff))+'</span>':'');
     var ap=qs('#approveBtn');if(ap)ap.disabled=!(diff===0&&dr>0);
   }
+  showFull();
 }
 
 // ================= type switch / cb account =================
@@ -910,5 +978,19 @@ qs('#voucherForm').addEventListener('submit',function(e){
   });
   renderBalance();
 })();
+</script>
+<script src="/static/js/project_stage.js"></script>
+<script>
+// ================= the stage of each project: the button under Project label (a journal's: above its lines) =================
+window.voucherStages = projectStages({
+  mount: qs('#stageMount'), field: qs('#projectStages'), watch: qs('#entriesBody'),
+  list: @Html.Raw(Model.StageListJson), chosen: @Html.Raw(Model.StagesJson),
+  editable: function () { return EDITABLE; },
+  projects: function () {
+    return (HEAD_HID ? [HEAD_HID] : []).concat(qsa('#entriesBody [name="label_id[]"]'))
+      .map(function (h) { return { id: h.value, name: LABEL_NAME(h.value) }; });
+  }
+});
+qs('#voucherForm').addEventListener('submit', function () { window.voucherStages.refresh(); }, true);
 </script>
 }

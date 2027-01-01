@@ -67,6 +67,48 @@
     </section>
 </div>
 <div class="card form-sheet">
+    <section class="fs fs-wide">
+      <header><div><h3>Project stages</h3><p>The steps every project goes through, in the order of the work. Vouchers and invoices choose one beside the project label, and Project Costing reports by them.</p></div></header>
+      <div>
+      <form method="POST" asp-antiforgery="true" action="/settings/stages" class="add-line">
+        <input type="text" name="name" class="inp" maxlength="120" placeholder="e.g. Grey Structure" aria-label="Name of the new stage" required>
+        <button type="submit" class="btn btn-p">Add stage</button>
+      </form>
+      @if (t.Stages.Count == 0) {<p class="set-empty">No stages yet. Add the first one above, or type one in a voucher's options.</p>} else {
+    <div class="tbl-scroll">
+      <table class="stbl">
+        <thead><tr><th>Order</th><th>Name</th><th>Status</th><th>Used by</th><th style="text-align:right">Actions</th></tr></thead>
+        <tbody>
+          @for (int i = 0; i < t.Stages.Count; i++) {
+          var s = t.Stages[i];
+          <tr>
+            <td><form method="POST" asp-antiforgery="true" action="/settings/stages/@s.Id/move" style="display:flex;gap:4px;margin:0">
+              <button type="submit" name="dir" value="up" class="btn btn-sm btn-outline" aria-label="Move @s.Name up" disabled="@(i == 0)">&uarr;</button>
+              <button type="submit" name="dir" value="down" class="btn btn-sm btn-outline" aria-label="Move @s.Name down" disabled="@(i == t.Stages.Count - 1)">&darr;</button></form></td>
+            <td style="font-weight:600;color:var(--text)">@s.Name</td>
+            <td><span class="pill @(s.IsActive ? "pill-on" : "pill-off")">@(s.IsActive ? "Active" : "Inactive")</span></td>
+            <td class="lbl-use">@(t.StagesInUse.Contains(s.Id) ? "In use" : "Not used yet")</td>
+            <td>
+              <div class="lbl-acts" style="justify-content:flex-end">
+                <form method="POST" asp-antiforgery="true" action="/settings/stages/@s.Id/rename" class="lbl-rename">
+                  <input type="text" name="name" class="inp" maxlength="120" value="@s.Name" aria-label="Rename stage to">
+                  <button type="submit" class="btn btn-sm btn-outline">Rename</button>
+                </form>
+                <form method="POST" asp-antiforgery="true" action="/settings/stages/@s.Id/toggle" style="margin:0">
+                  <button type="submit" class="btn btn-sm @(s.IsActive ? "btn-danger" : "btn-outline")">@(s.IsActive ? "Deactivate" : "Activate")</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+      }
+      </div>
+    </section>
+</div>
+<div class="card form-sheet">
   <form method="POST" asp-antiforgery="true" action="/settings/labels/defaults">
     <section class="fs">
       <header><div><h3>Usual label</h3><p>Given to a document saved without one.</p></div></header>
