@@ -12,7 +12,7 @@
    {
     "line_no": 0,
     "account": "1-01-01-01-0001",
-    "description": "Cash Payment Voucher - Payment",
+    "description": "Rent April",
     "debit": 0.0,
     "credit": 1250.75,
     "label": null
@@ -40,7 +40,7 @@
      "account": "1-01-01-01-0001",
      "debit": 0.0,
      "credit": 1250.75,
-     "description": "Cash Payment Voucher - Payment",
+     "description": "Rent April",
      "label": null
     },
     {

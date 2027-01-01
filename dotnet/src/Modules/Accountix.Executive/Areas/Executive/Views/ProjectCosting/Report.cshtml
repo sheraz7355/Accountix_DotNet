@@ -1,4 +1,4 @@
-@model Accountix.Finance.Controllers.ProjectCostingPage
+@model ProjectCostingPage
 @using System.Globalization
 @{
     ViewData["Title"] = "Project Costing";
@@ -7,19 +7,19 @@
     var f = Model.Filter;
     var exportButtons = new ExportButtons("excel", "pdf", "csv");
     bool ready = Model.Problem is null;
-    const string entries = "/finance/project-costing/entries";
+    const string entries = "/executive/project-costing/entries";
     decimal most = Model.Columns.Count > 0 ? Model.Columns.Max(c => Math.Abs(c.Amount)) : 0;
     var top = Model.Columns.Where(c => c.Id != 0).OrderByDescending(c => c.Amount).FirstOrDefault();
     var noStage = Model.Columns.FirstOrDefault(c => c.Id == 0);
     string Pct(decimal share) => (share * 100).ToString(Math.Abs(share) is > 0 and < 0.001m ? "0.00" : "0.0", inv) + "%";
     var costIds = Model.Ledgers.Where(l => l.Cost).Select(l => l.Id).ToHashSet();
 }
-@section Head { <partial name="_FinanceHead" /><link rel="stylesheet" href="/static/css/project_costing.css"> }
+@section Head { <link rel="stylesheet" href="/static/css/project_costing.css"> }
 @section Actions {
 @if (ready && Model.Rows.Count > 0) { <partial name="_ExportButtons" model="exportButtons" /> }
 }
 
-<form method="get" action="/finance/project-costing" class="pc-filter no-print" id="pcForm">
+<form method="get" action="/executive/project-costing" class="pc-filter no-print" id="pcForm">
   <div class="pc-line pc-dates">
     <div class="pc-f"><label for="pcPeriod">Period</label>
       <select id="pcPeriod">
@@ -87,7 +87,7 @@
     </details>
     <label class="pc-check"><input type="checkbox" name="transfers" value="1" checked="@f.Transfers"> <span>Show cost moved between ledgers</span></label>
   </fieldset>
-  <div class="pc-line pc-go"><p id="pcErr" role="alert" hidden></p><a href="/finance/project-costing">Reset</a><button type="submit" class="btn btn-primary">Show report</button></div>
+  <div class="pc-line pc-go"><p id="pcErr" role="alert" hidden></p><a href="/executive/project-costing">Reset</a><button type="submit" class="btn btn-primary">Show report</button></div>
 </form>
 
 @if (!ready)
@@ -123,7 +123,7 @@ else
 </section>
 
 <section class="pc-card" aria-labelledby="pcTableH">
-  <div class="report-head pc-printhead"><div><div class="report-company"><partial name="_CompanyName" /></div><div class="report-title-lg">Project Costing by Stage</div><div class="report-period">@Model.PeriodText</div></div></div>
+  <div class="report-head pc-printhead"><div><div class="report-company">@(Context.Access()?.Profile?.CompanyName is { Length: > 0 } company ? company : Context.Access()?.Company?.Name)</div><div class="report-title-lg">Project Costing by Stage</div><div class="report-period">@Model.PeriodText</div></div></div>
   <h2 id="pcTableH">@(Model.Show == "ledgers" ? "Ledgers by stage" : Model.Show == "projects" ? "Projects by stage" : "Projects and ledgers by stage")</h2>
   <p class="pc-sub">Choose a figure to see the vouchers behind it.</p>
   <div class="pc-scroll" tabindex="0" role="region" aria-labelledby="pcTableH">

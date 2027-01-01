@@ -16,7 +16,6 @@ deleted on the coordinator's request (29 Oct): `Controllers/ExecutiveController.
 | `GET /finance/trial-balance` (opening → movement → closing, class subtotals, comparative; excel/pdf) | `TrialBalance` | ✅ |
 | `GET /finance/profit-loss` (structure from Report Settings, "Others (N accounts)", comparative; excel/pdf) | `ProfitLoss` | ✅ |
 | `GET /finance/label-pl` (a column per label + Unlabelled; excel/pdf/csv) | `LabelPl` | ✅ |
-| .NET only: `GET /finance/project-costing` (cost by project, ledger and stage; `projects`, `stages`, `ledgers`, `transfers`, `show`; excel/pdf/csv) and `/entries` behind a figure | `ProjectCosting` | ✅ |
 | `GET /finance/balance-sheet` (net income in equity, comparative merged by code; excel/pdf) | `BalanceSheet` | ✅ |
 | `GET /finance/socie` (IFRS roll-forward matrix, comparative periods chained; excel/pdf) | `Socie` | ✅ |
 | `GET /finance/cash-flow` (indirect or direct per Report Settings, comparative; excel/pdf) | `CashFlow` | ✅ |

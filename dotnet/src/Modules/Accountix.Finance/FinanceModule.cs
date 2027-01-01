@@ -16,7 +16,6 @@ public sealed class FinanceModule : IAccountixModule
         services.AddScoped<FinanceData>();
         services.AddScoped<FinanceStatements>();
         services.AddScoped<TwcfReports>();
-        services.AddScoped<ProjectCosting>();
     }
 
     /// <summary>NAV["finance"] (shared/navigation.py).</summary>
@@ -29,7 +28,6 @@ public sealed class FinanceModule : IAccountixModule
             new("Trial Balance", "/finance/trial-balance", "&#9878;") { Right = ("financial_reports", Rights.View) },
             new("P&L Statement", "/finance/profit-loss", "&#128200;") { Right = ("financial_reports", Rights.View) },
             new("P&L by Label", "/finance/label-pl", "&#127991;") { Right = ("financial_reports", Rights.View) },
-            new("Project Costing", "/finance/project-costing", "&#127959;") { Right = ("financial_reports", Rights.View) },
             new("Balance Sheet", "/finance/balance-sheet", "&#128203;") { Right = ("financial_reports", Rights.View) },
             new("SOCIE", "/finance/socie", "&#128218;") { Right = ("financial_reports", Rights.View) },
             new("Cash Flow", "/finance/cash-flow", "&#128181;") { Right = ("financial_reports", Rights.View) },

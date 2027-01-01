@@ -12,6 +12,7 @@ settings) and every check of `shared/integrity.py`, with their exports. Project
 | `GET /executive/party/<int:account_id>` (`as_of`; `format=`: every posting, running balance) | `Party` | ✅ |
 | `GET/POST /executive/settings` (tree picker, replace-not-merge selection) | `Settings`, `SaveSettings` | ✅ |
 | `GET /executive/integrity` (`run=1`; `format=excel` with the re-costings sheet, `pdf`, `csv`) | `Integrity` | ✅ |
+| .NET only: `GET /executive/project-costing` (cost by project, ledger and stage; `projects`, `stages`, `ledgers`, `transfers`, `show`; excel/pdf/csv) and `/entries` behind a figure | `ProjectCostingController` | ✅ |
 
 - Rights as `shared/rights_guard.py`: every page `executive_reports:view`; settings POST `executive_reports:edit`
   (plus the route's own view check, flash + `/hub`, as Python's `deny_page`).

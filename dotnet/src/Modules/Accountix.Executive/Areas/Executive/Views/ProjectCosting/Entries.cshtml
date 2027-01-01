@@ -1,4 +1,4 @@
-@model Accountix.Finance.Controllers.CostEntriesPage
+@model CostEntriesPage
 @using System.Globalization
 @{
     var r = Model.Report;
@@ -7,16 +7,16 @@
     var inv = CultureInfo.InvariantCulture;
     var projects = r.Projects.ToDictionary(p => p.Id, p => p.Name);
     var ledgers = r.Ledgers.ToDictionary(l => l.Id);
-    string back = "/finance/project-costing";
+    string back = "/executive/project-costing";
     var exportButtons = new ExportButtons("excel", "pdf", "csv");
     string All(IEnumerable<string> names, int of, string all) { var n = names.ToList(); return n.Count == of ? all : string.Join(", ", n); }
-    string? Open(Accountix.Finance.Services.CostEntry e) => e.VoucherType switch
+    string? Open(CostEntry e) => e.VoucherType switch
     {
         "CPV" or "CRV" or "BPV" or "BRV" or "JV" => $"/accounting/vouchers/{e.VoucherId}",
         "SI" => $"/inventory/invoices/{e.VoucherId}", "PI" => $"/inventory/purchase-invoice/{e.VoucherId}", _ => null,
     };
 }
-@section Head { <partial name="_FinanceHead" /><link rel="stylesheet" href="/static/css/project_costing.css"> }
+@section Head { <link rel="stylesheet" href="/static/css/project_costing.css"> }
 @section Actions {
 @if (Model.Entries.Count > 0) { <partial name="_ExportButtons" model="exportButtons" /> }
 }
@@ -51,6 +51,6 @@
 <script>
 // Back to the report as it was, not to a fresh one.
 document.getElementById('pcBack').addEventListener('click', function (e) {
-  if (/\/finance\/project-costing(\?|$)/.test(document.referrer) && history.length > 1) { e.preventDefault(); history.back(); }
+  if (/\/executive\/project-costing(\?|$)/.test(document.referrer) && history.length > 1) { e.preventDefault(); history.back(); }
 });
 </script>

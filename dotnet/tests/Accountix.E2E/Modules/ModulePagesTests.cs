@@ -72,7 +72,6 @@ public sealed class ModulePagesTests(FullApp app) : IClassFixture<FullApp>
         [
             (Admin, "/finance/"), (Admin, "/finance/trial-balance"), (Admin, "/finance/profit-loss"), (Admin, "/finance/balance-sheet"),
             (Admin, "/finance/socie"), (Admin, "/finance/cash-flow"), (Admin, "/finance/ledger"), (Admin, "/finance/label-pl"),
-            (Admin, "/finance/project-costing"), (Admin, "/finance/project-costing/entries"),
             (Admin, "/finance/twcf"),
             (Admin, "/finance/trial-balance?filter_mode=custom&from=2026-01-01&to=2026-12-31"),
             (Admin, "/finance/profit-loss?filter_mode=custom&from=2026-01-01&to=2026-12-31"),
@@ -98,6 +97,7 @@ public sealed class ModulePagesTests(FullApp app) : IClassFixture<FullApp>
         [
             (Admin, "/executive/"), (Admin, "/executive/integrity"), (Admin, "/executive/receivables"),
             (Admin, "/executive/payables"), (Admin, "/executive/settings"),
+            (Admin, "/executive/project-costing"), (Admin, "/executive/project-costing/entries"),
         ],
         ["Payroll"] =
         [

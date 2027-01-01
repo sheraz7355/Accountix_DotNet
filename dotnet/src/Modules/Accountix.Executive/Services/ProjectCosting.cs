@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
-using Microsoft.EntityFrameworkCore;
+using Accountix.Finance.Services;
 
-namespace Accountix.Finance.Services;
+namespace Accountix.Executive.Services;
 
 /// <summary>What the project cost report is asked for. Null lists are "all of them" (for ledgers: the cost ledgers).</summary>
 public sealed record CostFilter(DateOnly? From, DateOnly? To, IReadOnlyList<int> Projects, IReadOnlyList<int> Stages,

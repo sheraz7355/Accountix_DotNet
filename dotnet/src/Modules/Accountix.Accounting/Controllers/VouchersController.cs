@@ -21,7 +21,17 @@ public sealed partial class VouchersController(
         ["JV"] = "Journal Voucher",
     };
 
-    /// <summary>What a receipt or payment voucher writes on its own cash or bank line.</summary>
+    private const int LineTextLength = 300;   // accounting_voucher_lines.description
+
+    /// <summary>A receipt or payment voucher's cash or bank line says what its other lines say, each text once.</summary>
+    public static string CashLineText(string type, IEnumerable<AccountingVoucherLine> lines)
+    {
+        string text = string.Join("; ", lines.Where(l => l.LineNo != 0).OrderBy(l => l.LineNo)
+            .Select(l => (l.Description ?? "").Trim()).Where(t => t.Length > 0).Distinct());
+        return text.Length == 0 ? CashLineText(type) : text.Length > LineTextLength ? text[..(LineTextLength - 1)] + "…" : text;
+    }
+
+    /// <summary>The cash or bank line of a voucher whose lines have no description (and of every voucher saved before 2027).</summary>
     public static string CashLineText(string type) => $"{Labels[type]} - {(type is "CPV" or "BPV" ? "Payment" : "Receipt")}";
     public static readonly IReadOnlyList<string?> CashLineTexts = [.. new[] { "CPV", "CRV", "BPV", "BRV" }.Select(CashLineText)];
 
@@ -230,7 +240,7 @@ public sealed partial class VouchersController(
             {
                 LineNo = 0,
                 AccountId = voucher.CashBankAccountId.Value,
-                Description = CashLineText(voucher.VoucherType),
+                Description = CashLineText(voucher.VoucherType, voucher.AccountingVoucherLines),
                 Debit = payment ? 0m : total,
                 Credit = payment ? total : 0m,
                 // The header label is the project of the money channel.
@@ -304,6 +314,9 @@ public sealed partial class VouchersController(
             lines = await db.Set<AccountingVoucherLine>().Where(l => l.VoucherId == v.Id).OrderBy(l => l.LineNo).ToListAsync(ct);
         if (lines.Count == 0)
             return "No lines to post.";
+        // A draft saved before the cash line took the lines' description.
+        if (CashBankTypes.Contains(v.VoucherType) && lines.FirstOrDefault(l => l.LineNo == 0) is { } cash && cash.Description == CashLineText(v.VoucherType))
+            cash.Description = CashLineText(v.VoucherType, lines);
         await ledger.PostAsync(v.VoucherType, v.Id, v.VoucherNumber, $"{Labels[v.VoucherType]} {v.VoucherNumber}",
             lines.Select(l => new JournalLineInput(l.AccountId, l.Debit ?? 0, l.Credit ?? 0, l.Description, l.LabelId, l.StageId)).ToList(),
             v.VoucherDate, userId, ct);

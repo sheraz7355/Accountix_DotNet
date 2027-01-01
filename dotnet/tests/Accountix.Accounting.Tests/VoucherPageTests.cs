@@ -73,6 +73,7 @@ public class VoucherPageTests
     /// Golden (Golden/CpvSaveApprove.json, capture/voucher_save_approve.py): the same CPV form, posted
     /// to Python's route, wrote this voucher and this journal — lines, sides, amounts, descriptions,
     /// dates — with accounts as codes and the number's digits as '#'.
+    /// One difference on purpose: the cash line says what the voucher is for ("Rent April"), not "Cash Payment Voucher - Payment".
     /// </summary>
     [ReferenceFact]
     public async Task Save_and_approve_posts_what_the_python_form_posts()
@@ -92,6 +93,53 @@ public class VoucherPageTests
             await c.PostFormAsync($"/accounting/vouchers/{id}/unapprove", [], $"/accounting/vouchers/{id}");
             await c.PostFormAsync($"/accounting/vouchers/{id}/delete", [], $"/accounting/vouchers/{id}");
         }
+    }
+
+    [ReferenceFact]
+    public async Task The_cash_or_bank_line_has_the_description_of_the_other_lines()
+    {
+        foreach (string type in new[] { "CPV", "CRV", "BPV", "BRV" })
+            await CashLineAsync(type);
+    }
+
+    private static async Task CashLineAsync(string type)
+    {
+        var (cash, expense, revenue) = await AccountsAsync();
+        bool receipt = type is "CRV" or "BRV";
+        await using var host = await ModuleHost.StartAsync(typeof(AccountingModule).Assembly);
+        var c = host.ClientFor(OwnerB, CompanyB);
+        async Task CheckAsync(string expected, params string[] said)
+        {
+            List<KeyValuePair<string, string>> form =
+            [
+                new("action", "approve"), new("voucher_type", type), new("voucher_date", "2026-04-10T09:30"),
+                new("cash_bank_account_id", cash.ToString()), new("label_id", ""), new("notes", ""),
+            ];
+            foreach (string text in said)
+                form.AddRange([new("account_id[]", (receipt ? revenue : expense).ToString()), new("description[]", text),
+                               new("debit[]", receipt ? "" : "10"), new("credit[]", receipt ? "10" : ""), new("label_id[]", "")]);
+            var r = await c.PostFormAsync("/accounting/vouchers", form, $"/accounting/vouchers?type={type}");
+            int id = int.Parse(r.Headers.Location!.OriginalString.Split('/').Last());
+            try
+            {
+                Assert.Equal(expected, (await VoucherAsync(id)).AccountingVoucherLines.Single(l => l.LineNo == 0).Description);
+                var company = new CompanyContext();
+                company.Set(CompanyB);
+                await using var db = Reference.NewDb(company);
+                var posted = await db.Set<JournalLine>().Where(l => l.JournalEntry.VoucherType == type && l.JournalEntry.VoucherId == id && l.JournalEntry.IsPosted == true).ToListAsync();
+                Assert.Equal(expected, posted.Single(l => l.AccountId == cash).Description);
+            }
+            finally
+            {
+                await c.PostFormAsync($"/accounting/vouchers/{id}/unapprove", [], $"/accounting/vouchers/{id}");
+                await c.PostFormAsync($"/accounting/vouchers/{id}/delete", [], $"/accounting/vouchers/{id}");
+            }
+        }
+        await CheckAsync("Paper for the office", "Paper for the office");
+        await CheckAsync("Paper; Pens", "Paper", "Pens", " Paper ");
+        await CheckAsync(Controllers.VouchersController.CashLineText(type), "");
+        string longText = new('x', 200);
+        await CheckAsync((longText + "; " + new string('y', 200))[..299] + "…", longText, new string('y', 200));
     }
 
     /// <summary>A voucher and its journal as capture/voucher_save_approve.py writes them.</summary>

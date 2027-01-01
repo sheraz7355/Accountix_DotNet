@@ -1,4 +1,8 @@
 /* The project cost report: choices, the stages as a funnel, and the table behind them. */
+.pc-f :is(input,select),.pc-ledbox input:not([type=checkbox]){border:1px solid var(--v2-line-2);border-radius:8px;padding:8px 12px;font:inherit;font-size:13px;background:var(--v2-surface);color:var(--v2-ink)}
+.pc-f :is(input,select):focus,.pc-ledbox input:not([type=checkbox]):focus{outline:2px solid var(--v2-ink);outline-offset:2px}
+.pc-filter input[type=checkbox]{accent-color:var(--v2-accent)}.pc-table .num{text-align:right;font-variant-numeric:tabular-nums}.pc-table .t-faint{color:var(--v2-faint)}
+.pc-printhead .report-company{font-size:12px;font-weight:500;color:var(--v2-body)}.pc-printhead .report-title-lg{margin:2px 0;font-size:21px;font-weight:600;letter-spacing:-.02em;color:var(--v2-ink)}.pc-printhead .report-period{font-size:13px;color:var(--v2-body)}
 .pc-filter,.pc-card{background:var(--v2-surface);border:1px solid var(--v2-line);border-radius:6px;padding:18px 20px;margin:0 0 16px;min-width:0}
 .pc-line{display:flex;align-items:flex-start;gap:12px 16px;flex-wrap:wrap;margin:0;padding:0;border:0;min-width:0}
 .pc-line+.pc-line{margin-top:14px;padding-top:14px;border-top:1px solid var(--v2-line)}

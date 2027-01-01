@@ -1,6 +1,9 @@
+using System.Globalization;
+using Accountix.Executive.Services;
 using Accountix.Finance.Services;
+using ConsistentSnapshot = Accountix.Executive.Services.ConsistentSnapshotAttribute;
 
-namespace Accountix.Finance.Controllers;
+namespace Accountix.Executive.Controllers;
 
 /// <summary>A row of the cost table: a project, a ledger under it, or a ledger across the projects.</summary>
 public sealed record CostRow(string Kind, int? Project, int? Ledger, string Code, string Name, IReadOnlyList<decimal> Cells, decimal Total);
@@ -60,12 +63,23 @@ public sealed class CostEntriesPage
     public bool More { get; init; }
 }
 
-public sealed partial class ReportsController
+/// <summary>Project costing by stage (/executive/project-costing), and the entries behind each figure.</summary>
+[Area("Executive")]
+[Module(Modules.Executive)]
+[Route("executive/project-costing")]
+public sealed class ProjectCostingController(AccountixDbContext db, ProjectCosting costing, IReportExport export, CompanyClock clock) : Controller
 {
+    private const string Resource = "executive_reports";
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private static ReportColumn Text(string name) => new(name);
+    private static ReportColumn Money(string name) => new(name, ReportColumnKind.Money);
+    private string? Format => Request.Query["format"].FirstOrDefault();
+    private IActionResult Send(ExportFile file) => File(file.Content, file.ContentType, file.FileName);
+
     private const int EntriesOnScreen = 1000;
 
     /// <summary>What the page was asked for. A list not given is "all" (ledgers: the cost ledgers); one given empty is none.</summary>
-    private async Task<ProjectCostingPage> CostingChoicesAsync(ProjectCosting costing, CancellationToken ct)
+    private async Task<ProjectCostingPage> ChoicesAsync(CancellationToken ct)
     {
         var projects = await db.Set<ProjectLabel>().AsNoTracking().OrderBy(l => l.Name).ToListAsync(ct);
         var stages = await ProjectStages.AllAsync(db, ct);
@@ -105,20 +119,20 @@ public sealed partial class ReportsController
     }
 
     /// <summary>Project cost: every project's cost by stage and ledger, for the projects, stages and ledgers chosen.</summary>
-    [HttpGet("project-costing")]
-    [Right(Section, Rights.View)]
+    [HttpGet("")]
+    [Right(Resource, Rights.View)]
     [ConsistentSnapshot]
-    public async Task<IActionResult> ProjectCostingReport([FromServices] ProjectCosting costing, CancellationToken ct)
+    public async Task<IActionResult> Report(CancellationToken ct)
     {
-        var page = await CostingChoicesAsync(costing, ct);
+        var page = await ChoicesAsync(ct);
         if (page.Problem is null)
-            page = await CostingFiguresAsync(costing, page, ct);
+            page = await FiguresAsync(page, ct);
         if (Format is "excel" or "pdf" or "csv" && page.Problem is null)
-            return Send(await ProjectCostingExportAsync(Format!, page, ct));
-        return View("ProjectCosting", page);
+            return Send(await ExportAsync(Format!, page, ct));
+        return View("Report", page);
     }
 
-    private async Task<ProjectCostingPage> CostingFiguresAsync(ProjectCosting costing, ProjectCostingPage page, CancellationToken ct)
+    private async Task<ProjectCostingPage> FiguresAsync(ProjectCostingPage page, CancellationToken ct)
     {
         var f = page.Filter;
         var cost = page.Ledgers.Where(l => l.Cost).Select(l => l.Id).ToList();
@@ -171,7 +185,7 @@ public sealed partial class ReportsController
         };
     }
 
-    private static List<(string, string)> CostingFilters(ProjectCostingPage p) =>
+    private static List<(string, string)> Filters(ProjectCostingPage p) =>
     [
         ("Projects", p.Filter.Projects.Count == p.Projects.Count ? "All" : string.Join(", ", p.Projects.Where(x => p.Filter.Projects.Contains(x.Id)).Select(x => x.Name))),
         ("Stages", p.Filter.Stages.Count == p.Stages.Count + 1 ? "All"
@@ -181,10 +195,10 @@ public sealed partial class ReportsController
             : $"{p.Filter.Ledgers.Count} chosen"),
     ];
 
-    private string? CostingFilePeriod(ProjectCostingPage p) =>
+    private string? FilePeriodOf(ProjectCostingPage p) =>
         ReportPeriod.FilePeriod(p.Filter.From, p.Filter.To) ?? ReportPeriod.FilePeriod(asOf: p.Filter.To ?? clock.Today);
 
-    private async Task<ExportFile> ProjectCostingExportAsync(string fmt, ProjectCostingPage p, CancellationToken ct)
+    private async Task<ExportFile> ExportAsync(string fmt, ProjectCostingPage p, CancellationToken ct)
     {
         bool codes = p.Show != "projects";
         var headers = new List<ReportColumn>();
@@ -198,18 +212,18 @@ public sealed partial class ReportsController
         rows.Add(new ReportRow(Cells("", "Total cost", p.Columns.Select(c => c.Amount), p.Total), "grand"));
         return await export.ExportTableAsync(fmt, new ReportTable
         {
-            Title = "Project Costing by Stage", Columns = headers, Rows = rows, Period = p.PeriodText, Filters = CostingFilters(p),
-            MonoColumn = codes ? 0 : null, Landscape = true, FilePeriod = CostingFilePeriod(p),
+            Title = "Project Costing by Stage", Columns = headers, Rows = rows, Period = p.PeriodText, Filters = Filters(p),
+            MonoColumn = codes ? 0 : null, Landscape = true, FilePeriod = FilePeriodOf(p),
         }, ct);
     }
 
     /// <summary>The vouchers behind a figure of the project cost report: the same choices, narrowed to it.</summary>
-    [HttpGet("project-costing/entries")]
-    [Right(Section, Rights.View)]
+    [HttpGet("entries")]
+    [Right(Resource, Rights.View)]
     [ConsistentSnapshot]
-    public async Task<IActionResult> ProjectCostingEntries([FromServices] ProjectCosting costing, CancellationToken ct)
+    public async Task<IActionResult> Entries(CancellationToken ct)
     {
-        var page = await CostingChoicesAsync(costing, ct);
+        var page = await ChoicesAsync(ct);
         var cost = page.Ledgers.Where(l => l.Cost).Select(l => l.Id).ToList();
         bool exporting = Format is "excel" or "pdf" or "csv";
         var entries = page.Problem is null ? await costing.EntriesAsync(page.Filter, cost, exporting ? null : EntriesOnScreen + 1, ct) : [];
@@ -222,12 +236,12 @@ public sealed partial class ReportsController
             rows.Add(new ReportRow(["", "", "", "", "", "Total", entries.Sum(e => e.Amount)], "grand"));
             return Send(await export.ExportTableAsync(Format!, new ReportTable
             {
-                Title = "Project Cost Entries", Period = page.PeriodText, Filters = CostingFilters(page), Landscape = true,
+                Title = "Project Cost Entries", Period = page.PeriodText, Filters = Filters(page), Landscape = true,
                 Columns = [new("Date", ReportColumnKind.Date), Text("Voucher"), Text("Project"), Text("Stage"), Text("Ledger"), Text("Description"), Money("Amount")],
-                Rows = rows, FilePeriod = CostingFilePeriod(page),
+                Rows = rows, FilePeriod = FilePeriodOf(page),
             }, ct));
         }
-        return View("ProjectCostEntries", new CostEntriesPage
+        return View("Entries", new CostEntriesPage
         {
             Report = page, Entries = entries.Take(EntriesOnScreen).ToList(), More = entries.Count > EntriesOnScreen,
         });

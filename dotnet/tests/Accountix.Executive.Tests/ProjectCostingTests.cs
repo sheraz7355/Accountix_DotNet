@@ -5,7 +5,7 @@ using Accountix.Core.Shared;
 using Accountix.TestSupport;
 using Microsoft.EntityFrameworkCore;
 
-namespace Accountix.Finance.Tests;
+namespace Accountix.Executive.Tests;
 
 /// <summary>Project costing by stage: the totals, each filter, the moved-cost rule, the files and the entries behind a figure.</summary>
 public class ProjectCostingTests
@@ -59,7 +59,7 @@ public class ProjectCostingTests
     /// <summary>The CSV's rows by their name, figures as numbers.</summary>
     private static async Task<(string[] Head, Dictionary<string, decimal[]> Rows)> CsvAsync(PageClient c, string query)
     {
-        var r = await c.GetAsync("/finance/project-costing?format=csv" + query);
+        var r = await c.GetAsync("/executive/project-costing?format=csv" + query);
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         var lines = (await r.Content.ReadAsStringAsync()).TrimStart('\uFEFF').Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r').Split(',')).ToList();
         int name = lines[0][0] == "Code" ? 1 : 0;   // projects alone have no code column
@@ -70,7 +70,7 @@ public class ProjectCostingTests
     public async Task Costs_add_up_by_project_and_stage_and_follow_every_filter()
     {
         var s = await SeedAsync();
-        await using var host = await ModuleHost.StartAsync(typeof(FinanceModule).Assembly);
+        await using var host = await ModuleHost.StartAsync(typeof(ExecutiveModule).Assembly, typeof(Accountix.Finance.FinanceModule).Assembly);
         var c = host.ClientFor(World.OwnerB, s.Company);
 
         var (head, rows) = await CsvAsync(c, "&show=projects");
@@ -96,26 +96,30 @@ public class ProjectCostingTests
     public async Task Page_files_and_entries_open_and_a_member_without_the_right_is_refused()
     {
         var s = await SeedAsync();
-        await StatementSeed.EnsureAsync();
-        await using var host = await ModuleHost.StartAsync(typeof(FinanceModule).Assembly);
+        await using var host = await ModuleHost.StartAsync(typeof(ExecutiveModule).Assembly, typeof(Accountix.Finance.FinanceModule).Assembly);
         var c = host.ClientFor(World.OwnerB, s.Company);
-        string html = await (await c.GetAsync("/finance/project-costing")).Content.ReadAsStringAsync();
+        string html = await (await c.GetAsync("/executive/project-costing")).Content.ReadAsStringAsync();
         Assert.Contains("PC Grey", html);
-        Assert.Contains("href=\"/finance/project-costing\"", html);
-        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/finance/project-costing?projects=")).StatusCode);
+        Assert.Contains("href=\"/executive/project-costing\"", html);
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/executive/project-costing?projects=")).StatusCode);
         foreach (string f in new[] { "excel", "pdf", "csv" })
         {
-            Assert.Equal(HttpStatusCode.OK, (await c.GetAsync($"/finance/project-costing?format={f}")).StatusCode);
-            Assert.Equal(HttpStatusCode.OK, (await c.GetAsync($"/finance/project-costing/entries?format={f}")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await c.GetAsync($"/executive/project-costing?format={f}")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await c.GetAsync($"/executive/project-costing/entries?format={f}")).StatusCode);
         }
-        string entries = await (await c.GetAsync($"/finance/project-costing/entries?projects={s.One}&stages={s.Grey}")).Content.ReadAsStringAsync();
+        string entries = await (await c.GetAsync($"/executive/project-costing/entries?projects={s.One}&stages={s.Grey}")).Content.ReadAsStringAsync();
         Assert.Contains("Grey rent", entries);
         Assert.DoesNotContain("Finish wages", entries);
         Assert.DoesNotContain("Unstaged rent", entries);
-        (await host.MeasureAsync(c, "/finance/project-costing", runs: 1)).Within(5000, 40);
+        (await host.MeasureAsync(c, "/executive/project-costing", runs: 1)).Within(5000, 40);
 
-        var other = host.ClientFor(StatementSeed.NoViewUser, StatementSeed.Company);
-        foreach (string url in new[] { "/finance/project-costing", "/finance/project-costing/entries" })
+        // It has left Finance: no page there and no link in its menu.
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/finance/project-costing")).StatusCode);
+        Assert.DoesNotContain("project-costing", await (await c.GetAsync("/finance/")).Content.ReadAsStringAsync());
+
+        // owner_a is an employee of company B without the executive module.
+        var other = host.ClientFor(Exec.OwnerA, Exec.CompanyB);
+        foreach (string url in new[] { "/executive/project-costing", "/executive/project-costing/entries" })
             Assert.NotEqual(HttpStatusCode.OK, (await other.GetAsync(url)).StatusCode);
     }
 }
