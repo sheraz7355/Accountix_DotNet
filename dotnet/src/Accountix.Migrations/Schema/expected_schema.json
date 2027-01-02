@@ -51,6 +51,17 @@
       "increment": 1,
       "max": 2147483647,
       "min": 1,
+      "name": "ai_connections_id_seq",
+      "owned_by": "ai_connections.id",
+      "start": 1,
+      "type": "integer"
+    },
+    {
+      "cache": 1,
+      "cycle": false,
+      "increment": 1,
+      "max": 2147483647,
+      "min": 1,
       "name": "announcements_id_seq",
       "owned_by": "announcements.id",
       "start": 1,
@@ -2108,6 +2119,151 @@
         {
           "definition": "CREATE INDEX ix_additional_charges_doc ON public.additional_charges USING btree (company_id, doc_type, doc_id)",
           "name": "ix_additional_charges_doc"
+        }
+      ]
+    },
+    "ai_connections": {
+      "columns": [
+        {
+          "collation": null,
+          "default": "nextval(\u0027ai_connections_id_seq\u0027::regclass)",
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "position": 1,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "company_id",
+          "not_null": true,
+          "position": 2,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "user_id",
+          "not_null": true,
+          "position": 3,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "name",
+          "not_null": true,
+          "position": 4,
+          "type": "character varying(60)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "key_hash",
+          "not_null": true,
+          "position": 5,
+          "type": "character varying(64)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "password_mark",
+          "not_null": true,
+          "position": 6,
+          "type": "character varying(128)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "level",
+          "not_null": true,
+          "position": 7,
+          "type": "character varying(10)"
+        },
+        {
+          "collation": null,
+          "default": "false",
+          "generated": null,
+          "identity": null,
+          "name": "paused",
+          "not_null": true,
+          "position": 8,
+          "type": "boolean"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "created_at",
+          "not_null": true,
+          "position": 9,
+          "type": "timestamp without time zone"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "last_used_at",
+          "not_null": false,
+          "position": 10,
+          "type": "timestamp without time zone"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "expires_at",
+          "not_null": false,
+          "position": 11,
+          "type": "timestamp without time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "definition": "FOREIGN KEY (company_id) REFERENCES companies(id)",
+          "name": "ai_connections_company_id_fkey",
+          "type": "f"
+        },
+        {
+          "definition": "PRIMARY KEY (id)",
+          "name": "ai_connections_pkey",
+          "type": "p"
+        },
+        {
+          "definition": "FOREIGN KEY (user_id) REFERENCES users(id)",
+          "name": "ai_connections_user_id_fkey",
+          "type": "f"
+        }
+      ],
+      "indexes": [
+        {
+          "definition": "CREATE UNIQUE INDEX ai_connections_pkey ON public.ai_connections USING btree (id)",
+          "name": "ai_connections_pkey"
+        },
+        {
+          "definition": "CREATE INDEX ix_ai_connections_company ON public.ai_connections USING btree (company_id)",
+          "name": "ix_ai_connections_company"
+        },
+        {
+          "definition": "CREATE UNIQUE INDEX uq_ai_connections_key ON public.ai_connections USING btree (key_hash)",
+          "name": "uq_ai_connections_key"
         }
       ]
     },

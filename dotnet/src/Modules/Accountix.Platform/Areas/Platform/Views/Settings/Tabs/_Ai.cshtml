@@ -1,0 +1,84 @@
+@model SettingsController.SettingsPage
+@{
+  var t = (SettingsController.AiTab)Model.TabModel!;
+  string Day(DateTime? d, string none) => d is DateTime x ? x.ToString("d MMM yyyy") : none;
+  string May(string l) => l switch { "read" => "Look only", "write" => "Look, enter and edit", _ => "Everything, also delete" };
+}
+@if (t.Key is not null) {
+<div class="card form-sheet" id="aiMade">
+  <section class="fs fs-wide">
+    <header><div><h3>Your MCP link is ready</h3><p>Copy it and paste it into your AI, where it asks for an MCP server. It is shown only once. Whoever has it can work in this company as you, so keep it private.</p></div></header>
+    <div class="fg ai-copy">
+      <div class="fgroup"><label class="lbl" for="aiLink">MCP link for @t.NewName</label>
+        <div class="ai-row"><input class="inp" id="aiLink" readonly value="@(t.Address)/k/@t.Key"><button type="button" class="btn" data-copy="aiLink">Copy</button></div></div>
+    </div>
+  </section>
+</div>
+}
+<div class="card form-sheet">
+  <form method="POST" asp-antiforgery="true" action="/settings/ai">
+    <section class="fs">
+      <header><div><h3>Generate an MCP link</h3><p>Paste it into any AI that supports MCP. The AI can then work in this company as you: find records, make entries and read reports.</p></div></header>
+      <div>
+      <div class="ai-two">
+        <div class="fgroup"><label class="lbl" for="aiName">Name</label>
+          <input class="inp" id="aiName" name="name" maxlength="60" required value="My AI"></div>
+        <div class="fgroup"><label class="lbl" for="aiDays">Works for</label>
+          <select class="sel" id="aiDays" name="days"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="365">1 year</option><option value="0">Until I disconnect it</option></select></div>
+      </div>
+      <div class="radio-row">
+        <label class="radio-card"><input type="radio" name="level" value="read" checked><span><b>Look only</b><small>Opens pages and reports. Changes nothing.</small></span></label>
+        <label class="radio-card"><input type="radio" name="level" value="write"><span><b>Look, enter and edit</b><small>Also makes, changes, approves and pays. Cannot delete or unapprove.</small></span></label>
+        <label class="radio-card"><input type="radio" name="level" value="all"><span><b>Everything</b><small>Also deletes, cancels and unapproves.</small></span></label>
+      </div>
+      <p class="help ai-never">No AI can reach passwords, members, rights or this page. The audit log names the AI for every change.</p>
+      </div>
+    </section>
+    <div class="set-actions"><button type="submit" class="btn btn-p">Generate MCP link</button></div>
+  </form>
+</div>
+@if (!t.Online) {
+<p class="help ai-note">This app is open at a local address, so the link works only for an AI on this computer. For any other AI, open the app at its public https address and generate the link there.</p>
+}
+<div class="card form-sheet">
+  <section class="fs fs-wide">
+    <header><div><h3>Connected</h3><p>A connection also stops when its person leaves the company, is no longer an admin, or changes their password.</p></div></header>
+    @if (t.Rows.Count == 0) { <p class="set-empty">No AI is connected.</p> } else {
+    <div class="tbl-scroll">
+      <table class="stbl" id="aiList">
+        <thead><tr><th>Name</th><th>Works as</th><th>May</th><th>Last used</th><th>Ends</th><th>State</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var r in t.Rows) {
+          <tr>
+            <td><b>@r.Link.Name</b></td><td>@r.Person</td><td>@May(r.Link.Level)</td><td>@Day(r.Link.LastUsedAt, "Never")</td><td>@Day(r.Link.ExpiresAt, "No end")</td>
+            <td><span class="pill @(r.Status == "Working" ? "pill-on" : "pill-off")">@r.Status</span></td>
+            <td><div class="lbl-acts">
+              @if (!r.Link.Paused) { <form method="POST" asp-antiforgery="true" action="/settings/ai/@r.Link.Id/pause"><button class="btn btn-sm">Pause</button></form> }
+              else if (r.Link.UserId == t.MeId) { <form method="POST" asp-antiforgery="true" action="/settings/ai/@r.Link.Id/resume"><button class="btn btn-sm">Resume</button></form> }
+              <form method="POST" asp-antiforgery="true" action="/settings/ai/@r.Link.Id/disconnect"><button class="btn btn-sm btn-danger">Disconnect</button></form>
+            </div></td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    }
+  </section>
+</div>
+<style>
+  .ai-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; }
+  .form-sheet .radio-row { margin-top: 16px; grid-template-columns: minmax(0, 1fr); } .ai-never { margin: 12px 0 0; }
+  .ai-copy { grid-template-columns: minmax(0, 1fr); }
+  .ai-row { display: flex; gap: 8px; } .ai-row .inp { flex: 1; min-width: 0; }
+  .ai-note { margin: 0 0 16px; }
+</style>
+<script>
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var i = document.getElementById(b.dataset.copy), done = function () { b.textContent = 'Copied'; };
+      i.select();
+      if (navigator.clipboard) navigator.clipboard.writeText(i.value).then(done, function () { if (document.execCommand('copy')) done(); });
+      else if (document.execCommand('copy')) done();
+    });
+  });
+</script>

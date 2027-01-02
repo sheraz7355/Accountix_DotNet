@@ -82,7 +82,11 @@ public static class AccountixApp
             o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
             o.HeaderName = "X-CSRF-Token";
         });
-        var mvc = s.AddControllersWithViews(o => o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+        var mvc = s.AddControllersWithViews(o =>
+        {
+            o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+            o.Filters.Add(new Ai.AiGate());
+        });
         mvc.AddApplicationPart(typeof(AccountixApp).Assembly);
         foreach (var a in moduleAssemblies)
             mvc.AddApplicationPart(a);
@@ -98,6 +102,7 @@ public static class AccountixApp
     public static void ConfigurePipeline(WebApplication app)
     {
         app.UseForwardedHeaders();
+        app.Use(Ai.AiServer.HideKey);     // before the request log
         // Deployed hosts only (ProductionSetup.AddProduction): request log, HSTS, compression.
         ProductionSetup.UseEdge(app);
         app.UseMiddleware<SecurityHeadersMiddleware>();
@@ -124,6 +129,7 @@ public static class AccountixApp
                 OnPrepareResponse = ProductionSetup.StaticCacheHeaders,
             });
         app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = ProductionSetup.StaticCacheHeaders });
+        app.UseMiddleware<Ai.AiServer>();   // /mcp: an AI's requests go through everything below, as its person
         app.UseRouting();
         app.UseAuthentication();
         app.UseMiddleware<CompanyContextMiddleware>();

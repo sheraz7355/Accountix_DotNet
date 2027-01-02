@@ -24,6 +24,7 @@ companies, users and access, and the recommended design.
 - `docs/SPEED_AND_CONCURRENCY.md`: speed budgets and many-users rules every module follows.
 - `docs/PORTING_GUIDE.md`, `docs/modules/*.md`: how modules were ported; per-module routes, tests, speed tables.
 - `docs/DEPLOY.md`, `docs/CUTOVER.md`, `deploy/`: Azure App Service set-up and the module-by-module switch from Python.
+- `docs/AI_CONNECTIONS.md`: letting an AI work in the app (MCP), from Settings, Connect AI.
 - `docs/ACCESS_REVIEW.md`: the companies / users / access review and its fixes.
 
 ## Layout

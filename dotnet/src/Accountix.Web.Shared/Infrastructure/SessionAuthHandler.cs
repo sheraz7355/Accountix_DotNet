@@ -32,6 +32,12 @@ public sealed class SessionAuthHandler(
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
+        // A request an AI made through /mcp: its key was checked there, and there is no cookie.
+        if (Ai.AiCaller.Of(Context) is { } ai)
+        {
+            Context.Items[SessionCompanyKey] = ai.CompanyId;
+            return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(Person(ai.UserId, ai.UserName)), SchemeName));
+        }
         var session = cookie.Read(Context);
         if (session is null || SessionCookie.UserOf(session) is not var (userId, mark))
             return AuthenticateResult.NoResult();
@@ -48,13 +54,12 @@ public sealed class SessionAuthHandler(
             return AuthenticateResult.NoResult();
 
         Context.Items[SessionCompanyKey] = SessionCookie.CompanyOf(session);
-        var identity = new ClaimsIdentity(
-        [
-            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new Claim(ClaimTypes.Name, string.IsNullOrWhiteSpace(user.FullName) ? user.Email : user.FullName),
-        ], SchemeName);
+        var identity = Person(user.Id, string.IsNullOrWhiteSpace(user.FullName) ? user.Email : user.FullName);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
     }
+
+    internal static ClaimsIdentity Person(int id, string name) =>
+        new([new Claim(ClaimTypes.NameIdentifier, id.ToString()), new Claim(ClaimTypes.Name, name)], SchemeName);
 
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {

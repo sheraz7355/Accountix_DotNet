@@ -82,6 +82,7 @@ public sealed class SettingsModule : IAccountixModule
                 Tab("Rights & Access", "rights", "&#128273;", Admin),
                 Tab("Members & Roles", "members", "&#128101;", Admin),
                 Tab("Audit Log", "audit", "&#128220;", Admin),
+                Tab("Connect AI (MCP)", "ai", "&#129302;", Admin),
             ]),
         ],
     };

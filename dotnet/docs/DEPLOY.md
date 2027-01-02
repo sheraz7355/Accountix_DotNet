@@ -334,7 +334,7 @@ there is no "deploy Python first" step any more.
   - **0017** key ring table and **0018** indexes: `Sql/*.sql`.
   - **0019** FBR Digital Invoicing (`docs/modules/fbr.md`): new tables and columns; invoices the old FBR screen reported stay locked. .NET only, so `alembic_version` stays at 0018.
   - **0020** HS codes with their FBR units, seeded from the products' codes. **0021** the date an invoice was sent to FBR with.
-  - **0022** project stages. **0023** the company logo picture (`company_logos`).
+  - **0022** project stages. **0023** the company logo picture (`company_logos`). **0024** AI connections (`ai_connections`).
   - New changes are appended here as 0019, 0020… Each must be additive and harmless when re-run.
     To add one: write `Sql/0019_<what>.sql` (guarded: `IF NOT EXISTS`, `to_regclass`, only rows
     still in the old shape), add `new SqlMigration("0019_<what>", "…")` at the end of `Forward`,

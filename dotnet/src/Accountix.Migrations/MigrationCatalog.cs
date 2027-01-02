@@ -60,6 +60,7 @@ public static class MigrationCatalog
         new SqlMigration("0021_fbr_upload_date", "The date an invoice was sent to FBR with"),
         new SqlMigration("0022_project_stages", "Project stages, and the stage of every labelled voucher, invoice and journal line"),
         new SqlMigration("0023_company_logo", "The company's logo picture"),
+        new SqlMigration("0024_ai_connections", "The AI programs let into a company"),
     ];
 
     /// <summary>The text of an embedded file (Sql/x.sql → "Sql.x.sql").</summary>

@@ -213,6 +213,35 @@ public sealed class FindAndBillTests(FullApp app) : IClassFixture<FullApp>
             "e => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e === t || e.contains(t); }"));
     }
 
+    [E2EFact("Platform")]
+    public async Task An_AI_is_connected_in_settings_and_disconnected_again()
+    {
+        await using var s = await AdminAsync(Viewport.Phone375);
+        var p = s.Page;
+        try
+        {
+            await s.GoAsync("/settings/?tab=ai");
+            await p.FillAsync("#aiName", "Browser test");
+            await p.Locator("input[name=level][value=write]").CheckAsync();
+            await p.Locator("form[action='/settings/ai'] button[type=submit]").ClickAsync();
+            await Expect(p.Locator("#aiMade")).ToBeVisibleAsync();
+            string link = await p.InputValueAsync("#aiLink");
+            Assert.Contains("/mcp/k/axai_", link);
+            var r = await p.APIRequest.PostAsync(link, new() { DataObject = new { jsonrpc = "2.0", id = 1, method = "tools/list" } });
+            Assert.True(r.Ok && (await r.TextAsync()).Contains("submit"));
+            await s.GoAsync("/settings/?tab=ai");
+            Assert.Equal(0, await p.Locator("#aiMade").CountAsync());
+            await p.Locator("#aiList tr", new() { HasText = "Browser test" }).Locator("button", new() { HasText = "Disconnect" }).ClickAsync();
+            await p.WaitForLoadStateAsync(LoadState.Load);
+            Assert.Equal(401, (await p.APIRequest.PostAsync(link, new() { DataObject = new { jsonrpc = "2.0", id = 1, method = "ping" } })).Status);
+        }
+        finally
+        {
+            await using var db = Db.For(E2EEnv.DefaultCompany);
+            await db.Set<AiConnection>().Where(a => a.Name == "Browser test").ExecuteDeleteAsync();
+        }
+    }
+
     [E2EFact("Platform", "Invoicing")]
     public async Task A_logo_chosen_in_settings_heads_the_printed_document()
     {

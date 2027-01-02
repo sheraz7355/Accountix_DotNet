@@ -26,7 +26,7 @@ public class EveryModuleAtOnceTests
         Pr = "/inventory/purchase-return/save", So = "/inventory/sales/save", Po = "/inventory/purchases/save",
         Voucher = "/accounting/vouchers", Issue = "/inventory/vouchers/consumption", Scrap = "/inventory/vouchers/scrap";
 
-    private sealed record Office(int Company, int Admin, int Customer, int Supplier, int A, int B, int Cash, int Expense, int Label);
+    internal sealed record Office(int Company, int Admin, int Customer, int Supplier, int A, int B, int Cash, int Expense, int Label);
 
     private static AccountixDbContext Db(int? company)
     {
@@ -35,7 +35,7 @@ public class EveryModuleAtOnceTests
         return Reference.NewDb(c);
     }
 
-    private static async Task<Office> OfficeAsync()
+    internal static async Task<Office> OfficeAsync()
     {
         string tag = Guid.NewGuid().ToString("N")[..8];
         var now = DateTime.UtcNow;

@@ -63,7 +63,7 @@ public static class Icons
         ("tab=account", "user"), ("tab=invites", "bell"), ("tab=company", "building"), ("tab=periods", "calendar"),
         ("tab=reports", "trend-up"), ("tab=cash_flow", "cash"), ("tab=labels", "tag"), ("tab=inventory", "package"),
         ("tab=purchase", "truck"), ("tab=sales", "tag"), ("tab=invoicing", "cog"), ("tab=rights", "key"),
-        ("tab=members", "users"), ("tab=audit", "clock"),
+        ("tab=members", "users"), ("tab=audit", "clock"), ("tab=ai", "hub"),
         ("/registers", "book"), ("/bank-reconciliation", "bank"), ("/coa", "tree"), ("/accounting/vouchers/list", "layers"),
         ("/finance/ledger", "book"), ("/trial-balance", "scale"), ("/profit-loss", "trend-up"), ("/label-pl", "tag"), ("/project-costing", "funnel"),
         ("/balance-sheet", "scale"), ("/socie", "layers"), ("/twcf", "calendar"), ("/cash-flow", "cash"),

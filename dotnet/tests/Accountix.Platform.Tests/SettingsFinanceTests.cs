@@ -29,7 +29,7 @@ public class SettingsFinanceTests
         return await db.AuditLogs.MaxAsync(a => (int?)a.Id) ?? 0;
     }
 
-    public static readonly string[] Tabs = ["account", "company", "periods", "reports", "cash_flow", "labels", "inventory", "invites"];
+    public static readonly string[] Tabs = ["account", "company", "periods", "reports", "cash_flow", "labels", "inventory", "invites", "ai"];
 
     [ReferenceFact]
     public async Task Every_tab_renders_for_an_admin_within_the_query_budget()

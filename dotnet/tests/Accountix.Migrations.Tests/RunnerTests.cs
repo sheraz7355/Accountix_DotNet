@@ -81,7 +81,7 @@ public class RunnerTests
         var report = await db.Migrator().MigrateAsync();
         Assert.Equal(1L, await db.ScalarAsync("SELECT count(*) FROM hs_codes WHERE code = '8541.4000' AND uom IS NULL"));
         Assert.Equal("Alembic 0018_report_indexes", report.StartedFrom);
-        Assert.Equal(["0019_fbr_digital_invoicing", "0020_hs_codes", "0021_fbr_upload_date", "0022_project_stages", "0023_company_logo"], report.Applied);
+        Assert.Equal(["0019_fbr_digital_invoicing", "0020_hs_codes", "0021_fbr_upload_date", "0022_project_stages", "0023_company_logo", "0024_ai_connections"], report.Applied);
         Assert.Equal("uploaded OLD-1 2026-01-05", await db.ScalarAsync("SELECT string_agg(status || ' ' || fbr_invoice_number || ' ' || fbr_date::date, ',') FROM fbr_documents"));
         Assert.True((await db.Migrator().MigrateAsync()).NothingDone);
     }

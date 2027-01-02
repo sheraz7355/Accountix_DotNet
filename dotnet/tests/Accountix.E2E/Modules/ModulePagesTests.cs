@@ -90,7 +90,7 @@ public sealed class ModulePagesTests(FullApp app) : IClassFixture<FullApp>
             (Admin, "/settings/?tab=labels"), (Admin, "/settings/?tab=inventory"), (Admin, "/settings/?tab=purchase"),
             (Admin, "/settings/?tab=sales"), (Admin, "/settings/?tab=invoicing"), (Admin, "/settings/?tab=templates"),
             (Admin, "/settings/?tab=rights"), (Admin, "/settings/?tab=members"), (Admin, "/settings/?tab=invites"),
-            (Admin, "/settings/?tab=audit"), (Admin, "/settings/members/"), (Admin, "/settings/invitations/"),
+            (Admin, "/settings/?tab=audit"), (Admin, "/settings/?tab=ai"), (Admin, "/settings/members/"), (Admin, "/settings/invitations/"),
             (Admin, "/settings/labels"), (Employee, "/settings/"),
         ],
         ["Executive"] =

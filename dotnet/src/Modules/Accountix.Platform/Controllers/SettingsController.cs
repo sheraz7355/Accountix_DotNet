@@ -41,6 +41,7 @@ public sealed partial class SettingsController(
         ("rights", "Rights & Access", "&#128273;", a => a.IsAdmin),
         ("members", "Members & Roles", "&#128101;", a => a.IsAdmin),
         ("audit", "Audit Log", "&#128220;", a => a.IsAdmin),
+        ("ai", "Connect AI (MCP)", "&#129302;", a => a.IsAdmin),
         ("invites", "Invitations", "&#9993;", _ => true),
     ];
 
@@ -96,6 +97,7 @@ public sealed partial class SettingsController(
             "members" => await MembersTabAsync(ct),
             "invites" => await InvitesTabAsync(ct),
             "audit" => await AuditTabAsync(ct),
+            "ai" => await AiTabAsync(null, ct),
             _ => null,
         };
         return View("Index", new SettingsPage(resolved, sections, model));

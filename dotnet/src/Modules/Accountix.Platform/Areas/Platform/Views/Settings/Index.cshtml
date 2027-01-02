@@ -1,7 +1,7 @@
 @model Accountix.Platform.Controllers.SettingsController.SettingsPage
 @{
     ViewData["Title"] = "Settings - Accountix ERP";
-    ViewData["Heading"] = Model.Tab switch { "account" => "My account", "company" => "Company profile", "periods" => "Financial periods", "reports" => "Report structure", "cash_flow" => "Cash flow", "labels" => "Project labels", "inventory" => "Inventory settings", "purchase" => "Purchase settings", "sales" => "Sales settings", "invoicing" => "Invoice defaults", "templates" => "Invoice designs", "rights" => "Rights & access", "members" => "Members & roles", "invites" => "Invitations", "audit" => "Audit log", _ => "Settings" };
+    ViewData["Heading"] = Model.Tab switch { "account" => "My account", "company" => "Company profile", "periods" => "Financial periods", "reports" => "Report structure", "cash_flow" => "Cash flow", "labels" => "Project labels", "inventory" => "Inventory settings", "purchase" => "Purchase settings", "sales" => "Sales settings", "invoicing" => "Invoice defaults", "templates" => "Invoice designs", "rights" => "Rights & access", "members" => "Members & roles", "invites" => "Invitations", "audit" => "Audit log", "ai" => "Connect AI (MCP)", _ => "Settings" };
     ViewData["Module"] = "settings";
 }
 @section Head {
@@ -57,6 +57,7 @@
     else if (Model.Tab == "members") { <partial name="Tabs/_Members" model="Model" /> }
     else if (Model.Tab == "invites") { <partial name="Tabs/_Invitations" model="Model" /> }
     else if (Model.Tab == "audit") { <partial name="Tabs/_Audit" model="Model" /> }
+    else if (Model.Tab == "ai") { <partial name="Tabs/_Ai" model="Model" /> }
 </div>
 <script>
   // Reflect the checked radio on its card wrapper.
