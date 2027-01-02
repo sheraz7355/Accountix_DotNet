@@ -1,17 +1,25 @@
 @model SettingsController.SettingsPage
 @{ var ci = (CompanyInfo)Model.TabModel!; }
 <div class="card form-sheet">
-  <form method="POST" asp-antiforgery="true" action="/settings/company">
+  <form method="POST" asp-antiforgery="true" action="/settings/company" enctype="multipart/form-data">
     <section class="fs">
       <header><h3>Company Profile</h3><p>Appears on invoice, voucher and financial-report letterheads.</p></header>
       <div class="fg">
-        <div class="fgroup w8">
+        <div class="fgroup w12">
+          <label class="lbl" for="logoFile">Logo</label>
+          <div class="co-logo">
+            <div class="co-logo-pic" id="logoPic">@if (!string.IsNullOrEmpty(ci.LogoUrl)) { <img src="@ci.LogoUrl" alt="Company logo"> } else { <span>No logo yet</span> }</div>
+            <div>
+              <input type="file" id="logoFile" name="logo_file" accept="image/png,image/jpeg" aria-describedby="logoHint">
+              <input type="hidden" name="logo_colour" id="logoColour">
+              <p id="logoHint">PNG or JPG. Printed at the top of every voucher, invoice and order, and in their PDF and Excel copies. Press Save to keep it.</p>
+              @if (!string.IsNullOrEmpty(ci.LogoUrl)) { <label class="co-logo-rm"><input type="checkbox" name="logo_remove" value="1"> Remove the logo</label> }
+            </div>
+          </div>
+        </div>
+        <div class="fgroup w12">
           <label class="lbl">Company Name</label>
           <input type="text" name="company_name" class="inp" value="@J.Or(ci.CompanyName, "")">
-        </div>
-        <div class="fgroup w4">
-          <label class="lbl">Logo URL</label>
-          <input type="text" name="logo_url" class="inp" value="@J.Or(ci.LogoUrl, "")" placeholder="https://...">
         </div>
         <div class="fgroup">
           <label class="lbl">Tax ID / NTN</label>
@@ -111,3 +119,52 @@
     </div>
   </form>
 </div>
+<style>
+.co-logo{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.co-logo>div:last-child{flex:1 1 240px;min-width:0}
+.co-logo-pic{width:200px;height:96px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid var(--v2-line-2);border-radius:10px;background:#fff;color:#6b6b69;font-size:13px;overflow:hidden}
+.co-logo-pic img{max-width:184px;max-height:80px;object-fit:contain}
+.co-logo input[type=file]{max-width:100%;font-size:13.5px}
+.co-logo p{margin:6px 0 0;font-size:12.5px;color:var(--v2-muted)}
+.co-logo-rm{display:inline-flex;gap:8px;align-items:center;margin-top:8px;font-size:13.5px;min-height:32px}
+</style>
+<script>
+// The chosen picture is shown at once, and redrawn as a plain PNG small enough for a document head:
+// a phone photo is several MB, and the PDF cannot read every kind of PNG or JPG.
+// The strongest colour of the picture, dark enough to read on white: the company's name on a voucher wears it.
+function mainColour(d) {
+  var bins = {}, best = null;
+  for (var i = 0; i < d.length; i += 16) {
+    var r = d[i], g = d[i + 1], b = d[i + 2], hi = Math.max(r, g, b), lo = Math.min(r, g, b);
+    if (d[i + 3] < 128 || hi - lo < 40) continue;                     // see-through, white, grey or black
+    var k = (r >> 5) + '.' + (g >> 5) + '.' + (b >> 5), n = bins[k] || (bins[k] = [0, 0, 0, 0]);
+    n[0]++; n[1] += r; n[2] += g; n[3] += b;
+    if (!best || n[0] > best[0]) best = n;
+  }
+  if (!best) return '';
+  var c = [best[1] / best[0], best[2] / best[0], best[3] / best[0]];
+  while (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] > 115) c = c.map(function (x) { return x * 0.92; });
+  return '#' + c.map(function (x) { return Math.round(x).toString(16).padStart(2, '0'); }).join('');
+}
+document.getElementById('logoFile').addEventListener('change', function () {
+  var input = this, file = input.files[0], box = document.getElementById('logoPic');
+  if (!file) return;
+  var img = new Image(), url = URL.createObjectURL(file);
+  img.alt = 'Company logo';
+  img.onload = function () {
+    box.replaceChildren(img);
+    var k = Math.min(1, 900 / img.naturalWidth, 500 / img.naturalHeight);
+    var c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    var g = c.getContext('2d');
+    g.drawImage(img, 0, 0, c.width, c.height);
+    document.getElementById('logoColour').value = mainColour(g.getImageData(0, 0, c.width, c.height).data);
+    c.toBlob(function (b) {
+      if (!b) return;
+      var d = new DataTransfer(); d.items.add(new File([b], 'logo.png', { type: 'image/png' })); input.files = d.files;
+    }, 'image/png');
+  };
+  img.onerror = function () { input.value = ''; box.textContent = 'This file is not a PNG or JPG picture'; URL.revokeObjectURL(url); };
+  img.src = url;
+});
+</script>

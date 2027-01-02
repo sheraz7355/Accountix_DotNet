@@ -44,7 +44,7 @@ public sealed class OrderFormModel
     public string PartyAccountIdText => Exists ? PartyAccountId?.ToString() ?? "" : "";
     public string OrderDateText => Exists && OrderDate is { } d ? d.ToString("yyyy-MM-dd") : "";
     public string ExpectedDateText => Exists && ExpectedDate is { } d ? d.ToString("yyyy-MM-dd") : "";
-    public string NotesText => Exists ? Jinja.Str(Notes) : "";
+    public string NotesText => Exists ? Jinja.Str(OrderText.Note(Notes)) : "";
     public string SalesTaxPctText => Exists ? Jinja.Float(GlobalSalesTaxPct) : "0";
     /// <summary>A column the order model no longer has (discount, further / withholding tax): Jinja prints "" for it.</summary>
     public string DroppedOrZero => Exists ? "" : "0";
@@ -57,7 +57,13 @@ public sealed class OrderFormModel
     public string DiscountGeneralActive => Exists ? "" : "active";
     public string TaxGeneralActive => !Exists || TaxMode == "general" ? "active" : "";
     public string TaxIndividualActive => Exists && TaxMode == "individual" ? "active" : "";
-    public string Text(string? v) => Exists ? Jinja.Str(v) : "";
+    public string Text(string? v) => Exists ? Jinja.Str(OrderText.Note(v)) : "";
+}
+
+public static class OrderText
+{
+    /// <summary>The form used to send 0 for an empty note, and orders printed it: that is no note.</summary>
+    public static string? Note(string? notes) => notes == "0" ? "" : notes;
 }
 
 /// <summary>What an order line shows of its product.</summary>
@@ -65,9 +71,9 @@ public sealed record ProductBrief(int Id, string Name, string Sku, decimal? Weig
 
 /// <summary>One row of the order list.</summary>
 public sealed record OrderListRow(int Id, string Number, string PartyName, DateOnly? OrderDate, DateOnly? ExpectedDate,
-                                  decimal? TotalAmount, string? Status);
+                                  decimal? TotalAmount, string? Status, int PartyId);
 
-public sealed record OrderListModel(IReadOnlyList<OrderListRow> Orders, string? StatusFilter, string NumberFormat);
+public sealed record OrderListModel(IReadOnlyList<OrderListRow> Orders, string? StatusFilter, string NumberFormat, string Find = "");
 
 /// <summary>The read side both order pages share: products, accounts, form JSON.</summary>
 public sealed class OrderReads(AccountixDbContext db, DocSettings settings)

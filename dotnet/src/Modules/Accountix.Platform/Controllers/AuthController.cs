@@ -98,7 +98,7 @@ public sealed class AuthController(AccountixDbContext db, SignInService signIn, 
     public IActionResult Signup() => View("Signup", new SignupModel(false, null));
 
     [HttpPost("/signup")]
-    public async Task<IActionResult> SignupPost(CancellationToken ct)
+    public async Task<IActionResult> SignupPost([FromServices] SignupLimit limit, CancellationToken ct)
     {
         var f = Request.Form;
         string fullName = f["full_name"].ToString().Trim();
@@ -111,6 +111,11 @@ public sealed class AuthController(AccountixDbContext db, SignInService signIn, 
         {
             this.Flash(message, "error");
             return View("Signup", new SignupModel(false, f));
+        }
+        if (!limit.MayRequest(HttpContext))
+        {
+            Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            return Again("Too many sign-up requests from here. Wait 15 minutes, then try again.");
         }
         if (fullName.Length == 0 || email.Length == 0 || password.Length == 0)
             return Again("Name, email and password are required.");
@@ -143,16 +148,18 @@ public sealed class AuthController(AccountixDbContext db, SignInService signIn, 
     }
 
     [HttpGet("/signup/check-email")]
-    public async Task<IActionResult> CheckEmail(string? email, CancellationToken ct)
+    public async Task<IActionResult> CheckEmail(string? email, [FromServices] SignupLimit limit, CancellationToken ct)
     {
+        if (!limit.MayCheck(HttpContext)) return StatusCode(StatusCodes.Status429TooManyRequests, new { exists = false });     // said again on submit
         string e = (email ?? "").Trim().ToLowerInvariant();
         bool exists = await db.Users.AnyAsync(u => u.Email == e, ct) || await AccountSecurity.RegistrationEmailExistsAsync(db, e, ct);
         return Json(new { exists });
     }
 
     [HttpGet("/signup/check-phone")]
-    public async Task<IActionResult> CheckPhone(string? phone, CancellationToken ct)
+    public async Task<IActionResult> CheckPhone(string? phone, [FromServices] SignupLimit limit, CancellationToken ct)
     {
+        if (!limit.MayCheck(HttpContext)) return StatusCode(StatusCodes.Status429TooManyRequests, new { exists = false });     // said again on submit
         string p = (phone ?? "").Trim();
         bool exists = await db.Users.AnyAsync(u => u.Phone == p, ct) || await AccountSecurity.RegistrationPhoneExistsAsync(db, p, ct);
         return Json(new { exists });

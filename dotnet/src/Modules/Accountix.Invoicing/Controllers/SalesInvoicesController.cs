@@ -167,7 +167,7 @@ public sealed class SalesInvoicesController(
         // A custom template keeps its own page; the PDF and the workbook use the standard layout.
         string? own = InvoicePaper.IsDesigned(template) ? null
             : await print.SalesAsync(inv, ct, template: template, templateGiven: true, numberFormat: nf);
-        return View("PrintPreview", PrintPreview.Of(doc, $"/inventory/invoices/{id}/export", $"/inventory/invoices/{id}", own));
+        return View("PrintPreview", PrintPreview.Of(doc, $"/inventory/invoices/{id}/export", $"/inventory/invoices/{id}", own, InvoiceDesigns.SheetFitJs));
     }
 
     [HttpGet("{id:int}/export")]
@@ -185,13 +185,26 @@ public sealed class SalesInvoicesController(
     [HttpGet("list")]
     [Right(Section, Rights.View)]
     public async Task<IActionResult> List([FromQuery] string? status, [FromQuery] string? from, [FromQuery] string? to,
-                                          [FromQuery] string? month, [FromQuery] int page = 1, CancellationToken ct = default)
+                                          [FromQuery] string? month, [FromQuery(Name = "q")] string? find, [FromQuery] int page = 1, CancellationToken ct = default)
     {
         var q = db.Set<InvInvoice>().AsNoTracking();
-        if (!string.IsNullOrEmpty(status)) q = q.Where(i => i.VoucherStatus == status || i.PaymentStatus == status);
+        if (status == "overdue")
+        {
+            // Never stored: an invoice becomes overdue by the day passing.
+            var today = clock.Today.ToDateTime(TimeOnly.MinValue);
+            q = q.Where(i => i.VoucherStatus == "approved" && i.PaymentStatus != "paid" && (i.DueDate ?? i.InvoiceDate) < today);
+            // With no due date of its own, an invoice is due by its customer's terms ("Net 30"), as on Invoice Tracking.
+            var byTerms = await q.Where(i => i.DueDate == null && i.Customer.PaymentTerms != null && i.Customer.PaymentTerms != "")
+                .Select(i => new { i.Id, i.InvoiceDate, i.Customer.PaymentTerms }).ToListAsync(ct);
+            var notYet = byTerms.Where(i => i.InvoiceDate?.AddDays(PaymentTerms.Days(i.PaymentTerms) ?? 0) >= today).Select(i => i.Id).ToList();
+            if (notYet.Count > 0) q = q.Where(i => !notYet.Contains(i.Id));
+        }
+        else if (!string.IsNullOrEmpty(status)) q = q.Where(i => i.VoucherStatus == status || i.PaymentStatus == status);
         var (fromD, toD) = InvoiceLookups.Range(from, to, month);
         if (fromD is DateTime f) q = q.Where(i => i.InvoiceDate >= f);
         if (toD is DateTime t) q = q.Where(i => i.InvoiceDate < t);
+        if (ListSearch.Like(find) is { } like)
+            q = q.Where(i => EF.Functions.ILike(i.InvoiceNumber!, like, ListSearch.Escape) || EF.Functions.ILike(i.Customer.Name, like, ListSearch.Escape));
         int total = await q.CountAsync(ct);
         var pager = Pager.For(total, page);
         var rows = await q.OrderByDescending(i => i.Id).Skip(pager.Skip).Take(Pager.Size)
@@ -200,7 +213,7 @@ public sealed class SalesInvoicesController(
             .ToListAsync(ct);
         return View("List", new InvoiceListModel<SalesInvoiceRow>
         {
-            Rows = rows, Pager = pager, Status = status ?? "", From = from ?? "", To = to ?? "",
+            Rows = rows, Pager = pager, Status = status ?? "", From = from ?? "", To = to ?? "", Find = find ?? "",
         });
     }
 
@@ -753,8 +766,8 @@ public sealed class SalesInvoicesController(
 
     [HttpGet("api/customers")]
     [AnyRight("sales_invoices:view", "sales_invoices:create", "sales_invoices:edit")]
-    public async Task<IActionResult> ApiCustomers([FromQuery] string? q, CancellationToken ct) =>
-        PyJson.Result(await lookups.CustomersAsync(q, withTax: true, ct));
+    public async Task<IActionResult> ApiCustomers([FromQuery] string? q, [FromQuery] int? id, CancellationToken ct) =>
+        PyJson.Result(await lookups.CustomersAsync(id is int one ? await db.Set<InvCustomer>().Where(x => x.Id == one).Select(x => x.Name).FirstOrDefaultAsync(ct) ?? "?" : q, withTax: true, ct));
 
     [HttpGet("api/orders/{customerId:int}")]
     [AnyRight("sales_invoices:view", "sales_invoices:create", "sales_invoices:edit")]

@@ -271,6 +271,17 @@
       "increment": 1,
       "max": 2147483647,
       "min": 1,
+      "name": "company_logos_id_seq",
+      "owned_by": "company_logos.id",
+      "start": 1,
+      "type": "integer"
+    },
+    {
+      "cache": 1,
+      "cycle": false,
+      "increment": 1,
+      "max": 2147483647,
+      "min": 1,
       "name": "company_memberships_id_seq",
       "owned_by": "company_memberships.id",
       "start": 1,
@@ -5158,6 +5169,92 @@
         {
           "definition": "CREATE INDEX ix_company_invitations_company_id ON public.company_invitations USING btree (company_id)",
           "name": "ix_company_invitations_company_id"
+        }
+      ]
+    },
+    "company_logos": {
+      "columns": [
+        {
+          "collation": null,
+          "default": "nextval(\u0027company_logos_id_seq\u0027::regclass)",
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "position": 1,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "company_id",
+          "not_null": true,
+          "position": 2,
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "content",
+          "not_null": true,
+          "position": 3,
+          "type": "bytea"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "content_type",
+          "not_null": true,
+          "position": 4,
+          "type": "character varying(40)"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "updated_at",
+          "not_null": false,
+          "position": 5,
+          "type": "timestamp without time zone"
+        },
+        {
+          "collation": null,
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "colour",
+          "not_null": false,
+          "position": 6,
+          "type": "character varying(7)"
+        }
+      ],
+      "constraints": [
+        {
+          "definition": "FOREIGN KEY (company_id) REFERENCES companies(id)",
+          "name": "company_logos_company_id_fkey",
+          "type": "f"
+        },
+        {
+          "definition": "PRIMARY KEY (id)",
+          "name": "company_logos_pkey",
+          "type": "p"
+        }
+      ],
+      "indexes": [
+        {
+          "definition": "CREATE UNIQUE INDEX company_logos_pkey ON public.company_logos USING btree (id)",
+          "name": "company_logos_pkey"
+        },
+        {
+          "definition": "CREATE UNIQUE INDEX uq_company_logos_company ON public.company_logos USING btree (company_id)",
+          "name": "uq_company_logos_company"
         }
       ]
     },

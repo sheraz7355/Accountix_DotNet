@@ -1,7 +1,7 @@
 @model Accountix.HrRecords.Components.NotificationBellViewComponent.Model
 @using Accountix.Web.Infrastructure
 <div class="notif-dropdown" id="notif-dropdown">
-  <button class="notif-btn" id="notif-btn">@Icons.Svg("bell")@if (Model.UnreadCount > 0) {<span class="notif-badge">@Model.UnreadCount</span>}</button>
+  <button type="button" class="notif-btn" id="notif-btn" aria-label="@(Model.UnreadCount > 0 ? $"Notifications, {Model.UnreadCount} unread" : "Notifications")" title="Notifications">@Icons.Svg("bell")@if (Model.UnreadCount > 0) {<span class="notif-badge">@Model.UnreadCount</span>}</button>
   <div class="notif-menu hidden" id="notif-menu">
     <div class="notif-menu-header">
       <strong>Notifications</strong>

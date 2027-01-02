@@ -33,6 +33,7 @@
 .paper .pp-items :is(th,td):last-child{border-right:0}
 .pp-items :is(th,td):not(.w){width:1%}
 .pp-items td:not(.w){white-space:nowrap}
+.pp-items td.w{white-space:pre-line}
 .paper .pp-items .n{text-align:right}
 .paper .pp-items .i{color:var(--soft)}
 .pp-items .w{min-width:32mm;overflow-wrap:anywhere}
@@ -135,6 +136,22 @@
 .paper-bold .pp-head{background:var(--pa);border:0;border-radius:2mm;padding:6mm;align-items:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .paper-bold .pp-head :is(.pp-name,.pp-title,.pp-sub){color:#fff}
 
+/* Vouchers: black on white. Logo at the right, the company and the voucher's name in the middle, number and date at the right;
+   a light grey heading on the entries, the words below, and a line to sign on at the foot of the page. */
+.paper-voucher{--soft:var(--ink);--rule:#6f6f6c;--hair:#b9b9b5;--fill:#e9e9e7;color:#000;--ink:#000}
+.paper-voucher .pp-head{position:relative;display:block;text-align:center;border:0;padding:0;min-height:20mm}
+.paper-voucher .pp-co{display:block;padding:0 40mm}
+.paper-voucher .pp-logo{position:absolute;right:0;top:0;max-height:20mm;max-width:38mm;object-position:right top}
+.paper-voucher .pp-name{font-size:18px;color:var(--pa);text-wrap:balance}
+.paper.paper-voucher .pp-title{margin-top:5mm;font-size:25px;font-weight:800;color:#000}
+.pp-vinfo{display:flex;justify-content:space-between;align-items:flex-end;gap:10mm;margin:6mm 0 4mm;break-inside:avoid}
+.pp-vinfo dl{min-width:0}.pp-vinfo dl>div{display:grid;grid-template-columns:24mm minmax(0,1fr);gap:2mm;padding:.6mm 0}
+.pp-vinfo dl+dl{flex:none}.pp-vinfo dd{font-weight:600;overflow-wrap:anywhere}.pp-vinfo dl+dl dd{text-align:right;white-space:nowrap}
+.paper.paper-voucher .pp-items td{border-right-color:var(--rule)}
+.paper.paper-voucher .pp-items .i{color:#000}
+.paper .pp-vwords{margin:4mm 0 0;break-inside:avoid}
+.paper-voucher .pp-signs b{font-weight:400}
+
 /* A phone shows the whole page, scaled (paper.js); it never reflows, so the preview stays true to the paper. */
 @media screen{
   .paper{zoom:var(--fit,1);box-shadow:0 1px 2px rgba(0,0,0,.08),0 8px 28px rgba(0,0,0,.07)}
@@ -143,6 +160,7 @@
 @media print{
   .paper{width:auto;min-height:264mm;padding:0;margin:0;box-shadow:none}
   .paper-modern{padding-top:4mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .paper-voucher .pp-end{margin-top:var(--end,auto)!important}
   .pp-items thead{display:table-header-group}
   .pp-items tr{break-inside:avoid}
   .paper+.paper,.doc+.doc{break-before:page}

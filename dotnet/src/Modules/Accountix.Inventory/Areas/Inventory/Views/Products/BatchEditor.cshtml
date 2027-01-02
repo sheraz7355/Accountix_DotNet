@@ -195,7 +195,7 @@ function addRow() {
   var tr = document.createElement('tr');
   var unitOpts = '';
   var sel = document.querySelector('.be-unit');
-  if (sel) { for (var i = 0; i < sel.options.length; i++) { unitOpts += '<option value="' + sel.options[i].value + '">' + sel.options[i].text + '</option>'; } }
+  if (sel) { for (var i = 0; i < sel.options.length; i++) { var copy = sel.options[i].cloneNode(true); copy.removeAttribute('selected'); unitOpts += copy.outerHTML; } }
   tr.innerHTML =
     '<td style="text-align:center;color:var(--light);font-size:11px;" class="be-idx">' + (tbody.children.length + 1) + '</td>' +
     '<td><input type="text" class="be-inp be-sku" placeholder="SKU" style="text-transform:uppercase"><div class="be-msg"></div></td>' +

@@ -174,7 +174,7 @@ function addRow() {
   var tr = document.createElement('tr');
   var termsOpts = '';
   var sel = document.querySelector('.be-terms');
-  if (sel) { for (var i = 0; i < sel.options.length; i++) { termsOpts += '<option value="' + sel.options[i].value + '">' + sel.options[i].text + '</option>'; } }
+  if (sel) { for (var i = 0; i < sel.options.length; i++) { var copy = sel.options[i].cloneNode(true); copy.removeAttribute('selected'); termsOpts += copy.outerHTML; } }
   tr.innerHTML =
     '<td style="text-align:center;color:var(--accent);font-size:11px;" class="be-idx">' + (tbody.children.length + 1) + '</td>' +
     '<td><input type="text" class="be-inp be-name" placeholder="@(k.Title) name"><div class="be-msg"></div></td>' +

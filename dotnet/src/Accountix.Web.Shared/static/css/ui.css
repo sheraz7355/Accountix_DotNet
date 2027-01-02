@@ -387,7 +387,7 @@
   overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;
 }
 /* The wrapper most inventory/invoicing lists use had no rule at all. */
-[data-ui="v2"] .table-responsive{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;}
+[data-ui="v2"] .table-responsive{position:relative;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;}
 /* Phone: a list table that sits bare in a card scrolls inside its own box.
    The shell sets body{overflow-x:hidden}, so anything wider than the screen
    was simply cut off — on a 360px phone half a register's columns. */
@@ -588,3 +588,6 @@
   }
   [data-ui="v2"] .sidebar,[data-ui="v2"] .topbar{display:none!important;}
 }
+
+/* A table put straight into a card scrolls inside it on a tablet, like the ones with their own box. */
+@media screen and (max-width:1180px){[data-ui="v2"] .card:has(>table.table),[data-ui="v2"] .card-body:has(>table.table){position:relative;overflow-x:auto}}

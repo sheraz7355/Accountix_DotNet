@@ -38,7 +38,7 @@
   <div class="card-body" style="padding:0;">
     @if (Model.Entries.Count > 0)
     {
-    <table class="table">
+    <div class="table-responsive"><table class="table">
       <thead><tr>
         <th>#</th><th>Date</th><th>Voucher Type</th><th>Voucher No.</th>
         <th>Txn Type</th><th>Qty</th><th>Unit Cost</th>
@@ -73,7 +73,7 @@
         </tr>
         }
       </tbody>
-    </table>
+    </table></div>
     }
     else
     {

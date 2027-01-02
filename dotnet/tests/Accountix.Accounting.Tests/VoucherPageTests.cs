@@ -325,7 +325,7 @@ public class VoucherListingTests
         string p = await preview.Content.ReadAsStringAsync();
         Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
         Assert.Contains("Cash Payment Voucher", p);
-        Assert.Contains("Courier May", p);
+        Assert.Contains("Courier May\n(", WebUtility.HtmlDecode(p).Replace("\r", ""));     // the line, then the account on the other side
         Assert.Contains("480.00", p);
 
         string reg = await (await c.GetAsync("/accounting/registers/vouchers?mode=month&month=2026-05&view=1")).Content.ReadAsStringAsync();

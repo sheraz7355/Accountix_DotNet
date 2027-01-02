@@ -10,7 +10,7 @@ namespace Accountix.Tests;
 /// </summary>
 public class BigCompanySweepTests
 {
-    private static System.Reflection.Assembly[] AllModules =>
+    internal static System.Reflection.Assembly[] AllModules =>
     [
         typeof(Accountix.Accounting.AccountingModule).Assembly, typeof(Accountix.Finance.FinanceModule).Assembly,
         typeof(Accountix.Executive.ExecutiveModule).Assembly, typeof(Accountix.Inventory.InventoryModule).Assembly,

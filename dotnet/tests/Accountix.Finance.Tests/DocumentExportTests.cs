@@ -20,6 +20,61 @@ public class DocumentExportTests
     private static DocumentExport Exporter() =>
         new(Microsoft.Extensions.Logging.Abstractions.NullLogger<DocumentExport>.Instance, new Env());
 
+    /// <summary>A voucher's workbook is ruled like its page, and its PDF runs on to more sheets when it is long.</summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(120)]
+    public void A_voucher_is_drawn_in_its_own_ruled_form(int lines)
+    {
+        var doc = new PrintDoc
+        {
+            Title = "Cash Payment Voucher", Number = "CPV-00001", Date = new DateTime(2026, 12, 24), Company = new Letterhead { Name = "Acme", Design = PaperHtml.VoucherDesign, Accent = "#0f766e" },
+            PartyTitle = "Paid from", PartyName = "Main Cash", PartyLines = ["1-01"], Facts = [("Status", "Approved")],
+            Columns = [new("#", PrintKind.Index), new("Account", Wide: true), new("Debit", PrintKind.Money)],
+            Rows = Enumerable.Range(1, lines).Select(i => (IReadOnlyList<object?>)[i, "Tea <b>", 5m]).ToList(), FootRow = ["", "Total", 5m * lines],
+            AmountInWords = "Rupees ten only", Signatures = [("Prepared by", "Ali"), ("Received by", "")],
+        };
+        string html = PaperHtml.Render(doc);
+        Assert.Contains("paper-voucher", html);
+        Assert.Contains("Tea &lt;b&gt;", html);
+        Assert.Contains("Main Cash", html);
+        Assert.Contains("24 Dec 2026", html);
+        Assert.Contains("Amount in words: Rupees ten only", html);
+        Assert.DoesNotContain("Paid to", html);
+        using var wb = new ClosedXML.Excel.XLWorkbook(new MemoryStream(Exporter().Export("excel", doc).Content));
+        var head = wb.Worksheet(1).CellsUsed(c => c.GetString() == "Account").Single();
+        Assert.Equal(ClosedXML.Excel.XLBorderStyleValues.Thin, head.CellBelow().Style.Border.LeftBorder);
+        Assert.Equal(ClosedXML.Excel.XLColor.FromHtml("#E9E9E7"), head.Style.Fill.BackgroundColor);
+        using var pdf = PdfSharp.Pdf.IO.PdfReader.Open(new MemoryStream(Exporter().Export("pdf", doc).Content), PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+        Assert.Equal(lines > 100, pdf.PageCount > 1);
+    }
+
+    /// <summary>The logo comes from the app's own folder; an address that climbs out of it, however it is encoded, prints no logo.</summary>
+    [Theory]
+    [InlineData("/logo.png", true)]
+    [InlineData("/../outside.png", false)]
+    [InlineData("/%2e%2e/outside.png", false)]
+    [InlineData("/%2E%2E%2Foutside.png", false)]
+    public void A_logo_is_read_only_from_the_apps_own_folder(string url, bool shown)
+    {
+        string top = Directory.CreateTempSubdirectory("ax-logo").FullName, root = Directory.CreateDirectory(Path.Combine(top, "www")).FullName;
+        byte[] png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+        File.WriteAllBytes(Path.Combine(root, "logo.png"), png);
+        File.WriteAllBytes(Path.Combine(top, "outside.png"), png);
+        try
+        {
+            var doc = new PrintDoc
+            {
+                Title = "Sales invoice", Number = "SI-1", Date = new DateTime(2026, 2, 10), Company = new Letterhead { Name = "Acme", LogoUrl = url },
+                PartyTitle = "Bill to", PartyName = "Buyer", Columns = [new("Description", Wide: true)], Rows = [["Item"]],
+            };
+            var export = new DocumentExport(Microsoft.Extensions.Logging.Abstractions.NullLogger<DocumentExport>.Instance, new Env { WebRootPath = root });
+            var pdf = export.Export("pdf", doc).Content;
+            Assert.Equal(shown, System.Text.Encoding.Latin1.GetString(pdf).Contains("/Subtype/Image"));
+        }
+        finally { Directory.Delete(top, recursive: true); }
+    }
+
     private sealed class Env : Microsoft.AspNetCore.Hosting.IWebHostEnvironment
     {
         public string WebRootPath { get; set; } = AppContext.BaseDirectory;

@@ -202,6 +202,8 @@ public static class PaperHtml
     public static readonly IReadOnlyList<(string Key, string Label)> Designs =
         [("tax", "Tax invoice"), ("commercial", "Commercial"), ("corporate", "Corporate"), ("executive", "Executive"), ("striped", "Striped"), ("letterhead", "Letterhead"), ("classic", "Classic"), ("modern", "Modern"),
          ("minimal", "Minimal"), ("bold", "Bold"), ("compact", "Compact")];
+    /// <summary>Every voucher wears this one: black on white with a light grey heading, only the company's name in colour. Not offered for invoices.</summary>
+    public const string VoucherDesign = "voucher";
     public static bool IsDesign(string? key) => Designs.Any(x => x.Key == key);
     /// <summary>These have an opening of their own in place of the one framed box.</summary>
     public static bool Strip(string design) => design is "tax" or "corporate" or "commercial" or "executive";
@@ -219,7 +221,8 @@ public static class PaperHtml
     public static string Render(PrintDoc d)
     {
         var c = d.Company;
-        string design = IsDesign(c.Design) ? c.Design : "letterhead";
+        bool voucher = c.Design == VoucherDesign;
+        string design = voucher || IsDesign(c.Design) ? c.Design : "letterhead";
         string accent = System.Text.RegularExpressions.Regex.IsMatch(c.Accent, "^#[0-9a-fA-F]{6}$") ? c.Accent : "#161616";
         var h = new StringBuilder(4096);
         void Line(string cls, string text) { if (text.Length > 0) h.Append($"<div class=\"{cls}\">").Append(E(text)).Append("</div>"); }
@@ -234,9 +237,21 @@ public static class PaperHtml
         Line("pp-sub", c.Contact);
         Line("pp-sub", c.TaxLine);
         }
-        h.Append("</div></div>").Append($"<h1 class=\"pp-title\">{E(d.Title)}</h1></header>");
+        h.Append("</div></div>");
+        h.Append($"<h1 class=\"pp-title\">{E(d.Title)}</h1></header>");
 
-        if (Strip(design))
+        if (voucher)
+        {
+            void Row(string label, string value) { if (value.Length > 0) h.Append($"<div><dt>{E(label)}</dt><dd>{E(value)}</dd></div>"); }
+            h.Append("<section class=\"pp-vinfo\"><dl>");
+            if (d.PartyName.Length > 0) Row(d.PartyTitle, Letterhead.Join("  ", [d.PartyName, .. d.PartyLines]));
+            foreach (var (label, value) in d.Facts) Row(label, value);
+            h.Append("</dl><dl>");
+            Row("Voucher no.", d.Number);
+            Row("Date", PrintText.Date(d.Date));
+            h.Append("</dl></section>");
+        }
+        else if (Strip(design))
         {
             var cells = Cells(d);
             void Facts(string cls, int per)
@@ -317,6 +332,12 @@ public static class PaperHtml
             h.Append("</tr>");
         }
         h.Append("</tbody></table>");
+        if (voucher)
+        {
+            h.Append($"<p class=\"pp-vwords\">Amount in words: {E(d.AmountInWords)}</p><footer class=\"pp-end\"><div class=\"pp-signs\">");
+            foreach (var (role, name) in d.Signatures) h.Append($"<div><b>{E(name)}</b><span>{E(role)}</span></div>");
+            return h.Append("</div></footer></article>").ToString();
+        }
 
         h.Append("<section class=\"pp-sum\"><div class=\"pp-left\">");
         if (d.AmountInWords.Length > 0) h.Append($"<div class=\"pp-words\"><span class=\"pp-label\">Amount in words</span>{E(d.AmountInWords)}</div>");

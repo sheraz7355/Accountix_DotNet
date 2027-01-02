@@ -2,14 +2,14 @@
 @*
   The preview every document's Print button opens: the A4 page as it prints, with Print, PDF and Excel.
 *@
-@{ Layout = null; }
+@{ Layout = null; string nonce = Context.OnlyOwnScripts(Model.OwnScript); }
 <!DOCTYPE html>
 <html lang="en" data-ui="v2">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>@Model.Title @Model.Number</title>
-<script>(function(){try{var t=localStorage.getItem("ax-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<script nonce="@nonce">(function(){try{var t=localStorage.getItem("ax-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
 <link rel="stylesheet" href="/static/css/ui.css">
 <link rel="stylesheet" href="/static/css/paper.css">
 <style>@@page{@@bottom-right{content:"Page " counter(page) " of " counter(pages);font:9px Inter,Arial,sans-serif;color:#55555a}@@bottom-left{content:"@Html.Raw(Model.CssNumber)";font:9px Inter,Arial,sans-serif;color:#55555a}}</style>
@@ -39,6 +39,6 @@
   </div>
 </div>
 <main class="pv-sheets" data-sheets>@Html.Raw(Model.Html)</main>
-<script src="/static/js/paper.js"></script>
+<script nonce="@nonce" src="/static/js/paper.js"></script>
 </body>
 </html>

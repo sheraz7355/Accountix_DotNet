@@ -1,6 +1,7 @@
 @model Accountix.Parties.Controllers.DocumentsPageModel
 @{
     Layout = null;
+    string nonce = Context.OnlyOwnScripts(Accountix.Invoicing.Services.InvoiceDesigns.SheetFitJs);
     var m = Model;
     string qs = Context.Request.QueryString.HasValue ? Context.Request.QueryString.Value![1..] : "";
     string ExcelQuery(bool sheets = false)
@@ -18,7 +19,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bulk Invoices - @m.Label</title>
-<script>(function(){try{var t=localStorage.getItem("ax-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<script nonce="@nonce">(function(){try{var t=localStorage.getItem("ax-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
 <link rel="stylesheet" href="/static/css/ui.css">
 <link rel="stylesheet" href="/static/css/paper.css">
 <style>
@@ -60,12 +61,12 @@ body[data-docs="loading"] #docList{padding-bottom:150px}
   <div class="pv-b" id="docActions">
     @if (m.LoadedCount <= 0 || m.LoadedCount < m.Total)
     {
-    <button type="button" class="pv-main" id="printAllBtn" onclick="window.print()"
+    <button type="button" class="pv-main" id="printAllBtn" data-print
       disabled title="Wait until the invoices have loaded">Print all</button>
     }
     else
     {
-    <button type="button" class="pv-main" id="printAllBtn" onclick="window.print()"
+    <button type="button" class="pv-main" id="printAllBtn" data-print
       >Print all</button>
     }
     <a href="/invoicing/registers/documents/export?@ExcelQuery(sheets: true)" title="One workbook, every invoice in full on its own sheet">Excel</a>
@@ -104,7 +105,7 @@ foreach (var html in m.Docs)
   </div>
 </div>
 
-<script>
+<script nonce="@nonce">
 (function(){
   var overlay=document.getElementById('regProgress'),
       fill=document.getElementById('regBarFill'),
@@ -199,6 +200,6 @@ foreach (var html in m.Docs)
   })();
 })();
 </script>
-<script src="/static/js/paper.js"></script>
+<script nonce="@nonce" src="/static/js/paper.js"></script>
 </body>
 </html>

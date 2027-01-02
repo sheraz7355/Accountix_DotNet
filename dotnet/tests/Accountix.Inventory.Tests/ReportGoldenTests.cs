@@ -74,7 +74,11 @@ public class ReportGoldenTests
             Golden.Match("reports", Norm(step[0], await StepLinesAsync(c, step[0], url), values), step[1],
                 // The dashboard's letters standing in for icons are drawings now.
                 // A stock ledger line names its voucher once: "SI-0001", not "SI SI-0001".
-                redesigned: l => (step[1].StartsWith("stock_ledger") || step[1].StartsWith("product_ledger")) && !step[1].Contains("_page") ? Regex.Replace(l, @"\b([A-Z]+) (?=\1-)", "") : step[1] != "dashboard" ? l
+                redesigned: l => (step[1].StartsWith("stock_ledger") || step[1].StartsWith("product_ledger")) && !step[1].Contains("_page") ? Regex.Replace(l, @"\b([A-Z]+) (?=\1-)", "")
+                    // Movements are in plain words now, at the company's own time, and what leaves is negative.
+                    : step[1] == "movements_p1" ? l.Replace("03-15 11:00", "03-15 16:00").Replace("03-01 09:05", "03-01 14:05").Replace("adjustment_out ", "Adjustment -").Replace("adjustment_in ", "Adjustment ")
+                        .Replace("- #- -", "- -").Replace("stock_adjustment #<adj>", "Stock adjustment")
+                    : step[1] != "dashboard" ? l
                     : Regex.Replace(l, @"(?:^|(?<= ))[PC$!VSAT] (?=[\d,.]+ (?:Products|Categories|Stock Value|Low Stock|Pending Vouchers|Consumptions|Scraps|Adjustments|Stock Takes))", ""));
         }
     }

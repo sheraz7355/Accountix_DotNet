@@ -75,8 +75,16 @@ public partial class OrderPageTests
             string mine = await (await c.GetAsync(url)).Content.ReadAsStringAsync();
             // A saved order has a Print link the Python page did not have.
             Assert.Equal(!key.EndsWith(" new"), mine.Contains("id=\"printBtn\""));
-            Golden.Match(name, [.. w.EditorLines(Fingerprint(mine), key[..2]).Where(l => !l.StartsWith("a#printBtn")), World.ScriptBody(InlineScript(mine))], key,
-                redesigned: l => l.Replace("&#9881; Settings", "Settings").Replace("+ Add lines", "+ Add a line").Replace("&#10005; Clear all lines", "Clear all lines"));   // the gear and the cross beside the words
+            Golden.Match(name, [.. w.EditorLines(Fingerprint(mine), key[..2]).Where(l => !l.StartsWith("a#printBtn") && !l.StartsWith("a#billBtn")), "script-body"], key,
+                // The script was Python's to the byte until names were escaped and a second press refused (HostileTextTests runs both in a browser).
+                redesigned: l => l.StartsWith("script-body ") ? "script-body" : l is "textarea#orderNotes=0" ? "textarea#orderNotes="        // an empty note was kept as 0
+                    : Regex.IsMatch(l, "^input#(driverName|driverContact|vehicleNumber|gatePass) value=0 ") ? l.Replace("value=0 ", "value= ")
+                    : key[2] == '2' && Regex.IsMatch(l, "^input#[sp]oNumber ") ? l.Replace("disabled=False", "disabled=True")          // an approved order reads as a document
+                    : key[2] == '2' && l.StartsWith("input#expectedDate value= ") ? l.Replace("value= ", "value=— ")
+                    : l.Replace("&#9881; Settings", "Settings").Replace("+ Add lines", "+ Add a line").Replace("&#10005; Clear all lines", "Clear all lines"));   // the gear and the cross beside the words
+            Assert.Contains("d.innerHTML=esc(m)+", mine);
+            Assert.Contains("if(savingOrder)return;", mine);
+            Assert.DoesNotMatch(@"ac-it[^\n]*'\+[a-z]\.(name|code|sku|unit|address|city|phone)\b", mine);     // a name joined into HTML as it is
             Assert.Contains("<link rel=\"stylesheet\" href=\"/static/css/order_editor.css\">", mine);
             // The editor's own data is JSON to the byte: nothing HTML-encoded inside the script.
             string data = string.Join("\n", InlineScript(mine).Split('\n').Take(4));
@@ -152,7 +160,13 @@ public partial class OrderPageTests
         Golden.SameInputs(name, new { odd = w.RoleJson(odd), po = w.RoleJson(po) });
         foreach (string url in new[] { "/inventory/sales/list", "/inventory/sales/list?status=approved", "/inventory/purchases/list",
                                        "/inventory/purchases/list?status=cancelled", "/inventory/purchases/list?status=received" })
-            Golden.Match(name, w.ListLines(ListBody(await (await c.GetAsync(url)).Content.ReadAsStringAsync())), url);
+        {
+            string body = ListBody(await (await c.GetAsync(url)).Content.ReadAsStringAsync());
+            Assert.Contains("<input type=\"search\" name=\"q\"", body);
+            // New since Python: the search box, figures to the right, and Bill carrying its order.
+            body = Regex.Replace(body, "<input type=\"search\"[^>]*>", "").Replace(" class=\"ux-num\"", "").Replace("with this order on it; ", "use Import from order; ");
+            Golden.Match(name, w.ListLines(Regex.Replace(body, @"\?order=\d+&(customer|supplier)=\d+", "")), url);
+        }
     }
 
     /// <summary>The list's filter and table, whitespace and entity spelling apart (the token field is .NET's antiforgery).</summary>

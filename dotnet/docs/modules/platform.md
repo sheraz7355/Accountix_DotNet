@@ -121,7 +121,7 @@ only .NET's budgets (no live Python timing).
 Every tab ≤ 40 queries (asserted on a fresh company in `SettingsFinanceTests`, `SettingsAdminTests`,
 `SettingsInvoicingTests`). The audit interceptor adds exactly one INSERT per SaveChanges (asserted).
 
-Proposed index (for the sign-in throttle, which counts `login_failed` rows of the last 15 minutes by IP / login):
+Proposed index (for the sign-in throttle, which counts `login_failed` rows of the last 5 minutes by IP / login):
 `CREATE INDEX ix_audit_logs_action_created_at ON audit_logs (action, created_at);`
 
 ## Many users (Race.RunAsync(6, ...))

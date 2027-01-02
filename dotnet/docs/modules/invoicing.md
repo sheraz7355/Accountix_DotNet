@@ -188,3 +188,11 @@ company-1 demo. Passes on a copy rebuilt fresh with `tools/Accountix.RefDb --onl
 - `/print` and `/export` take `?cols=code,unit,discount,tax`. Without it the columns follow the invoice's modes. A column left out moves its amount to the totals, so the invoice total never changes (`InvoicePaper.Body`, `PrintOption`).
 - The `*_display` template options now apply to Custom HTML designs only.
 - Eleven formats (`PaperHtml.Designs`, described in `InvoiceDesigns.Designs`), chosen and edited in Settings → Invoice designs for sales and for purchase; the print preview offers columns only. "Use this" (`POST /settings/templates/use`) saves the format if needed, makes it the default and clears the older per-document pick (`ReportSetting.*TemplateId`), which would win over it. `InvoicePaper.TaxByRate` prints the tax summary only when it is exact.
+
+## Lists, billing and times (2 January 2027)
+
+- Every document list (sales and purchase invoices, orders, returns, vouchers) has a search box, `q`: number or name. The pattern is `ListSearch.Like(q)` and goes to `EF.Functions.ILike(x, like, ListSearch.Escape)`. Without the third argument Postgres has no escape character, and a name with `%` or `_` is not found.
+- `status=overdue` on the sales list is worked out, not stored: approved, unpaid, and past its due date. With no due date the customer's terms count (`PaymentTerms.Days`), as on Invoice Tracking.
+- `/inventory/invoices/?order=ID&customer=ID` (and the purchase pair, `supplier`) opens a new invoice with that order's party and unbilled lines on it. "Bill" on an order and in the order lists uses it.
+- "Approved on" shows the company's time: `Context.Local(utc)`. The audit log stays in UTC and says so.
+- The dashboard's third figure is "Sales less purchases", not profit: stock on the shelf is counted as spent. Profit is in Finance.

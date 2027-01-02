@@ -84,6 +84,9 @@ public sealed class CompanyClock(AccountixDbContext db, CompanyContext company, 
     public DateOnly Today => DateOnly.FromDateTime(Now);
     public DateTime UtcNow => time.GetUtcNow().UtcDateTime;
 
+    /// <summary>A stored UTC moment (approved at, created at) as the company's clock showed it.</summary>
+    public DateTime Local(DateTime utc) => DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone), DateTimeKind.Unspecified);
+
     private static TimeZoneInfo? Find(string? name)
     {
         if (string.IsNullOrWhiteSpace(name)) return null;

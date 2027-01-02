@@ -1,6 +1,7 @@
 @model Accountix.Accounting.Controllers.DocumentsModel
 @{
     Layout = null;
+    string nonce = Context.OnlyOwnScripts();
     string ExcelQuery()
     {
         var q = Context.Request.Query.Where(kv => kv.Key is not ("fmt" or "layout")).Select(kv => $"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(kv.Value.ToString())}").ToList();
@@ -15,7 +16,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bulk Vouchers - @Model.Label</title>
-<script>(function(){try{var t=localStorage.getItem("ax-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<script nonce="@nonce">(function(){try{var t=localStorage.getItem("ax-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
 <link rel="stylesheet" href="/static/css/ui.css">
 <link rel="stylesheet" href="/static/css/paper.css">
 <style>
@@ -44,7 +45,7 @@ body[data-docs="loading"] #docList{padding-bottom:150px}
     <span id="docStatus" aria-live="polite"></span>
   </div>
   <div class="pv-b" id="docActions">
-    <button type="button" class="pv-main" id="printAllBtn" onclick="window.print()"
+    <button type="button" class="pv-main" id="printAllBtn" data-print
       @Html.Raw(Model.Docs is { Count: > 0 } ? "" : "disabled title=\"Wait until the vouchers have loaded\"")>Print all</button>
     <a href="/accounting/registers/vouchers/export?@ExcelQuery()" title="One workbook, every voucher in full on its own sheet">Excel</a>
     <a href="/accounting/registers/vouchers@(Context.Request.QueryString)">Back</a>
@@ -83,7 +84,7 @@ body[data-docs="loading"] #docList{padding-bottom:150px}
   </div>
 </div>
 
-<script>
+<script nonce="@nonce">
 (function(){
   var overlay=document.getElementById('regProgress'),
       fill=document.getElementById('regBarFill'),
@@ -169,6 +170,6 @@ body[data-docs="loading"] #docList{padding-bottom:150px}
   })();
 })();
 </script>
-<script src="/static/js/paper.js"></script>
+<script nonce="@nonce" src="/static/js/paper.js"></script>
 </body>
 </html>

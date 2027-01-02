@@ -395,18 +395,10 @@ internal sealed partial class World
             line = Regex.Replace(line, @"^(input#customerId value=)(\d+)", m => m.Groups[1].Value + Id(c, m.Groups[2].Value));
             line = Regex.Replace(line, @"^(input#supplierId value=)(\d+)", m => m.Groups[1].Value + Id(s, m.Groups[2].Value));
             line = Regex.Replace(line, "\"(id|product_id)\": (\\d+)", m => $"\"{m.Groups[1].Value}\": \"{Id(p, m.Groups[2].Value)}\"");
-            line = Regex.Replace(line, @"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", "<at>");
+            line = Regex.Replace(line, @"\d{4}-\d{2}-\d{2} \d{2}:\d{2}|\d{2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}", "<at>");
             line = line.Replace("value=" + today + " ", "value=<today> ");
             return Text(line);
         }).ToList();
-    }
-
-    /// <summary>The script after its data lines, as a SHA-256 (the template's code to the byte; the data lines are in the fingerprint).</summary>
-    public static string ScriptBody(string script)
-    {
-        int at = script.IndexOf("\n\n", StringComparison.Ordinal);
-        string body = at < 0 ? script : script[at..];
-        return "script-body sha256=" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body))).ToLowerInvariant();
     }
 
     /// <summary>A list page's filter and table (OrderPageTests.ListBody), one line per table row, ids and numbers as roles.</summary>

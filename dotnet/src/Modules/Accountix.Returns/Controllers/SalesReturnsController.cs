@@ -166,7 +166,7 @@ public sealed class SalesReturnsController(
         {
             // ilike(f"%{q}%"): % and _ in the search stay wildcards, as in Python.
             string like = "%" + q + "%";
-            query = query.Where(i => EF.Functions.ILike(i.InvoiceNumber, like) || EF.Functions.ILike(i.Customer.Name, like));
+            query = query.Where(i => EF.Functions.ILike(i.InvoiceNumber, like, ListSearch.Escape) || EF.Functions.ILike(i.Customer.Name, like, ListSearch.Escape));
         }
         var rows = await query.OrderByDescending(i => i.Id).Take(30)
             .Select(i => new { i.Id, i.InvoiceNumber, CustomerName = i.Customer.Name, i.InvoiceDate, i.TotalAmount })
@@ -547,10 +547,14 @@ public sealed class SalesReturnsController(
     [Right(Section, Rights.View)]
     public async Task<IActionResult> List(CancellationToken ct)
     {
-        var rows = await db.Set<InvSalesReturn>().AsNoTracking().OrderByDescending(r => r.Id)
+        string find = Request.Query["q"].FirstOrDefault() ?? "";
+        var q = db.Set<InvSalesReturn>().AsNoTracking();
+        if (ListSearch.Like(find) is { } like)
+            q = q.Where(r => EF.Functions.ILike(r.ReturnNumber, like, ListSearch.Escape) || EF.Functions.ILike(r.Customer.Name, like, ListSearch.Escape) || EF.Functions.ILike(r.OriginalInvoice.InvoiceNumber!, like, ListSearch.Escape));
+        var rows = await q.OrderByDescending(r => r.Id)
             .Select(r => new ReturnListModel.Row(r.Id, r.ReturnNumber, r.OriginalInvoice.InvoiceNumber, r.Customer.Name,
-                r.CreatedAt, r.GrossReturnValue, r.NetReturnAmount, r.TotalCostReturned, r.Status))
+                r.ReturnDate ?? r.CreatedAt, r.GrossReturnValue, r.NetReturnAmount, r.TotalCostReturned, r.Status))
             .ToListAsync(ct);
-        return View("~/Areas/Returns/Views/Returns/SalesList.cshtml", new ReturnListModel { Side = ReturnSide.Sales, Rows = rows });
+        return View("~/Areas/Returns/Views/Returns/SalesList.cshtml", new ReturnListModel { Side = ReturnSide.Sales, Rows = rows, Find = find });
     }
 }

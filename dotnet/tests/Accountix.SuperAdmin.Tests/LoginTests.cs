@@ -120,12 +120,12 @@ public class LoginTests
         string email = $"target.{S.Tag()}@ref.test";
         int uid = await S.NewUserAsync(email, superAdmin: true);
         var c = From(host, out string ip);
-        // Ten failures for this login from this address in the window (LOGIN_MAX_FAILS_PER_LOGIN_FROM_IP).
-        for (int i = 0; i < 10; i++)
+        // Only a long run of failures for this login from this address is held up (LOGIN_MAX_FAILS_PER_LOGIN_FROM_IP).
+        for (int i = 0; i < Accountix.Platform.Services.AccountSecurity.MaxFailsPerLoginFromIp; i++)
             Assert.Equal(HttpStatusCode.OK, (await SignInAsync(c, email, "wrong-" + i)).StatusCode);
         var r = await SignInAsync(c, email, S.Pw);              // even the right password now
         Assert.Equal((HttpStatusCode)429, r.StatusCode);
-        Assert.Contains("Too many failed sign-in attempts. Wait 15 minutes, then try again.", S.Text(await S.BodyAsync(r)));
+        Assert.Contains(Accountix.Platform.Services.AccountSecurity.ThrottledMessage, S.Text(await S.BodyAsync(r)));
         await using var db = S.Db();
         Assert.True(await db.AuditLogs.AnyAsync(a => a.Action == "login_failed" && a.Reference == email && a.IpAddress == ip
                                                      && a.Summary == $"Console sign-in throttled for '{email}'" && a.UserId == uid));

@@ -113,7 +113,7 @@ textarea.inp{resize:vertical;font-family:inherit}
 
   @if (Model.IsApproved)
   {
-  <div class="ap-b"><span class="ap-t">Approved and locked</span><span>Posted to the ledger@(Model.ApproverName is { Length: > 0 } by ? $" by {by}" : "")@(Model.ApprovedAt is { } at ? " on " + at.ToString("dd MMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture) : ""). Unapprove it to make changes.</span></div>
+  <div class="ap-b"><span class="ap-t">Approved and locked</span><span>Posted to the ledger@(Model.ApproverName is { Length: > 0 } by ? $" by {by}" : "")@(Model.ApprovedAt is { } at ? " on " + Context.Local(at).ToString("dd MMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture) : ""). Unapprove it to make changes.</span></div>
   }
   else if (Model.IsUnapproved)
   {
@@ -267,7 +267,7 @@ function qty(v){return String(Math.round((parseFloat(v)||0)*10000)/10000)}
 function esc(v){var d=document.createElement('div');d.textContent=v==null?'':v;return d.innerHTML}
 function cv(s){return parseFloat((s||'').replace(/Rs\.\s*/,'').replace(/,/g,''))||0}
 
-function toast(m,t){var c=document.getElementById('toastContainer'),d=document.createElement('div');d.className='toast toast-'+t;d.innerHTML=m+'<button style="background:none;border:none;color:inherit;font-size:16px;cursor:pointer;margin-left:auto;padding:0;line-height:1;" onclick="this.parentElement.remove()">&times;</button>';c.appendChild(d);setTimeout(function(){d.style.opacity='0';d.style.transition='opacity .3s';setTimeout(function(){d.remove()},300)},4000)}
+function toast(m,t){var c=document.getElementById('toastContainer'),d=document.createElement('div');d.className='toast toast-'+t;d.innerHTML=esc(m)+'<button style="background:none;border:none;color:inherit;font-size:16px;cursor:pointer;margin-left:auto;padding:0;line-height:1;" onclick="this.parentElement.remove()">&times;</button>';c.appendChild(d);setTimeout(function(){d.style.opacity='0';d.style.transition='opacity .3s';setTimeout(function(){d.remove()},300)},4000)}
 function showConfirm(t,m,cb){document.getElementById('confirmTitle').textContent=t;document.getElementById('confirmMsg').textContent=m;document.getElementById('confirmModal').classList.add('show');document.getElementById('confirmOkBtn').onclick=function(){document.getElementById('confirmModal').classList.remove('show');cb()}}
 function closeConfirm(){document.getElementById('confirmModal').classList.remove('show')}
 

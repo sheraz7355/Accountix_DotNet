@@ -162,3 +162,11 @@ Not done: **#6 email verification**. It needs a mail service, and the app has no
 - Antiforgery tokens on every form post, plus the same security headers as the Python app.
 - Parity tests: for every person and company in the reference database, .NET
   gives the Python app's answer for role, modules and all section rights.
+
+## Text that people type (2 January 2027)
+
+- A name, code or message joined into HTML by a script goes through that page's `esc()`. `HostileTextTests` opens the forms with a script in the names.
+- A page that prints a custom invoice template calls `Context.OnlyOwnScripts(...)`: the browser then runs only the app's own scripts. Each script element on such a page carries the nonce, and there are no `onclick=""` attributes.
+- The caller's address is `AuditWho.ClientIp`, from the connection after `UseForwardedHeaders`. Never read `X-Forwarded-For` directly: the caller writes it. `FORWARDED_LIMIT` must equal the number of our own proxies, and with more than one the site's own `*.azurewebsites.net` address must be restricted to them (DEPLOY.md, "HTTP edge").
+- Text going into a CSV file passes `CsvText.Harmless`: a name that starts like a formula stays text.
+- Sign-in never locks an account. Wrong passwords pause sign-in for five minutes only after 25 for one login from one address, 100 for one login, or 200 from one address (`LOGIN_MAX_FAILS_*`). The right password clears the count.

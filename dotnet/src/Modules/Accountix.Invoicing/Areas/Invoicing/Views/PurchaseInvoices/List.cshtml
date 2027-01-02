@@ -15,6 +15,7 @@
 <div class="card">
   <div class="card-body" style="padding-bottom:8px;">
     <form method="GET" class="search-form" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+      <input type="search" name="q" value="@Model.Find" class="form-control focus-ring" placeholder="Invoice number or supplier" aria-label="Search by invoice number or supplier">
       <select name="status" class="form-control focus-ring" style="width:200px;max-width:100%;display:inline-block;" onchange="this.form.submit()">
         <option value="">All Status</option>
         @foreach (var s in new[] { "unapproved", "approved", "unpaid", "partial", "paid" })
@@ -57,7 +58,7 @@
             }
             else
             {
-            <span class="badge badge-@vs">@ViewHelpers.Title(vs)</span>
+            <span class="badge badge-@(vs == "new" ? "unapproved" : vs)">@(vs == "new" ? "Unapproved" : ViewHelpers.Title(vs))</span>
             }
             @if (inv.PaidAmount is decimal pa && pa > 0)
             {
@@ -65,7 +66,7 @@
             }
           </td>
           <td class="actions">
-            <a href="/inventory/purchase-invoice/@inv.Id" class="btn btn-sm btn-outline">View / Edit</a>
+            <a href="/inventory/purchase-invoice/@inv.Id" class="btn btn-sm btn-outline">Open</a>
           </td>
         </tr>
         }

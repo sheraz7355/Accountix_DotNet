@@ -125,7 +125,7 @@
 
   @if (Model.IsApproved)
   {
-  <div class="ap-b"><span class="ap-t">&#10003; APPROVED</span><span>@Model.ApproverText @@ @Model.ApprovedAtText</span></div>
+  <div class="ap-b"><span class="ap-t">&#10003; APPROVED</span><span>@Model.ApproverText @@ @(Model.ApprovedAt is DateTime at ? Context.Local(at).ToString("dd MMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture) : "")</span></div>
   }
 
   <!-- PAGE HEADER -->
@@ -188,10 +188,10 @@
         <div class="icard-h"><span>Order Details</span></div>
         <div class="icard-b">
           <div class="fld"><label class="lbl">Document #</label>
-            <input type="text" class="inp inp-sm inp-plain" readonly id="poNumber" value="@(Model.Number ?? "(auto)")"></div>
+            <input type="text" class="inp inp-sm inp-plain" readonly id="poNumber" value="@(Model.Number ?? "(auto)")" @dis></div>
           <div class="two-up">
             <div class="fld"><label class="lbl">Order date</label><input type="date" class="inp inp-sm" id="orderDate" value="@Model.OrderDateText" @dis></div>
-            <div class="fld"><label class="lbl">Expected date</label><input type="date" class="inp inp-sm" id="expectedDate" value="@Model.ExpectedDateText" @dis></div>
+            <div class="fld"><label class="lbl">Expected date</label><input type="@(Model.IsApproved && Model.ExpectedDateText == "" ? "text" : "date")" class="inp inp-sm" id="expectedDate" value="@(Model.IsApproved && Model.ExpectedDateText == "" ? "—" : Model.ExpectedDateText)" @dis></div>
           </div>
           <div class="fld" style="margin-bottom:0;"><label class="lbl">Status</label>
             <div><span class="bdg bdg-@Model.VStatus" id="statusBadge">@Jinja.Title(Model.VStatus)</span></div></div>
@@ -309,12 +309,13 @@
     else if (Model.IsApproved)
     {
       <button type="button" class="btn btn-d" id="unapproveBtn">Unapprove</button>
+      <a href="/inventory/purchase-invoice/?order=@Model.Id&amp;supplier=@Model.PartyIdText" class="btn btn-p" id="billBtn" title="Open an invoice with this order on it">Bill</a>
     }
     @if (Model.Id is int printId and > 0)
     {
       <a href="/inventory/purchases/@printId/print" target="_blank" class="btn btn-o" id="printBtn">Print</a>
     }
-    <a href="/inventory/purchases/list" class="btn btn-o">Cancel</a>
+    <a href="/inventory/purchases/list" class="btn btn-o">@(Model.Id is > 0 ? "Back to list" : "Cancel")</a>
   </div>
 </div>
 
@@ -474,8 +475,8 @@ function qsa(s,c){return(c||document).querySelectorAll(s)}
 function toast(m,t){var c=document.getElementById('toastContainer'),d=document.createElement('div');// Call sites say 'error'/'success'/'info'; the stylesheet keys on the
   // initial. Without this the toast got colour:#fff and no background —
   // white text on white, i.e. an invisible blank box.
-  var K={error:'e',success:'s',info:'i',warning:'w'};d.className='toast toast-'+(K[t]||t||'i');d.innerHTML=m+'<button style="background:none;border:none;color:inherit;font-size:16px;cursor:pointer;margin-left:auto;padding:0;line-height:1;" onclick="this.parentElement.remove()">&times;</button>';c.appendChild(d);setTimeout(function(){d.style.opacity='0';d.style.transition='opacity .3s';setTimeout(function(){d.remove()},300)},4000)}
-function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+  var K={error:'e',success:'s',info:'i',warning:'w'};d.className='toast toast-'+(K[t]||t||'i');d.innerHTML=esc(m)+'<button style="background:none;border:none;color:inherit;font-size:16px;cursor:pointer;margin-left:auto;padding:0;line-height:1;" onclick="this.parentElement.remove()">&times;</button>';c.appendChild(d);setTimeout(function(){d.style.opacity='0';d.style.transition='opacity .3s';setTimeout(function(){d.remove()},300)},4000)}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&#34;').replace(/'/g,'&#39;')}
 function fmt(v){return window.formatAmount(v,2)}
 function cv(s){return parseFloat((s||'').toString().replace(/Rs\.\s*/,'').replace(/,/g,'').replace('-',''))||0}
 function showConfirm(t,m,cb){document.getElementById('confirmTitle').textContent=t;document.getElementById('confirmMsg').textContent=m;document.getElementById('confirmModal').classList.add('show');confirmCallback=cb}
@@ -512,7 +513,7 @@ document.getElementById('settingsApplyWHT')?.addEventListener('change',function(
 
 // Supplier autocomplete
 var si=document.getElementById('supplierSearch'),sd=document.getElementById('supplierDropdown'),sid=document.getElementById('supplierId'),shl=-1,sl=[];
-function rSup(l){sl=l;shl=-1;if(!l||!l.length){sd.classList.remove('show');return}sd.innerHTML=l.map(function(s,i){return'<div class="ac-it" data-index="'+i+'" data-id="'+s.id+'" data-name="'+s.name.replace(/'/g,"\\'")+'"><span class="ac-n">'+s.name+'</span><span class="ac-s">'+(s.city||'')+' '+(s.phone||'')+'</span></div>'}).join('');sd.classList.add('show')}
+function rSup(l){sl=l;shl=-1;if(!l||!l.length){sd.classList.remove('show');return}sd.innerHTML=l.map(function(s,i){return'<div class="ac-it" data-index="'+i+'" data-id="'+s.id+'" data-name="'+esc(s.name)+'"><span class="ac-n">'+esc(s.name)+'</span><span class="ac-s">'+esc(s.city)+' '+esc(s.phone)+'</span></div>'}).join('');sd.classList.add('show')}
 si.addEventListener('keydown',async function(e){if(!editable)return;if(e.key===' '){e.preventDefault();rSup(await loadSuppliers(''));return}if(e.key==='ArrowDown'){e.preventDefault();shl=Math.min(shl+1,sl.length-1);hSup();return}if(e.key==='ArrowUp'){e.preventDefault();shl=Math.max(shl-1,0);hSup();return}if(e.key==='Enter'&&sd.classList.contains('show')&&shl>=0){sSup(shl);return}if(e.key==='Escape'){sd.classList.remove('show');return}})
 si.addEventListener('input',async function(){if(!editable)return;var q=this.value.trim();if(!q.length){sd.classList.remove('show');return}rSup(await loadSuppliers(q))})
 si.addEventListener('blur',function(){setTimeout(function(){sd.classList.remove('show')},200)})
@@ -544,7 +545,7 @@ var pai=document.getElementById('partyAccountSearch');
 if(pai){(function(){
   var pdd=document.getElementById('partyAccountDropdown'),pid=document.getElementById('partyAccountId'),phl=-1,pl=[];
   function loadAccts(q){return fetchJSON('/accounting/api/accounts?q='+encodeURIComponent(q))}
-  function rA(l){pl=l;phl=-1;if(!l||!l.length){pdd.classList.remove('show');return}pdd.innerHTML=l.map(function(a,i){return'<div class="ac-it" data-index="'+i+'"><span class="ac-n">'+a.code+' — '+a.name+'</span><span class="ac-s">'+a.type+'</span></div>'}).join('');pdd.classList.add('show')}
+  function rA(l){pl=l;phl=-1;if(!l||!l.length){pdd.classList.remove('show');return}pdd.innerHTML=l.map(function(a,i){return'<div class="ac-it" data-index="'+i+'"><span class="ac-n">'+esc(a.code)+' — '+esc(a.name)+'</span><span class="ac-s">'+esc(a.type)+'</span></div>'}).join('');pdd.classList.add('show')}
   function sA(i){var t=pl[i];if(!t)return;pid.value=t.id;pai.value=t.code+' — '+t.name;pdd.classList.remove('show')}
   pai.addEventListener('keydown',async function(e){if(!editable)return;if(e.key===' '&&!this.value){e.preventDefault();rA(await loadAccts(''));return}if(e.key==='ArrowDown'){e.preventDefault();phl=Math.min(phl+1,pl.length-1);pdd.querySelectorAll('.ac-it').forEach(function(el,i){el.classList.toggle('hl',i===phl)});return}if(e.key==='ArrowUp'){e.preventDefault();phl=Math.max(phl-1,0);pdd.querySelectorAll('.ac-it').forEach(function(el,i){el.classList.toggle('hl',i===phl)});return}if(e.key==='Enter'&&pdd.classList.contains('show')&&phl>=0){e.preventDefault();sA(phl);return}if(e.key==='Escape'){pdd.classList.remove('show')}})
   pai.addEventListener('input',async function(){if(!editable)return;var q=this.value.trim();if(!q){pid.value='';pdd.classList.remove('show');return}rA(await loadAccts(q))})
@@ -616,7 +617,7 @@ function refreshCols(){var d=getMode('discount'),c=getMode('charges'),t=getMode(
 
 // Product autocomplete per row
 function setupDescInput(inp){var row=inp.closest('tr'),drop=row.querySelector('.ac-dd'),hl=-1,list=[];
-function render(l){hl=-1;if(!l||!l.length){drop.classList.remove('show');return}drop.innerHTML=l.map(function(p,i){return'<div class="ac-it" data-index="'+i+'" data-id="'+p.id+'" data-name="'+p.name+'" data-sku="'+p.sku+'" data-price="'+p.unit_price+'" data-stock="'+p.current_stock+'" data-unit="'+p.unit+'"><span class="ac-n">'+p.name+'</span><span class="ac-s">'+p.sku+' &bull; Stock: '+p.current_stock+'</span></div>'}).join('');drop.classList.add('show')}
+function render(l){hl=-1;if(!l||!l.length){drop.classList.remove('show');return}drop.innerHTML=l.map(function(p,i){return'<div class="ac-it" data-index="'+i+'" data-id="'+p.id+'" data-name="'+esc(p.name)+'" data-sku="'+esc(p.sku)+'" data-price="'+p.unit_price+'" data-stock="'+p.current_stock+'" data-unit="'+esc(p.unit)+'"><span class="ac-n">'+esc(p.name)+'</span><span class="ac-s">'+esc(p.sku)+' &bull; Stock: '+p.current_stock+'</span></div>'}).join('');drop.classList.add('show')}
 inp.addEventListener('keydown',async function(e){if(e.key===' '){e.preventDefault();list=await loadProducts('');render(list);return}if(e.key==='ArrowDown'){e.preventDefault();hl=Math.min(hl+1,list.length-1);hlr();return}if(e.key==='ArrowUp'){e.preventDefault();hl=Math.max(hl-1,0);hlr();return}if(e.key==='Enter'){if(e.shiftKey)return;e.preventDefault();if(drop.classList.contains('show')&&hl>=0&&list[hl]){selP(hl);return}var inputs=row.querySelectorAll('.ri:not(:disabled):not(.rc)'),last=inputs[inputs.length-1];if(e.target===last){addRow({});setTimeout(function(){var nr=document.getElementById('itemsBody').lastElementChild,ni=nr.querySelectorAll('.ri:not(:disabled):not(.rc)');if(ni.length)ni[0].focus()},50)}return}if(e.key==='Escape'){drop.classList.remove('show');return}})
 inp.addEventListener('input',async function(){var q=this.value.trim();if(!q.length){drop.classList.remove('show');return}list=await loadProducts(q);render(list)})
 inp.addEventListener('blur',function(){setTimeout(function(){drop.classList.remove('show')},200)})
@@ -627,7 +628,7 @@ drop.addEventListener('mousedown',function(e){var t=e.target.closest('.ac-it');i
 
 // Row management
 function addRow(data,noFocus){var tbody=document.getElementById('itemsBody'),tr=document.createElement('tr');rowCount++;var d=getMode('discount'),c=getMode('charges'),t=getMode('tax'),id=d==='individual',ic=c==='individual',it=t==='individual',dis=editable?'':'disabled';tr.dataset.productId=(data&&data.product_id)||'';tr.dataset.weight=(data&&data.weight)||0;
-tr.innerHTML='<td class="rn">'+rowCount+'</td><td><input type="text" class="ri ac-code" data-col="code" placeholder="SKU" value="'+((data&&data.product&&data.product.sku)||(data&&data.product_sku)||'')+'" '+dis+'></td><td><div class="ac-wrap"><textarea class="ri ac-desc-input" data-col="description" placeholder="Search or Space..." rows="1" style="resize:none;overflow:hidden" '+dis+'>'+esc(data&&data.description||'')+'</textarea><div class="ac-dd"></div><div class="info-badge" style="font-size:10px;color:var(--light);"></div></div></td><td><input type="number" class="ri num" data-col="quantity" value="'+((data&&data.quantity)||1)+'" min="0.01" step="any" '+dis+'></td><td><span class="ri rc ac-unit">'+((data&&data.unit)||'pcs')+'</span></td><td><input type="number" class="ri num" data-col="unit_price" value="'+((data&&data.unit_price)||0)+'" step="0.01" min="0" '+dis+'></td><td><input type="text" class="ri rc num" data-col="amount" value="0" readonly></td><td class="c-disc" style="'+(id?'':'display:none;')+'"><div class="row-disc"><input type="number" class="ri num" data-col="discount_pct" value="'+((data&&data.discount_pct)||0)+'" step="0.01" min="0" max="100" '+(editable&&id?'':'disabled')+'></div></td><td class="c-disc" style="'+(id?'':'display:none;')+'"><div class="row-disc"><input type="number" class="ri num" data-col="discount_amount" value="'+((data&&data.discount_amount)||0)+'" step="0.01" min="0" '+(editable&&id?'':'disabled')+'></div></td><td class="c-chg" style="'+(ic?'':'display:none;')+'"><input type="text" class="ri rc num" data-col="line_charge" value="0" readonly></td><td class="c-tax" style="'+(it?'':'display:none;')+'"><div class="row-tax"><input type="number" class="ri num" data-col="sales_tax_pct" value="'+((data&&data.sales_tax_pct)||0)+'" step="0.01" min="0" max="100" '+(editable&&it?'':'disabled')+'></div></td><td class="c-net" style="'+((id||ic)?'':'display:none;')+'"><input type="text" class="ri rc num" data-col="net_amount" value="0" readonly></td><td><div class="ra"><button type="button" class="del" onclick="removeRow(this)">&times;</button></div></td>';
+tr.innerHTML='<td class="rn">'+rowCount+'</td><td><input type="text" class="ri ac-code" data-col="code" placeholder="SKU" value="'+esc((data&&data.product&&data.product.sku)||(data&&data.product_sku)||'')+'" '+dis+'></td><td><div class="ac-wrap"><textarea class="ri ac-desc-input" data-col="description" placeholder="Search or Space..." rows="1" style="resize:none;overflow:hidden" '+dis+'>'+esc(data&&data.description||'')+'</textarea><div class="ac-dd"></div><div class="info-badge" style="font-size:10px;color:var(--light);"></div></div></td><td><input type="number" class="ri num" data-col="quantity" value="'+((data&&data.quantity)||1)+'" min="0.01" step="any" '+dis+'></td><td><span class="ri rc ac-unit">'+esc((data&&data.unit)||'pcs')+'</span></td><td><input type="number" class="ri num" data-col="unit_price" value="'+((data&&data.unit_price)||0)+'" step="0.01" min="0" '+dis+'></td><td><input type="text" class="ri rc num" data-col="amount" value="0" readonly></td><td class="c-disc" style="'+(id?'':'display:none;')+'"><div class="row-disc"><input type="number" class="ri num" data-col="discount_pct" value="'+((data&&data.discount_pct)||0)+'" step="0.01" min="0" max="100" '+(editable&&id?'':'disabled')+'></div></td><td class="c-disc" style="'+(id?'':'display:none;')+'"><div class="row-disc"><input type="number" class="ri num" data-col="discount_amount" value="'+((data&&data.discount_amount)||0)+'" step="0.01" min="0" '+(editable&&id?'':'disabled')+'></div></td><td class="c-chg" style="'+(ic?'':'display:none;')+'"><input type="text" class="ri rc num" data-col="line_charge" value="0" readonly></td><td class="c-tax" style="'+(it?'':'display:none;')+'"><div class="row-tax"><input type="number" class="ri num" data-col="sales_tax_pct" value="'+((data&&data.sales_tax_pct)||0)+'" step="0.01" min="0" max="100" '+(editable&&it?'':'disabled')+'></div></td><td class="c-net" style="'+((id||ic)?'':'display:none;')+'"><input type="text" class="ri rc num" data-col="net_amount" value="0" readonly></td><td><div class="ra"><button type="button" class="del" onclick="removeRow(this)">&times;</button></div></td>';
 tbody.appendChild(tr);
 var ci=tr.querySelector('.ac-code');if(ci){ci.addEventListener('input',async function(){var v=this.value.trim().toLowerCase();if(v.length===1)autoAddCheck();var m=allProducts.find(function(p){return p.sku.toLowerCase()===v});
 // The preloaded cache holds only the first 20 products, so an exact SKU that
@@ -721,7 +722,7 @@ function renderCharges(){
 }
 function setupChargeAcct(inp,idx){
   var row=inp.closest('.chg-card'),drop=row.querySelector('.ac-dd'),hl=-1,list=[],hid=row.querySelector('.chg-acct-id');
-  async function doSearch(q){list=await loadAccounts(q);hl=-1;if(!list||!list.length){drop.classList.remove('show');return}drop.innerHTML=list.map(function(a,i){return'<div class="ac-it" data-index="'+i+'"><span class="ac-n">'+a.code+' — '+a.name+'</span><span class="ac-s">'+a.type+'</span></div>'}).join('');drop.classList.add('show')}
+  async function doSearch(q){list=await loadAccounts(q);hl=-1;if(!list||!list.length){drop.classList.remove('show');return}drop.innerHTML=list.map(function(a,i){return'<div class="ac-it" data-index="'+i+'"><span class="ac-n">'+esc(a.code)+' — '+esc(a.name)+'</span><span class="ac-s">'+esc(a.type)+'</span></div>'}).join('');drop.classList.add('show')}
   inp.addEventListener('focus',function(){doSearch(this.value.trim())});
   inp.addEventListener('mousedown',function(){var v=this.value.trim();setTimeout(function(){doSearch(v)},0)});
   inp.addEventListener('keydown',function(e){if(e.key===' '&&!this.value){e.preventDefault();doSearch('');return}if(e.key==='ArrowDown'){e.preventDefault();hl=Math.min(hl+1,list.length-1);dohl();return}if(e.key==='ArrowUp'){e.preventDefault();hl=Math.max(hl-1,0);dohl();return}if(e.key==='Enter'&&drop.classList.contains('show')&&hl>=0){e.preventDefault();sel(hl);return}if(e.key==='Escape'){drop.classList.remove('show')}});
@@ -898,6 +899,7 @@ function collectData(action){
     })
   });
   function g(id){return document.getElementById(id)?.value||0}
+  function gt(id){return document.getElementById(id)?.value||''}   // text: an empty box is empty, not 0
   function gb(id){return document.getElementById(id)?.checked||false}
   return {
     id:g('orderId')||null,
@@ -915,11 +917,11 @@ function collectData(action){
     global_sales_tax_pct:g('globalSalesTaxPct'),
     withholding_tax_pct:g('withholdingTaxPct'),
     apply_withholding_tax:document.getElementById('withholdingTaxRow').style.display!=='none',
-    notes:g('orderNotes'),
-    driver_name:g('driverName'),
-    driver_contact:g('driverContact'),
-    vehicle_number:g('vehicleNumber'),
-    gate_pass:g('gatePass'),
+    notes:gt('orderNotes'),
+    driver_name:gt('driverName'),
+    driver_contact:gt('driverContact'),
+    vehicle_number:gt('vehicleNumber'),
+    gate_pass:gt('gatePass'),
     subtotal:LAST.subtotal,
     total_discount:LAST.discount,
     total_charges:LAST.billed,
@@ -930,22 +932,27 @@ function collectData(action){
   }
 }
 
+var savingOrder=false;   // one press, one save: two quick presses would make two orders
 async function saveOrder(action){
+  if(savingOrder)return;
   var data=collectData(action);
   if(!data.supplier_id){toast('Select a supplier','error');return}
   if(!data.items.length){toast('Add at least one item','error');return}
-  var btn=document.getElementById(action==='approve'?'saveApproveBtn':'saveBtn');
-  if(btn)btn.disabled=true;
+  savingOrder=true;
+  var btns=Array.prototype.filter.call(document.querySelectorAll('#saveBtn,#saveApproveBtn,#saveChangesBtn,#approveBtn'),function(b){return !b.disabled});
+  btns.forEach(function(b){b.disabled=true});
+  var leaving=false;
   try{
     var r=await fetch('/inventory/purchases/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
     var res=await r.json();
     if(res.ok){
       toast(res.message,'success');
-      if(res.status==='approved'){setTimeout(function(){window.location.href='/inventory/purchases/'+res.id},800)}
+      if(res.status==='approved'){leaving=true;setTimeout(function(){window.location.href='/inventory/purchases/'+res.id},800)}
       else{document.getElementById('orderId').value=res.id;document.getElementById('poNumber').value=res.number||''}
     }else{toast(res.error||'Save failed','error')}
   }catch(e){toast('Network error','error')}
-  if(btn)btn.disabled=false
+  // An approved order is on its way to its own page: the buttons stay off until it opens.
+  if(!leaving){savingOrder=false;btns.forEach(function(b){b.disabled=false})}
 }
 document.getElementById('saveBtn')?.addEventListener('click',function(){saveOrder('save')});
 document.getElementById('saveApproveBtn')?.addEventListener('click',function(){saveOrder('approve')});

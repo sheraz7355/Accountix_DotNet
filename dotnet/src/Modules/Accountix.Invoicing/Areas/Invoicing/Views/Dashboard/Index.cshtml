@@ -4,29 +4,35 @@
     ViewData["Heading"] = "Invoicing Dashboard";
     var p = Model.Perf;
     var c = Model.Chart;
-    var gp = c.Series[2];
     string? nf = Context.Access()?.Profile?.NumberFormat ?? "en";
     string A(double v) => Py.Amount(v, 0, nf);
+    // The axis says 20M, not 20,000,000, which ran off the card.
+    string Short(double v)
+    {
+        double a = Math.Abs(v);
+        string s = a >= 1e9 ? $"{a / 1e9:0.##}B" : a >= 1e6 ? $"{a / 1e6:0.##}M" : a >= 1e3 ? $"{a / 1e3:0.##}K" : $"{a:0.##}";
+        return v < 0 ? $"({s})" : s;
+    }
     string R(double v) => Py.Repr(v);
     string Clamp(double margin) { double a = Math.Max(margin, 0); return a > 100 ? "100" : (margin < 0 ? "0" : Py.Repr(a)); }
 }
 @section Head {
 <style>
-/* â”€â”€ Performance â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+/* Performance
    The dashboard is one thing: how the business is doing. It used to be a
    settlement strip plus nine document-count tiles above the fold; those were
    removed, along with the queries feeding them, so the first screen answers a
    question instead of listing inventory.
 
-   The component language follows DESIGN.md â€” white surfaces on a neutral
+   The component language follows DESIGN.md : white surfaces on a neutral
    ground, hairline borders, small muted labels over large ink values, and
    colour only where it means something. Palette tokens live in
    static/css/ui.css; nothing here hardcodes one except the pre-v2 fallback.
 
-   SERIES COLOUR â€” EMPHASIS, NOT A CATEGORICAL SET
+   SERIES COLOUR : EMPHASIS, NOT A CATEGORICAL SET
    Three saturated hues would be three things shouting. Revenue is ink,
    purchases is the muted grey AND dashed, and the single accent goes to gross
-   profit â€” the number the chart exists to answer. Identity therefore comes
+   profit : the number the chart exists to answer. Identity therefore comes
    from three separate channels (lightness, dash pattern, chroma), so the
    chart survives greyscale printing and colour-vision deficiency alike, which
    no three-hue set does. Measured all-pairs against both surfaces: worst CVD
@@ -74,7 +80,7 @@
   letter-spacing:-.025em;font-variant-numeric:tabular-nums;line-height:1.1}
 .perf-kpi-delta{margin-top:9px;font-size:12px;font-weight:500;
   display:flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
-/* Up is the accent, down is the olive warn tone â€” not red. A softer month is
+/* Up is the accent, down is the olive warn tone : not red. A softer month is
    information, not an error, and a dashboard that shouts at every dip stops
    being read. */
 .perf-kpi-delta.up{color:var(--success)}
@@ -100,16 +106,14 @@
 .perf-svg{display:block;width:100%;height:auto;overflow:visible}
 .perf-grid{stroke:var(--border-soft);stroke-width:1;vector-effect:non-scaling-stroke}
 .perf-zero{stroke:var(--border);stroke-width:1;vector-effect:non-scaling-stroke}
-.perf-tick{fill:var(--light);font-size:10px;font-variant-numeric:tabular-nums}
-.perf-xlab{fill:var(--light);font-size:10px}
+.perf-tick{fill:var(--light);font-size:8px;font-variant-numeric:tabular-nums}
+.perf-xlab{fill:var(--light);font-size:8px}
 .perf-line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;
   vector-effect:non-scaling-stroke}
 /* Purchases is the context series: thinner, dashed, muted. The dash is the
    second identity channel, so the pair still reads with colour removed. */
 .perf-line[data-s="pur"]{stroke-width:1.5;stroke-dasharray:4 3}
 .perf-pt{stroke:var(--card);stroke-width:1.5;vector-effect:non-scaling-stroke}
-.perf-endlab{fill:var(--text);font-size:10.5px;font-weight:600;
-  font-variant-numeric:tabular-nums}
 .perf-cross{stroke:var(--muted);stroke-width:1;vector-effect:non-scaling-stroke;
   opacity:0;pointer-events:none}
 .perf-hit{fill:transparent;cursor:crosshair}
@@ -128,7 +132,8 @@
 
 /* The table is the chart's accessible twin, not a fallback: it carries every
    value for a reader who cannot separate the lines. */
-.perf-table-wrap{margin-top:6px}
+.perf-table-wrap{margin-top:6px;overflow-x:auto}
+.perf-table th{white-space:normal}
 .perf-table-wrap summary{cursor:pointer;font-size:11.5px;color:var(--muted);padding:6px 0}
 .perf-table{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:4px}
 .perf-table th,.perf-table td{padding:5px 8px;text-align:right;
@@ -150,7 +155,7 @@
       <p class="perf-sub">
         <span class="perf-tick-dot"></span>
         @p.Year &middot; approved invoices, net of tax and of returns
-        &middot; gross profit carries no operating costs
+        &middot; not profit: stock still on the shelf is counted as spent
       </p>
     </div>
     @* GET, so a filtered dashboard is a shareable URL that survives a refresh. *@
@@ -205,7 +210,7 @@
       @* The bar is the margin, clamped: a margin over 100% is not drawable and
          a negative one has no bar to draw. *@
       <div class="perf-bar"><span style="width:@(Clamp(margin))%;"></span></div>
-      <div class="perf-kpi-foot">@Py.Fixed(margin, 1)% margin on @A(p.Totals.Revenue) revenue</div>
+      <div class="perf-kpi-foot">@Py.Fixed(margin, 1)% of @A(p.Totals.Revenue) revenue</div>
       }
       else if (sr.Key == "revenue")
       {
@@ -222,7 +227,7 @@
   <div class="perf-chart">
     <div class="perf-chart-head">
       <h3 class="perf-chart-h">Monthly trend, @p.Year</h3>
-      <span class="perf-cap">Gross profit is the accented line. Purchases is dashed.</span>
+      <span class="perf-cap">Sales less purchases is the accented line. Purchases is dashed.</span>
     </div>
     <div class="perf-legend">
       @foreach (var sr in c.Series)
@@ -236,11 +241,11 @@
 
     <div class="perf-plot">
       <svg class="perf-svg" id="perf-svg" viewBox="0 0 @R(c.ViewW) @R(c.ViewH)"
-           role="img" aria-label="Monthly revenue, purchases and gross profit for @p.Year">
+           role="img" aria-label="Monthly revenue, purchases and the difference for @p.Year">
         @foreach (var t in c.Ticks)
         {
         <line class="perf-grid" x1="@R(c.PadL)" y1="@R(t.Y)" x2="@R(c.PlotR)" y2="@R(t.Y)"/>
-        @Html.Raw($"<text class=\"perf-tick\" x=\"{R(c.PadL - 8)}\" y=\"{R(t.Y + 3)}\" text-anchor=\"end\">{A(t.V)}</text>")
+        @Html.Raw($"<text class=\"perf-tick\" x=\"{R(c.PadL - 8)}\" y=\"{R(t.Y + 3)}\" text-anchor=\"end\">{Short(t.V)}</text>")
         }
         @if (c.ZeroY != c.PlotB)
         {
@@ -263,9 +268,6 @@
         <circle class="perf-pt" cx="@R(dot.X)" cy="@R(dot.Y)" r="2.6" style="fill:var(--s-@(sr.Var))"/>
           }
         }
-
-        @* One direct label, on the series the chart is about. *@
-        <text class="perf-endlab" x="@R(gp.Last.X - 6)" y="@R(gp.Last.Y - 9)" text-anchor="end">@A(p.Months[11].Gross)</text>
 
         @foreach (var sr in c.Series)
         {
@@ -302,7 +304,7 @@
 /* Crosshair + tooltip for the performance chart. An SVG chart that cannot be
    interrogated point-by-point makes the reader estimate values off gridlines,
    so the hover layer is part of the chart rather than an enhancement.
-   Everything it needs is in the JSON block above â€” no refetch, no library. */
+   Everything it needs is in the JSON block above : no refetch, no library. */
 (function () {
   var svg = document.getElementById("perf-svg");
   var tip = document.getElementById("perf-tip");

@@ -20,6 +20,11 @@ public sealed class ErrorAnswersMiddleware(RequestDelegate next, ILogger<ErrorAn
         try
         {
             await next(http);
+            await ExplainAsync(http);
+        }
+        catch (OperationCanceledException) when (http.RequestAborted.IsCancellationRequested)
+        {
+            // The reader went to another page before this one was ready: nobody is waiting, and nothing is wrong.
         }
         catch (UnknownExportFormatException) when (!http.Response.HasStarted)
         {
@@ -51,6 +56,20 @@ public sealed class ErrorAnswersMiddleware(RequestDelegate next, ILogger<ErrorAn
         }
     }
 
+    /// <summary>A page that is refused or not there says so and offers a way on; with no body the browser shows its own error screen.</summary>
+    private static Task ExplainAsync(HttpContext http)
+    {
+        var r = http.Response;
+        if (r.HasStarted || r.StatusCode is not (403 or 404) || r.ContentLength is > 0 || r.ContentType is not null
+            || !HttpMethods.IsGet(http.Request.Method) || http.Request.WantsJson()
+            || !http.Request.Headers.Accept.ToString().Contains("text/html", StringComparison.Ordinal))
+            return Task.CompletedTask;
+        r.ContentType = "text/html; charset=utf-8";
+        return r.WriteAsync(r.StatusCode == 403
+            ? ErrorPage(403, "Not allowed", "Your account cannot open this page. Ask your company's admin if you need it.")
+            : ErrorPage(404, "Not found", "This page or record does not exist, or it belongs to another company."));
+    }
+
     private static async Task Answer(HttpContext http, ITempDataDictionaryFactory tempData, int status, string message, string? to)
     {
         http.Response.Clear();
@@ -71,14 +90,15 @@ public sealed class ErrorAnswersMiddleware(RequestDelegate next, ILogger<ErrorAn
         <meta name='viewport' content='width=device-width,initial-scale=1'>
         <title>{{{code}}} · {{{System.Net.WebUtility.HtmlEncode(title)}}}</title>
         <style>
-        body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f1f5f9;color:#1e293b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}
-        .box{background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,.06);padding:40px 44px;max-width:440px;text-align:center}
-        .code{font-size:56px;font-weight:800;color:#2563eb;line-height:1;margin:0}h1{font-size:20px;margin:12px 0 6px}p{color:#64748b;font-size:14px;margin:0 0 22px}
-        a{display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:9px 20px;border-radius:6px;font-size:14px;font-weight:600}
-        @media (prefers-color-scheme: dark){body{background:#0e0e0e;color:#e5e5e5}.box{background:#1a1a1a;border-color:#333}}
+        body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f4f5f4;color:#161616;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px;box-sizing:border-box}
+        .box{background:#fff;border:1px solid #e3e3e1;border-radius:10px;padding:36px 40px;max-width:420px;text-align:center}
+        .code{font-size:14px;font-weight:600;color:#6b6b69;margin:0}h1{font-size:22px;margin:8px 0}p{color:#5c5c5a;font-size:14px;line-height:1.5;margin:0 0 22px}
+        a{display:inline-block;background:#161616;color:#fff;text-decoration:none;padding:10px 20px;border-radius:6px;font-size:14px;font-weight:600}
+        a:focus-visible{outline:2px solid #1c6b52;outline-offset:2px}
+        @media (prefers-color-scheme: dark){body{background:#0e0e0e;color:#e5e5e5}.box{background:#1a1a1a;border-color:#333}p,.code{color:#a8a8a6}a{background:#f0f0ee;color:#161616}}
         </style></head><body><div class='box'>
         <p class='code'>{{{code}}}</p><h1>{{{System.Net.WebUtility.HtmlEncode(title)}}}</h1><p>{{{System.Net.WebUtility.HtmlEncode(message)}}}</p>
-        <a href='/'>&larr; Back to dashboard</a></div></body></html>
+        <a href='/'>Go to the dashboard</a></div></body></html>
         """;
 }
 

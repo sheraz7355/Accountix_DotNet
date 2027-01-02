@@ -300,6 +300,8 @@
   // The preview is rendered by the server: the design HTML is generated in
   // Python, and a JS reimplementation would be a second source of truth that
   // drifts from what actually prints.
+  // The HTML of a custom template runs no script of its own here (OwnScripts).
+  var FRAME_POLICY = @Json.Serialize(OwnScripts.FramePolicy(Context.Request, Accountix.Invoicing.Services.InvoiceDesigns.SheetFitJs));
   var pending = false, inFlight = false;
   function refresh() {
     if (inFlight) { pending = true; return; }
@@ -311,6 +313,7 @@
         var d = frame.contentDocument;
         d.open();
         d.write('<!doctype html><html><head><meta charset="utf-8">' +
+                '<meta http-equiv="Content-Security-Policy" content="' + FRAME_POLICY + '">' +
                 '<style>body{margin:0;background:#fff;}</style></head><body>' +
                 html + '</body></html>');
         d.close();
@@ -427,6 +430,7 @@
           if (!d) return;
           d.open();
           d.write('<!doctype html><html><head><meta charset="utf-8">' +
+                '<meta http-equiv="Content-Security-Policy" content="' + FRAME_POLICY + '">' +
                   '<style>html,body{margin:0;background:#fff;}</style></head><body>' +
                   html + '</body></html>');
           d.close();

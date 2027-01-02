@@ -90,25 +90,24 @@ public class PageTests
     }
 
     [ReferenceFact]
-    public async Task Without_a_selection_the_registers_ask_for_one()
+    public async Task Without_a_selection_the_registers_show_trade_debtors_and_creditors()
     {
         var (td, tc) = await Exec.SeedAsync();
         try
         {
-            await Exec.ResetSelectionAsync();
             await using var host = await Hosts.ExecutiveAsync();
             var c = host.ClientFor(Exec.OwnerB, B);
+            string chosen = await c.HtmlAsync("/executive/receivables");       // the two accounts chosen by hand
+            await Exec.ResetSelectionAsync();
             string dash = await c.HtmlAsync("/executive/");
-            Assert.Contains("Receivables and payables need accounts selected", dash);
-            Assert.Contains("href=\"/executive/settings\" class=\"btn btn-primary\">Select accounts", dash);
-            Assert.Contains("Profitability ·", dash);           // profit and liquidity need no selection
+            Assert.DoesNotContain("Receivables and payables need accounts selected", dash);     // used to read 0.00 owed until someone found Settings
+            Assert.Contains("Profitability ·", dash);
             string reg = await c.HtmlAsync("/executive/receivables");
-            Assert.Contains("No accounts selected yet", reg);
-            Assert.DoesNotContain("export-group", reg);         // no exports until configured
-            var r = await c.GetAsync($"/executive/party/{td}");
-            Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
-            Assert.Equal("/executive/receivables", r.Headers.Location!.OriginalString);
-            Assert.Contains("not in the executive report scope", await c.HtmlAsync("/executive/receivables"));
+            Assert.DoesNotContain("No accounts selected yet", reg);
+            Assert.Contains("export-group", reg);
+            string Rows(string h) => h[h.IndexOf("<tbody", StringComparison.Ordinal)..h.LastIndexOf("</tbody>", StringComparison.Ordinal)];
+            Assert.Equal(Rows(chosen), Rows(reg));
+            Assert.Equal(HttpStatusCode.OK, (await c.GetAsync($"/executive/party/{await Exec.AccountIdAsync("1-01-02-01-9102", B)}")).StatusCode);
         }
         finally
         {

@@ -38,12 +38,21 @@ public static class ProjectStages
         return name.Length == 0 ? null : (await AddAsync(db, name, now, ct)).Id;
     }
 
+    /// <summary>The company's stage list changes one person at a time, or two vouchers naming the same new stage together
+    /// would both add it and one of them fail. Call inside a transaction: the turn ends with it.</summary>
+    public static Task TurnAsync(AccountixDbContext db) => db.SerializeAsync("project-stages", db.Company.CompanyId);
+
     /// <summary>The stage of that name, added at the end of the list when the company has none.</summary>
     public static async Task<ProjectStage> AddAsync(AccountixDbContext db, string name, DateTime now, CancellationToken ct = default)
     {
         name = Clean(name);
         string lower = name.ToLowerInvariant();
         var stage = await db.Set<ProjectStage>().FirstOrDefaultAsync(s => s.Name.ToLower() == lower, ct);
+        if (stage is not { IsActive: true })      // about to be added or switched on again: wait for the turn before writing anything
+        {
+            await TurnAsync(db);
+            stage = await db.Set<ProjectStage>().FirstOrDefaultAsync(s => s.Name.ToLower() == lower, ct);
+        }
         if (stage is null)
         {
             int last = await db.Set<ProjectStage>().MaxAsync(s => (int?)s.SortOrder, ct) ?? 0;

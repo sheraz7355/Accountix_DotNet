@@ -273,6 +273,12 @@
   window.addEventListener('resize', function () { clearTimeout(fitT); fitT = setTimeout(fitDesc, 120); });
   labelRows(); setTimeout(fitDesc, 0); setTimeout(fitDesc, 700);
 
+  // A saved invoice opens with its own figures, not 0.00 until the product list has come.
+  var saved = $('#invoiceId');
+  if (saved && saved.value && typeof recalcRow === 'function') {
+    try { $$('#itemsBody tr').forEach(function (tr) { recalcRow(tr); }); refreshCols(); recalc(); } catch (e) { }
+  }
+
   // ── read-only document: empty fields read "—" ────────────────────────
   if ($('#docWrap.is-locked')) {
     $$('.hdr-strip input:disabled').forEach(function (el) {

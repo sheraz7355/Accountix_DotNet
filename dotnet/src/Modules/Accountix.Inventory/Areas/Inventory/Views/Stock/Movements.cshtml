@@ -3,6 +3,24 @@
 @{
     ViewData["Title"] = "Stock Movements";
     ViewData["Heading"] = "Stock Movements";
+    // What happened, in the words of the forms; the stored codes stay as they are.
+    static string Kind(string type) => type switch
+    {
+        "purchase_in" => "Purchase", "purchase_return_out" => "Purchase return",
+        "sale_out" => "Sale", "sales_return_in" => "Sales return",
+        "adjustment_in" or "adjustment_out" => "Adjustment",
+        _ => Accountix.Web.Infrastructure.ViewHelpers.Title(type.Replace('_', ' ')),
+    };
+    static (string Name, string? Url) Document(string? type, int? id) => type switch
+    {
+        "sales_invoice" => ("Sales invoice", $"/inventory/invoices/{id}"),
+        "purchase_invoice" => ("Purchase invoice", $"/inventory/purchase-invoice/{id}"),
+        "sales_return" => ("Sales return", $"/invoicing/sales-return/{id}"),
+        "purchase_return" => ("Purchase return", $"/inventory/purchase-return/{id}"),
+        "stock_adjustment" => ("Stock adjustment", $"/inventory/vouchers/adjustment/{id}"),
+        null or "" => ("-", null),
+        _ => (Accountix.Web.Infrastructure.ViewHelpers.Title(type.Replace('_', ' ')), null),
+    };
 }
 <div class="card">
   <div class="card-body" style="padding-bottom:8px;">
@@ -18,16 +36,18 @@
   </div>
   <div class="table-responsive">
     <table class="table">
-      <thead><tr><th>Date</th><th>Product</th><th>Type</th><th>Quantity</th><th>Reference</th><th>Notes</th></tr></thead>
+      <thead><tr><th>Date</th><th>Product</th><th>Type</th><th class="ux-num">Quantity</th><th>Reference</th><th>Notes</th></tr></thead>
       <tbody>
         @foreach (var m in Model.Movements)
         {
+        bool leaves = m.Type.EndsWith("_out");
+        var (document, url) = Document(m.ReferenceType, m.ReferenceId);
         <tr>
-          <td>@m.CreatedAt?.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)</td>
+          <td>@(m.CreatedAt is DateTime made ? Context.Local(made).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) : "")</td>
           <td>@m.Product</td>
-          <td><span class="badge @(m.Type.Contains("in") ? "badge-success" : "badge-danger")">@m.Type</span></td>
-          <td>@PyText.Qty(m.Quantity)</td>
-          <td>@(string.IsNullOrEmpty(m.ReferenceType) ? "-" : m.ReferenceType) #@(m.ReferenceId is int r && r != 0 ? r.ToString() : "-")</td>
+          <td><span class="badge @(leaves ? "badge-danger" : "badge-success")">@Kind(m.Type)</span></td>
+          <td class="ux-num">@(leaves && m.Quantity > 0 ? "-" : "")@PyText.Qty(m.Quantity)</td>
+          <td>@if (url is not null && m.ReferenceId is > 0) {<a href="@url">@document</a>} else {@document}</td>
           <td>@(string.IsNullOrEmpty(m.Notes) ? "-" : m.Notes)</td>
         </tr>
         }

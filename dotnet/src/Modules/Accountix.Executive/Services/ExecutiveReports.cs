@@ -165,6 +165,9 @@ public sealed class ExecutiveReports(AccountixDbContext db, CompanyContext compa
         return _kids!;
     }
 
+    /// <summary>Trade Debtors and Trade Creditors with their sub-accounts: the reports' accounts until a company chooses its own in Settings.</summary>
+    private static readonly string[] UsualPicks = ["1-01-02-01", "2-01-01-01"];
+
     /// <summary>selections(): the raw picks joined to the chart, in chart code order.</summary>
     public async Task<List<(ChartNode Account, bool IncludeChildren)>> SelectionsAsync(CancellationToken ct = default)
     {
@@ -176,6 +179,9 @@ public sealed class ExecutiveReports(AccountixDbContext db, CompanyContext compa
             .Select(x => new { x.AccountId, x.IncludeChildren })
             .ToListAsync(ct);
         _picks = rows.Where(r => byId.ContainsKey(r.AccountId)).Select(r => (byId[r.AccountId], r.IncludeChildren)).ToList();
+        // Nothing chosen yet: who owes the company and whom it owes, rather than a page that says 0.00 for both.
+        if (_picks.Count == 0)
+            _picks = (await ChartAsync(ct)).Where(a => UsualPicks.Contains(a.Code)).OrderBy(a => a.Code, StringComparer.Ordinal).Select(a => (a, true)).ToList();
         return _picks;
     }
 
@@ -293,9 +299,8 @@ public sealed class ExecutiveReports(AccountixDbContext db, CompanyContext compa
     {
         var chart = await ChartAsync(ct);
         var picked = new Dictionary<int, bool>();
-        foreach (var s in await db.Set<ExecAccountSelection>().AsNoTracking().OrderBy(s => s.Id)
-                     .Select(s => new { s.AccountId, s.IncludeChildren }).ToListAsync(ct))
-            picked[s.AccountId] = s.IncludeChildren;
+        foreach (var (account, deep1) in await SelectionsAsync(ct))
+            picked[account.Id] = deep1;
         var parents = chart.Where(a => a.ParentId is not null).Select(a => a.ParentId!.Value).ToHashSet();
         return chart.Select(a => new SelectableAccount(
             a.Id, a.Code, a.Name, a.Type, a.Level != 0 ? a.Level : 5, a.ParentId,

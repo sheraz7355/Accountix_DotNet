@@ -100,7 +100,7 @@ public sealed class FbrReportsController(AccountixDbContext db, FbrConfigs confi
         if (q.Length > 0)
         {
             string like = FbrWeb.Like(q);
-            rows = rows.Where(e => EF.Functions.ILike(e.InvoiceNumber!, like) || EF.Functions.ILike(e.Action, like));
+            rows = rows.Where(e => EF.Functions.ILike(e.InvoiceNumber!, like, ListSearch.Escape) || EF.Functions.ILike(e.Action, like, ListSearch.Escape));
         }
         int count = await rows.CountAsync(ct);
         page = Math.Clamp(page, 1, FbrWeb.Pages(count));

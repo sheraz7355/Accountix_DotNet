@@ -199,3 +199,7 @@ Nothing.
 ## Core / Web.Shared changes
 
 None.
+
+## Before accounts are chosen (2 January 2027)
+
+With no selection saved, the reports use Trade Debtors (`1-01-02-01`) and Trade Creditors (`2-01-01-01`) with their sub-accounts. A choice in Settings replaces them.

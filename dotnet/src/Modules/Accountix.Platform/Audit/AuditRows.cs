@@ -262,13 +262,14 @@ public sealed record AuditWho(int? UserId, string? UserName, string? Ip, string?
         return new AuditWho(uid, Trim(name, 200), ClientIp(http), path.Length > 300 ? path[..300] : path);
     }
 
-    /// <summary>account_security.client_ip: the first X-Forwarded-For address, else the peer (64 chars).</summary>
+    /// <summary>
+    /// Where the request came from (64 chars). UseForwardedHeaders has already put the address our own proxy
+    /// reported on the connection (FORWARDED_LIMIT says how many proxies are ours). The headers themselves are
+    /// never read here: a caller can write anything in them, and would get a fresh sign-in allowance each time.
+    /// </summary>
     public static string? ClientIp(HttpContext http)
     {
-        // UseForwardedHeaders moves the original header to X-Original-For.
-        string fwd = http.Request.Headers["X-Original-For"].ToString();
-        if (string.IsNullOrEmpty(fwd)) fwd = http.Request.Headers["X-Forwarded-For"].ToString();
-        string? ip = !string.IsNullOrEmpty(fwd) ? fwd.Split(',')[0].Trim() : http.Connection.RemoteIpAddress?.ToString();
+        string? ip = http.Connection.RemoteIpAddress?.ToString();
         if (ip is not null && ip.StartsWith("::ffff:", StringComparison.Ordinal)) ip = ip[7..];
         if (string.IsNullOrEmpty(ip)) return null;
         return ip.Length > 64 ? ip[..64] : ip;

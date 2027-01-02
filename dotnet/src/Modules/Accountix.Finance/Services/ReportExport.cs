@@ -812,7 +812,7 @@ public sealed partial class ReportExport(IHttpContextAccessor http, CompanyClock
             float f => PyFloat(f),
             bool b => b ? "True" : "False",
             IFormattable f => f.ToString(null, Inv),
-            _ => v.ToString() ?? "",
+            _ => CsvText.Harmless(v.ToString() ?? ""),
         };
         return s.IndexOfAny([',', '"', '\r', '\n']) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
     }

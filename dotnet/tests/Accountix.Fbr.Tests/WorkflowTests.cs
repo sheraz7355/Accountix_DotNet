@@ -57,6 +57,8 @@ public class WorkflowTests
         Assert.Null(await FbrData.DocAsync(draft));
         page = await (await c.GetAsync($"/fbr/select/?q={tag}")).Content.ReadAsStringAsync();
         Assert.DoesNotContain($"value=\"{a}\"", page);
+        // % and _ in a search are only characters: they used to find nothing at all, or everything.
+        Assert.DoesNotContain($"/fbr/invoices/{(await FbrData.DocAsync(a))!.Id}\"", await (await c.GetAsync("/fbr/invoices/?q=%25_%25")).Content.ReadAsStringAsync());
         Assert.Contains($"/fbr/invoices/{(await FbrData.DocAsync(a))!.Id}\"", await (await c.GetAsync($"/fbr/invoices/?q={tag}")).Content.ReadAsStringAsync());
         Assert.Null(await LockAsync(a));                                             // selected only: still free to change
 

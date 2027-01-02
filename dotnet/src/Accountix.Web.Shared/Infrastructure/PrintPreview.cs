@@ -23,6 +23,8 @@ public sealed partial class PrintPreview
     /// <summary>The choice on show, for the PDF and Excel links.</summary>
     public string Cols { get; init; } = "";
     public string BackLabel { get; init; } = "Back";
+    /// <summary>The app's own inline script inside <see cref="Html"/> (a custom template's sheet fitting); no other may run.</summary>
+    public string? OwnScript { get; init; }
 
     /// <summary>The number inside a CSS string (printed at the foot of each page): only harmless characters.</summary>
     public string CssNumber => Unsafe().Replace($"{Title} {Number}", "");
@@ -30,10 +32,10 @@ public sealed partial class PrintPreview
     [GeneratedRegex("[^A-Za-z0-9 ._/()-]")]
     private static partial Regex Unsafe();
 
-    public static PrintPreview Of(PrintDoc doc, string exportUrl, string backUrl, string? html = null) => new()
+    public static PrintPreview Of(PrintDoc doc, string exportUrl, string backUrl, string? html = null, string? ownScript = null) => new()
     {
         Title = doc.Title, Number = doc.Number, Status = doc.Status, Draft = doc.Draft, Html = html ?? PaperHtml.Render(doc),
-        ExportUrl = exportUrl, BackUrl = backUrl, Options = html is null ? doc.Options : [],
+        ExportUrl = exportUrl, BackUrl = backUrl, OwnScript = ownScript, Options = html is null ? doc.Options : [],
         Cols = doc.Options.Count == 0 ? "" : "&cols=" + string.Join(",", doc.Options.Where(o => o.On).Select(o => o.Key)),
     };
 }
@@ -53,7 +55,16 @@ public sealed class Letterheads(AccountixDbContext db, IHttpContextAccessor http
 
     private static string First(params string?[] v) => v.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))?.Trim() ?? "";
 
-    /// <summary>Orders, returns and vouchers wear the design of the company's sales invoice.</summary>
+    /// <summary>A voucher's own plain form: black on white, and the company's name in the colour of its logo.</summary>
+    public async Task<Letterhead> VoucherAsync(CancellationToken ct = default)
+    {
+        var head = await CurrentAsync(ct);
+        string? colour = head.LogoUrl.StartsWith(CompanyLogo.Address, StringComparison.Ordinal)
+            ? await db.Set<CompanyLogo>().AsNoTracking().Select(l => l.Colour).FirstOrDefaultAsync(ct) : null;
+        return head.With(PaperHtml.VoucherDesign, colour ?? head.Accent);
+    }
+
+    /// <summary>Orders and returns wear the design of the company's sales invoice.</summary>
     public async Task<Letterhead> CurrentAsync(CancellationToken ct = default)
     {
         var access = http.HttpContext?.Access();

@@ -29,7 +29,7 @@ public sealed class FbrMasterController(AccountixDbContext db, FbrReferenceData 
         if (q.Length > 0)
         {
             string like = FbrWeb.Like(q);
-            rows = rows.Where(x => EF.Functions.ILike(x.c.Name, like) || EF.Functions.ILike(x.c.TaxId!, like) || EF.Functions.ILike(x.b!.RegNo!, like));
+            rows = rows.Where(x => EF.Functions.ILike(x.c.Name, like, ListSearch.Escape) || EF.Functions.ILike(x.c.TaxId!, like, ListSearch.Escape) || EF.Functions.ILike(x.b!.RegNo!, like, ListSearch.Escape));
         }
         if (only) rows = rows.Where(x => x.b == null || x.b.RegistrationType == null || x.b.Province == null);
         int count = await rows.CountAsync(ct);
@@ -118,7 +118,7 @@ public sealed class FbrMasterController(AccountixDbContext db, FbrReferenceData 
         if (q.Length > 0)
         {
             string like = FbrWeb.Like(q);
-            rows = rows.Where(x => EF.Functions.ILike(x.p.Name, like) || EF.Functions.ILike(x.p.Sku, like) || EF.Functions.ILike(x.p.HsCode!, like));
+            rows = rows.Where(x => EF.Functions.ILike(x.p.Name, like, ListSearch.Escape) || EF.Functions.ILike(x.p.Sku, like, ListSearch.Escape) || EF.Functions.ILike(x.p.HsCode!, like, ListSearch.Escape));
         }
         if (only) rows = rows.Where(x => x.p.HsCode == null || x.p.HsCode == "");
         int count = await rows.CountAsync(ct);

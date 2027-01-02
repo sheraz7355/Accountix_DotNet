@@ -28,12 +28,12 @@
         <div class="form-row" style="padding:12px;">
             <div class="form-group"><label>Month</label>
                 <select name="month" class="form-control" id="sel-month">
-                    @for (int m = 1; m < 13; m++) { <option value="@m" selected="@(m == Model.Now.Month)">@m</option> }
+                    @for (int m = 1; m < 13; m++) { <option value="@m" selected="@(m == Model.Now.Month)">@System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(m)</option> }
                 </select>
             </div>
             <div class="form-group"><label>Year</label>
                 <select name="year" class="form-control" id="sel-year">
-                    @for (int y = 2024; y < 2028; y++) { <option value="@y" selected="@(y == Model.Now.Year)">@y</option> }
+                    @for (int y = 2024; y <= Math.Max(2027, DateTime.UtcNow.Year + 1); y++) { <option value="@y" selected="@(y == Model.Now.Year)">@y</option> }
                 </select>
             </div>
         </div>

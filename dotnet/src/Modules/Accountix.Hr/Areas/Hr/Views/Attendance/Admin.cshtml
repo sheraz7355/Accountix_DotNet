@@ -7,10 +7,10 @@
     <h1>All Attendance Records</h1>
     <form method="GET" style="display:flex;gap:8px;">
         <select name="month" class="form-control" style="width:auto;">
-            @for (int m = 1; m < 13; m++) { <option value="@m" selected="@(m == Model.Month)">@m</option> }
+            @for (int m = 1; m < 13; m++) { <option value="@m" selected="@(m == Model.Month)">@System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(m)</option> }
         </select>
         <select name="year" class="form-control" style="width:auto;">
-            @for (int y = 2024; y < 2028; y++) { <option value="@y" selected="@(y == Model.Year)">@y</option> }
+            @for (int y = 2024; y <= Math.Max(2027, DateTime.UtcNow.Year + 1); y++) { <option value="@y" selected="@(y == Model.Year)">@y</option> }
         </select>
         <button type="submit" class="btn btn-sm btn-outline">Filter</button>
     </form>

@@ -144,7 +144,7 @@ public sealed class SalesOrdersController(AccountixDbContext db, SalesOrderBook 
                 return (IReadOnlyList<object?>)c;
             }).ToList(),
             Totals = PaperTotals.Of(o.Subtotal ?? 0, total, "Freight and other charges", ("Sales tax" + rate, o.TotalTax ?? 0)),
-            AmountInWords = AmountWords.Of(total, head.Currency, Access.NumberFormat), Notes = o.Notes ?? "",
+            AmountInWords = AmountWords.Of(total, head.Currency, Access.NumberFormat), Notes = OrderText.Note(o.Notes) ?? "",
             Signatures = [("Prepared by", o.CreatedByNavigation?.FullName ?? ""), ("Approved by", o.ApprovedByNavigation?.FullName ?? ""), ("Customer", "")], NumberFormat = Access.NumberFormat,
         };
     }
@@ -170,10 +170,13 @@ public sealed class SalesOrdersController(AccountixDbContext db, SalesOrderBook 
         string status = Request.Query["status"].FirstOrDefault() ?? "";
         var q = db.Set<InvSalesOrder>().AsNoTracking();
         if (status.Length > 0) q = q.Where(o => o.Status == status);
+        string find = Request.Query["q"].FirstOrDefault() ?? "";
+        if (ListSearch.Like(find) is { } like)
+            q = q.Where(o => EF.Functions.ILike(o.SoNumber, like, ListSearch.Escape) || EF.Functions.ILike(o.Customer.Name, like, ListSearch.Escape));
         var rows = await q.OrderByDescending(o => o.Id)
-            .Select(o => new OrderListRow(o.Id, o.SoNumber, o.Customer.Name, o.OrderDate, o.ExpectedDate, o.TotalAmount, o.Status))
+            .Select(o => new OrderListRow(o.Id, o.SoNumber, o.Customer.Name, o.OrderDate, o.ExpectedDate, o.TotalAmount, o.Status, o.CustomerId))
             .ToListAsync(ct);
-        return View("List", new OrderListModel(rows, Request.Query["status"].FirstOrDefault(), Access.NumberFormat));
+        return View("List", new OrderListModel(rows, Request.Query["status"].FirstOrDefault(), Access.NumberFormat, find));
     }
 
     /// <summary>Retired "Deliver": an order is fulfilled by billing it (stock, COGS and revenue move on the invoice).</summary>
@@ -214,7 +217,7 @@ public sealed class SalesOrdersController(AccountixDbContext db, SalesOrderBook 
         if (q.Length > 0)
         {
             string like = $"%{q}%";
-            query = query.Where(c => EF.Functions.ILike(c.Name, like));
+            query = query.Where(c => EF.Functions.ILike(c.Name, like, ListSearch.Escape));
         }
         var rows = await query.OrderBy(c => c.Name).Take(20).Select(c => new { c.Id, c.Name, c.City, c.Phone, c.Address }).ToListAsync(ct);
         return PyJson.Result(rows.Select(c => OrderReads.Party(c.Id, c.Name, c.City, c.Phone, c.Address)).ToList());

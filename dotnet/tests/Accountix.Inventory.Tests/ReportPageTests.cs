@@ -89,8 +89,9 @@ public class ReportPageTests(ReportFixture f) : IClassFixture<ReportFixture>
         var c = host.ClientFor(f.User, f.Company);
         string html = await ReportKit.PageAsync(c, $"/inventory/stock/movements?product_id={f.P1}");
         string body = ReportKit.Text(html, "<tbody>", "</tbody>");
-        Assert.StartsWith($"2026-03-15 11:00 Rpt {f.Tag} A adjustment_out 2.5 - #- -", body);
-        Assert.Contains($"2026-03-01 09:05 Rpt {f.Tag} A adjustment_in 5 stock_adjustment #{f.AdjId} Count", body);
+        Assert.StartsWith($"2026-03-15 16:00 Rpt {f.Tag} A Adjustment -2.5 - -", body);
+        Assert.Contains($"2026-03-01 14:05 Rpt {f.Tag} A Adjustment 5 Stock adjustment Count", body);
+        Assert.Contains($"href=\"/inventory/vouchers/adjustment/{f.AdjId}\"", html);      // and the document opens from its row
         Assert.Contains($"<option value=\"{f.P1}\" selected=\"selected\">", html);
     }
 

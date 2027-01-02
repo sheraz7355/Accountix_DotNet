@@ -136,26 +136,37 @@ public class AuthPortalTests
         Assert.False(await db.UserSessions.AnyAsync(s => s.UserId == sa));
     }
 
+    /// <summary>Someone who mistypes their password a dozen times and then gets it right is simply signed in.</summary>
+    [ReferenceFact]
+    public async Task A_person_who_mistypes_a_dozen_times_still_signs_in()
+    {
+        await using var host = await P.HostAsync();
+        var (_, email) = await MemberOfBAsync(host);
+        string ip = Ip();
+        for (int i = 0; i < 12; i++) await LoginAsync(host.AnonymousClient(), email, "mistyped-" + i, ip: ip);
+        Assert.Equal(HttpStatusCode.Redirect, (await LoginAsync(host.AnonymousClient(), email, P.Password, ip: ip)).StatusCode);
+    }
+
     [ReferenceFact]
     public async Task Repeated_wrong_passwords_lock_that_login_from_that_address()
     {
         await using var host = await P.HostAsync();
         var (_, email) = await MemberOfBAsync(host);
         string ip = Ip();
-        for (int i = 0; i < 10; i++)
+        for (int i = 0; i < AccountSecurity.MaxFailsPerLoginFromIp; i++)
         {
             var bad = await LoginAsync(host.AnonymousClient(), email, "wrong-password-" + i, ip: ip);
             Assert.Contains("Invalid email or password.", await bad.Content.ReadAsStringAsync());
         }
         var locked = await LoginAsync(host.AnonymousClient(), email, P.Password, ip: ip);
         Assert.Equal((HttpStatusCode)429, locked.StatusCode);
-        Assert.Contains("Too many failed sign-in attempts", await locked.Content.ReadAsStringAsync());
-        // Another address still gets in (the per-login limit is 50).
+        Assert.Contains(AccountSecurity.ThrottledMessage, await locked.Content.ReadAsStringAsync());
+        // Another address still gets in (the per-login limit is wider).
         var other = await LoginAsync(host.AnonymousClient(), email, P.Password, ip: Ip());
         Assert.Equal(HttpStatusCode.Redirect, other.StatusCode);
         await using var db = P.Db();
         var fails = await db.AuditLogs.Where(a => a.Reference == email.ToLowerInvariant() && a.Action == "login_failed").ToListAsync();
-        Assert.Equal(11, fails.Count);
+        Assert.Equal(AccountSecurity.MaxFailsPerLoginFromIp + 1, fails.Count);
         Assert.All(fails, f => Assert.DoesNotContain("wrong-password", f.Summary + f.Changes));   // never the password
     }
 
@@ -363,6 +374,68 @@ public class AuthPortalTests
         var co = await db.Companies.SingleAsync(x => x.CreatedBy == uid);
         Assert.Null(co.Address);
         Assert.Equal($"no-address-co-{tag}", co.Slug);   // from the company name
+    }
+
+    /// <summary>Our proxy adds the caller's real address last; whatever the caller wrote in the headers before it changes nothing.</summary>
+    [ReferenceFact]
+    public async Task Made_up_addresses_do_not_buy_more_sign_in_or_sign_up_tries()
+    {
+        await using var host = await P.HostAsync();
+        var c = host.AnonymousClient();
+        string real = $"203.0.113.{Random.Shared.Next(1, 250)}", tag = P.Tag();
+        int n = 0;
+        string MadeUp() => $"10.1.{n / 250}.{++n % 250}";
+        string token = await FormTokenAsync(c, "/auth/login");
+        async Task<string> SignIn(string login)
+        {
+            var req = new HttpRequestMessage(HttpMethod.Post, "/auth/login")
+            {
+                Content = new FormUrlEncodedContent([new("login", login), new("password", "wrong-Pass-1"), new("__RequestVerificationToken", token)]),
+            };
+            req.Headers.Add("X-Forwarded-For", $"{MadeUp()}, {real}");
+            req.Headers.Add("X-Original-For", MadeUp());
+            return await (await c.SendAsync(req)).Content.ReadAsStringAsync();
+        }
+        try
+        {
+            await using (var db = P.Db())
+            {
+                db.AuditLogs.AddRange(Enumerable.Range(0, AccountSecurity.MaxFailsPerIp - 1).Select(i => new AuditLog
+                    { Action = "login_failed", Summary = "test", Reference = $"nobody{i}.{tag}@ref.test", IpAddress = real, CreatedAt = DateTime.UtcNow }));
+                await db.SaveChangesAsync();
+            }
+            Assert.Contains("Invalid email or password.", await SignIn($"last.{tag}@ref.test"));
+            Assert.Contains(AccountSecurity.ThrottledMessage, await SignIn($"another.{tag}@ref.test"));
+        }
+        finally
+        {
+            await using var db = P.Db();
+            await db.AuditLogs.Where(a => a.IpAddress == real).ExecuteDeleteAsync();
+        }
+
+        async Task<HttpResponseMessage> Check()
+        {
+            var req = new HttpRequestMessage(HttpMethod.Get, $"/signup/check-email?email=x{n}@ref.test");
+            req.Headers.Add("X-Forwarded-For", $"{MadeUp()}, {real}");
+            return await c.SendAsync(req);
+        }
+        for (int i = 0; i < SignupLimit.ChecksPerMinute; i++)
+            Assert.Equal(HttpStatusCode.OK, (await Check()).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await Check()).StatusCode);
+
+        string form = await FormTokenAsync(c, "/signup");
+        async Task<HttpResponseMessage> Request()
+        {
+            var req = new HttpRequestMessage(HttpMethod.Post, "/signup")
+            {
+                Content = new FormUrlEncodedContent([new("full_name", "A"), new("email", "a@ref.test"), new("password", "short"), new("__RequestVerificationToken", form)]),
+            };
+            req.Headers.Add("X-Forwarded-For", $"{MadeUp()}, {real}");
+            return await c.SendAsync(req);
+        }
+        for (int i = 0; i < SignupLimit.RequestsPerQuarterHour; i++)
+            Assert.Equal(HttpStatusCode.OK, (await Request()).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await Request()).StatusCode);
     }
 
     [ReferenceFact]

@@ -221,8 +221,9 @@ How it works (`Infrastructure/DataProtectionStore.cs`):
   - this matters because the "back to the referring page" refusals compare the referrer with the public host.
   - `/net/request` (signed in) shows what the app sees; it is phase 0 of the cut-over.
   - With `FORWARDED_LIMIT=2` someone calling `*.azurewebsites.net` directly can choose the logged
-    client address, but nothing else. Access restrictions to Vercel's or Front Door's addresses would
-    stop that; Front Door makes this exact with the `X-Azure-FDID` header.
+    client address. The sign-in and sign-up limits per address count by it, so that caller also escapes
+    those (the limit per login still holds). Before go-live, restrict access to Vercel's or Front Door's
+    addresses; Front Door makes this exact with the `X-Azure-FDID` header.
 - **HTTPS**:
   - App Service "HTTPS Only" redirects at the platform's front end.
   - The app adds `Strict-Transport-Security: max-age=31536000` to HTTPS answers. There is no
@@ -333,6 +334,7 @@ there is no "deploy Python first" step any more.
   - **0017** key ring table and **0018** indexes: `Sql/*.sql`.
   - **0019** FBR Digital Invoicing (`docs/modules/fbr.md`): new tables and columns; invoices the old FBR screen reported stay locked. .NET only, so `alembic_version` stays at 0018.
   - **0020** HS codes with their FBR units, seeded from the products' codes. **0021** the date an invoice was sent to FBR with.
+  - **0022** project stages. **0023** the company logo picture (`company_logos`).
   - New changes are appended here as 0019, 0020… Each must be additive and harmless when re-run.
     To add one: write `Sql/0019_<what>.sql` (guarded: `IF NOT EXISTS`, `to_regclass`, only rows
     still in the old shape), add `new SqlMigration("0019_<what>", "…")` at the end of `Forward`,

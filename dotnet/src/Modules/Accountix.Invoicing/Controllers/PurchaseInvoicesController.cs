@@ -121,7 +121,7 @@ public sealed class PurchaseInvoicesController(
         // A custom template keeps its own page; the PDF and the workbook use the standard layout.
         string? own = InvoicePaper.IsDesigned(template) ? null
             : await print.PurchaseAsync(inv, ct, template: template, templateGiven: true, numberFormat: nf);
-        return View("PrintPreview", PrintPreview.Of(doc, $"/inventory/purchase-invoice/{id}/export", $"/inventory/purchase-invoice/{id}", own));
+        return View("PrintPreview", PrintPreview.Of(doc, $"/inventory/purchase-invoice/{id}/export", $"/inventory/purchase-invoice/{id}", own, InvoiceDesigns.SheetFitJs));
     }
 
     [HttpGet("{id:int}/export")]
@@ -139,7 +139,7 @@ public sealed class PurchaseInvoicesController(
     [HttpGet("list")]
     [Right(Section, Rights.View)]
     public async Task<IActionResult> List([FromQuery] string? status, [FromQuery] string? from, [FromQuery] string? to,
-                                          [FromQuery] string? month, [FromQuery] int page = 1, CancellationToken ct = default)
+                                          [FromQuery] string? month, [FromQuery(Name = "q")] string? find, [FromQuery] int page = 1, CancellationToken ct = default)
     {
         var q = db.Set<InvPurchaseInvoice>().AsNoTracking();
         // A first draft is saved "new": it waits for approval like any other unapproved invoice.
@@ -148,6 +148,8 @@ public sealed class PurchaseInvoicesController(
         var (fromD, toD) = InvoiceLookups.Range(from, to, month);
         if (fromD is DateTime f) q = q.Where(i => i.InvoiceDate >= f);
         if (toD is DateTime t) q = q.Where(i => i.InvoiceDate < t);
+        if (ListSearch.Like(find) is { } like)
+            q = q.Where(i => EF.Functions.ILike(i.InvoiceNumber!, like, ListSearch.Escape) || EF.Functions.ILike(i.Supplier.Name, like, ListSearch.Escape));
         int total = await q.CountAsync(ct);
         var pager = Pager.For(total, page);
         var rows = await q.OrderByDescending(i => i.Id).Skip(pager.Skip).Take(Pager.Size)
@@ -156,7 +158,7 @@ public sealed class PurchaseInvoicesController(
             .ToListAsync(ct);
         return View("List", new InvoiceListModel<PurchaseInvoiceRow>
         {
-            Rows = rows, Pager = pager, Status = status ?? "", From = from ?? "", To = to ?? "",
+            Rows = rows, Pager = pager, Status = status ?? "", From = from ?? "", To = to ?? "", Find = find ?? "",
         });
     }
 
@@ -643,8 +645,8 @@ public sealed class PurchaseInvoicesController(
 
     [HttpGet("api/suppliers")]
     [AnyRight("purchase_invoices:view", "purchase_invoices:create", "purchase_invoices:edit")]
-    public async Task<IActionResult> ApiSuppliers([FromQuery] string? q, CancellationToken ct) =>
-        PyJson.Result(await lookups.SuppliersAsync(q, ct));
+    public async Task<IActionResult> ApiSuppliers([FromQuery] string? q, [FromQuery] int? id, CancellationToken ct) =>
+        PyJson.Result(await lookups.SuppliersAsync(id is int one ? await db.Set<InvSupplier>().Where(x => x.Id == one).Select(x => x.Name).FirstOrDefaultAsync(ct) ?? "?" : q, ct));
 
     [HttpGet("api/orders/{supplierId:int}")]
     [AnyRight("purchase_invoices:view", "purchase_invoices:create", "purchase_invoices:edit")]

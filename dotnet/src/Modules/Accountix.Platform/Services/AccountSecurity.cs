@@ -12,11 +12,16 @@ public sealed class AccountSecurity(AccountixDbContext db, AuditTrail audit, IHt
                                     TimeProvider time, IConfiguration config)
 {
     public const int MinPasswordLength = 8;
-    public static readonly TimeSpan ThrottleWindow = TimeSpan.FromMinutes(15);
-    public const int MaxFailsPerIp = 30;
-    public const int MaxFailsPerLoginFromIp = 10;
-    public const int MaxFailsPerLogin = 50;
-    public const string ThrottledMessage = "Too many failed sign-in attempts. Wait 15 minutes, then try again.";
+    /// <summary>
+    /// A person who mistypes a password just tries again: no account is ever locked, and the right password
+    /// clears the count. Only a program guessing passwords reaches these numbers, and it waits five minutes.
+    /// A whole office shares one address, so that limit is wide.
+    /// </summary>
+    public static readonly TimeSpan ThrottleWindow = TimeSpan.FromMinutes(5);
+    public const int MaxFailsPerIp = 200;
+    public const int MaxFailsPerLoginFromIp = 25;
+    public const int MaxFailsPerLogin = 100;
+    public const string ThrottledMessage = "Too many wrong passwords in a row. Wait 5 minutes, then try again.";
 
     private static readonly HashSet<string> Common =
     [

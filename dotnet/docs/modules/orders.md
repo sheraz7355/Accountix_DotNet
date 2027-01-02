@@ -184,3 +184,7 @@ Proposed indexes: none needed.
 - Nothing outstanding in this module. Audit rows for .NET saves come from Platform's audit interceptor (the stale-edit
   "who/when" reads them); this project's host boots Orders alone, so the stale-copy test inserts that row itself.
 - Invoicing: billing an order from SI/PI (`order_linkage` write-back) stays with Accountix.Invoicing.
+
+## Empty notes (2 January 2027)
+
+The forms used to send `0` for an empty note, driver, contact, vehicle or gate pass, and the order showed and printed it. They now send nothing, and `OrderText.Note` shows a stored `0` as empty.

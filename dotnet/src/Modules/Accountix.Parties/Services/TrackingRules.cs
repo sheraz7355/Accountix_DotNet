@@ -66,19 +66,8 @@ public static partial class TrackingRules
     public static bool IsLedgerParty(int? partyId) => partyId is int p && p < 0;
     public static int LedgerPartyAccountId(int partyId) => -partyId;
 
-    [GeneratedRegex(@"(\d+)")]
-    private static partial Regex TermDays();
-
     /// <summary>Credit days read out of a free-text payment term ("Net 30"); null when there is none.</summary>
-    public static int? TermsDays(string? text)
-    {
-        if (string.IsNullOrEmpty(text)) return null;
-        var m = TermDays().Match(text);
-        if (!m.Success) return null;
-        if (!long.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out long days))
-            return null;           // longer than any int: well past 3650
-        return days is >= 0 and <= 3650 ? (int)days : null;
-    }
+    public static int? TermsDays(string? text) => PaymentTerms.Days(text);
 
     /// <summary>effective_due_date: the explicit due date, else issue date + the party's terms, else the issue date.</summary>
     public static DateOnly? EffectiveDueDate(DateOnly? explicitDue, DateOnly? issued, string? partyTerms)

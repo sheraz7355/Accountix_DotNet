@@ -36,7 +36,7 @@
 .ab .btn .kbd{display:none}
 .ab-more{position:relative}
 .ab-more-btn{gap:6px}
-.ab-menu{position:absolute;right:0;top:calc(100% + 6px);min-width:220px;background:var(--card);
+.ab-menu{position:absolute;right:0;bottom:calc(100% + 8px);min-width:220px;background:var(--card);
   border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow-lg);padding:6px;
   z-index:2700;display:none}
 .ab-more.open .ab-menu{display:block;animation:ddIn .13s ease}
@@ -187,7 +187,7 @@
   .pg-a .ab > .btn{padding:0 10px;font-size:13px;white-space:nowrap}
   .pg-a .ab .hide-sm{display:none}
   .ab-more-btn{width:100%}
-  .ab-menu{top:auto;bottom:calc(100% + 8px);right:0;left:auto}
+  .ab-menu{left:0;right:auto;max-width:calc(100vw - 24px)}
   .ab-menu .only-sm{display:flex}
   .wrap{padding-bottom:84px}
 
@@ -278,6 +278,8 @@ body.opt-open{overflow:hidden}
 .doc-summary .sl:has(.sli-pct){position:relative}
 .doc-summary .sl:has(.sli-pct:not([style*="none"]))::after{content:'%';grid-column:2;grid-row:1;justify-self:end;margin-right:10px;color:var(--v2-muted);font-size:13px;pointer-events:none}
 .doc-summary .sli-amt{padding-right:10px!important}
+[data-ui="v2"] .sheet.is-locked .doc-summary .sli:disabled,[data-ui="v2"] .is-locked .sheet .doc-summary .sli:disabled{border-color:transparent;background:transparent;padding-right:26px!important}
+[data-ui="v2"] .is-locked .sheet .doc-summary .sli-amt:disabled{display:none!important}   /* the amount is already at the end of the line */
 [data-ui="v2"] .sheet .doc-summary .sum-base{border-top:1px solid var(--v2-line)!important;margin-top:4px!important;padding-top:8px!important}
 [data-ui="v2"] .sheet .doc-summary .sum-base :is(.sll,.slv){font-weight:600}
 .doc-summary .sum-opt .slv{color:var(--v2-muted)!important}

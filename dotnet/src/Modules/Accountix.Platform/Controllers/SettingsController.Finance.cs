@@ -153,21 +153,60 @@ public sealed partial class SettingsController
 
     // ── Company profile ──────────────────────────────────────────────────
 
+    private const int LogoBytes = 2 * 1024 * 1024;
+
     [HttpPost("company")]
     public async Task<IActionResult> SaveCompany(CancellationToken ct)
     {
         if (Require("company") is { } denied) return denied;
         var f = Request.Form;
         string Get(string k, string d) => f.ContainsKey(k) ? f[k].ToString() : d;
+        byte[]? picture = null;
+        string pictureType = "";
+        if (f.Files["logo_file"] is { Length: > 0 } file)
+        {
+            if (file.Length <= LogoBytes)
+            {
+                using var ms = new MemoryStream();
+                await file.CopyToAsync(ms, ct);
+                if (Picture.Read(ms.GetBuffer().AsSpan(0, (int)ms.Length)) is { Width: > 0 and <= 4000, Height: > 0 and <= 4000 } found)
+                    (picture, pictureType) = (ms.ToArray(), found.Type);
+            }
+            if (picture is null)
+            {
+                this.Flash("The logo was not saved. Choose a PNG or JPG picture, up to 2 MB and 4000 pixels wide.", "error");
+                return ToTab("company");
+            }
+        }
         await InTransactionAsync(async () =>
         {
             var c = await firstUse.CompanyInfoAsync(ct);
+            if (picture is not null || f["logo_remove"] == "1")
+            {
+                await db.SerializeAsync("company-logo", c.CompanyId);
+                var logo = await db.Set<CompanyLogo>().FirstOrDefaultAsync(ct);
+                if (picture is null)
+                {
+                    if (logo is not null) db.Remove(logo);
+                    c.LogoUrl = "";
+                }
+                else
+                {
+                    if (logo is null) db.Add(logo = new CompanyLogo { CompanyId = c.CompanyId });
+                    (logo.Content, logo.ContentType, logo.UpdatedAt) = (picture, pictureType, DateTime.UtcNow);
+                    string colour = f["logo_colour"].ToString();
+                    logo.Colour = System.Text.RegularExpressions.Regex.IsMatch(colour, "^#[0-9a-fA-F]{6}\\z") ? colour : null;
+                    // The address names the picture, so a changed logo is never shown from a browser's memory.
+                    c.LogoUrl = $"{CompanyLogo.Address}?v={Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(picture))[..12]}";
+                }
+            }
+            else c.LogoUrl = Get("logo_url", c.LogoUrl ?? "");
             c.CompanyName = f.ContainsKey("company_name") ? f["company_name"].ToString() : c.CompanyName;
             c.Address = Get("address", ""); c.City = Get("city", ""); c.State = Get("state", "");
             c.Country = Get("country", "Pakistan"); c.Phone = Get("phone", ""); c.Email = Get("email", "");
             c.Website = Get("website", ""); c.TaxId = Get("tax_id", ""); c.RegistrationNumber = Get("registration_number", "");
             c.BankName = Get("bank_name", ""); c.BankAccountTitle = Get("bank_account_title", "");
-            c.BankAccountNumber = Get("bank_account_number", ""); c.LogoUrl = Get("logo_url", "");
+            c.BankAccountNumber = Get("bank_account_number", "");
             // request.form.get(..., 1, type=int): an unreadable value falls back to the default.
             c.FiscalYearStartMonth = int.TryParse(f["fiscal_year_start_month"], out int fm) ? fm : 1;
             c.Currency = Get("currency", "PKR"); c.CurrencySymbol = Get("currency_symbol", "Rs.");
@@ -403,6 +442,8 @@ public sealed partial class SettingsController
     public async Task<IActionResult> CreateLabel(CancellationToken ct)
     {
         if (Require("labels") is { } denied) return denied;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.SerializeAsync("project-labels", Cid);
         string name = Request.Form["name"].ToString().Trim();
         if (name.Length == 0)
             this.Flash("Label name is required.", "error");
@@ -414,6 +455,7 @@ public sealed partial class SettingsController
             await db.SaveChangesAsync(ct);
             this.Flash($"Label \"{name}\" created.", "success");
         }
+        await tx.CommitAsync(ct);
         return ToTab("labels");
     }
 
@@ -437,6 +479,8 @@ public sealed partial class SettingsController
     public async Task<IActionResult> LabelRename(int id, CancellationToken ct)
     {
         if (Require("labels") is { } denied) return denied;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.SerializeAsync("project-labels", Cid);
         var label = await db.Set<ProjectLabel>().FirstOrDefaultAsync(l => l.Id == id, ct);
         if (label is null) return NotFound();
         string name = Request.Form["name"].ToString().Trim();
@@ -450,6 +494,7 @@ public sealed partial class SettingsController
             await db.SaveChangesAsync(ct);
             this.Flash("Label renamed.", "success");
         }
+        await tx.CommitAsync(ct);
         return ToTab("labels");
     }
 
@@ -481,6 +526,8 @@ public sealed partial class SettingsController
     public async Task<IActionResult> CreateStage(CancellationToken ct)
     {
         if (Require("labels") is { } denied) return denied;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await ProjectStages.TurnAsync(db);
         string name = ProjectStages.Clean(Request.Form["name"]);
         if (name.Length == 0)
             this.Flash("Stage name is required.", "error");
@@ -491,6 +538,7 @@ public sealed partial class SettingsController
             await ProjectStages.AddAsync(db, name, UtcNowMicro, ct);
             this.Flash($"Stage \"{name}\" added.", "success");
         }
+        await tx.CommitAsync(ct);
         return ToTab("labels");
     }
 
@@ -498,6 +546,8 @@ public sealed partial class SettingsController
     public async Task<IActionResult> StageRename(int id, CancellationToken ct)
     {
         if (Require("labels") is { } denied) return denied;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await ProjectStages.TurnAsync(db);
         var stage = await db.Set<ProjectStage>().FirstOrDefaultAsync(s => s.Id == id, ct);
         if (stage is null) return NotFound();
         string name = ProjectStages.Clean(Request.Form["name"]);
@@ -511,6 +561,7 @@ public sealed partial class SettingsController
             await db.SaveChangesAsync(ct);
             this.Flash("Stage renamed.", "success");
         }
+        await tx.CommitAsync(ct);
         return ToTab("labels");
     }
 
@@ -518,6 +569,8 @@ public sealed partial class SettingsController
     public async Task<IActionResult> StageMove(int id, CancellationToken ct)
     {
         if (Require("labels") is { } denied) return denied;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await ProjectStages.TurnAsync(db);
         var stages = await db.Set<ProjectStage>().OrderBy(s => s.SortOrder).ThenBy(s => s.Name).ToListAsync(ct);
         int at = stages.FindIndex(s => s.Id == id);
         if (at < 0) return NotFound();
@@ -527,6 +580,7 @@ public sealed partial class SettingsController
         for (int i = 0; i < stages.Count; i++)
             stages[i].SortOrder = i + 1;
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return ToTab("labels");
     }
 
@@ -534,11 +588,14 @@ public sealed partial class SettingsController
     public async Task<IActionResult> StageToggle(int id, CancellationToken ct)
     {
         if (Require("labels") is { } denied) return denied;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await ProjectStages.TurnAsync(db);
         var stage = await db.Set<ProjectStage>().FirstOrDefaultAsync(s => s.Id == id, ct);
         if (stage is null) return NotFound();
         stage.IsActive = !stage.IsActive;
         await db.SaveChangesAsync(ct);
         this.Flash($"Stage \"{stage.Name}\" {(stage.IsActive ? "activated" : "deactivated")}.", "success");
+        await tx.CommitAsync(ct);
         return ToTab("labels");
     }
 

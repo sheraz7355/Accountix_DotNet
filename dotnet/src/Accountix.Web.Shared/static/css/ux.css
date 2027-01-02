@@ -343,4 +343,6 @@ html.ux-going::before{opacity:1;transition:opacity .2s .15s;animation:ux-slide 1
   [data-ui="v2"] table.ux-list td[data-as=all]{flex:1 0 100%;text-align:center!important}
   [data-ui="v2"] table.ux-list td[data-as=all]:not(.ux-none){padding:26px 0}
 }
+/* The phone furniture stays in the page when a tablet is turned or the window widened: not shown there. */
+@media(min-width:769px){.ux-tabs,.ux-bar,.ux-plus{display:none!important}}
 @media print{.ux-bar,.ux-plus,.ux-tabs,.ux-sheet,.ux-ask,.ux-finder,.ux-find{display:none!important}}

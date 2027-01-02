@@ -15,6 +15,7 @@
 <div class="card">
   <div class="card-body" style="padding-bottom:8px;">
     <form method="GET" class="search-form" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+      <input type="search" name="q" value="@Model.Find" class="form-control focus-ring" placeholder="Invoice number or customer" aria-label="Search by invoice number or customer">
       <select name="status" class="form-control focus-ring" style="width:200px;max-width:100%;display:inline-block;" onchange="this.form.submit()">
         <option value="">All Status</option>
         @foreach (var s in new[] { "unapproved", "approved", "unpaid", "partial", "paid", "overdue" })
@@ -30,7 +31,7 @@
     <table class="table">
       <thead>
         <tr>
-          <th>Invoice #</th><th>Customer</th><th>Date</th><th class="ux-wide">Due Date</th>
+          <th>Invoice #</th><th>Customer</th><th>Date</th>
           <th class="ux-num ux-wide">Subtotal</th><th class="ux-num ux-wide">Tax</th>@if (further) {<th class="ux-num">Further Tax</th>}@if (wht) {<th class="ux-num">WHT</th>}
           <th class="ux-num">Total</th>@if (paid) {<th class="ux-num">Paid</th>}<th>Status</th><th><span class="sr-only">Actions</span></th>
         </tr>
@@ -42,9 +43,8 @@
         string ps = string.IsNullOrEmpty(inv.PaymentStatus) ? "unpaid" : inv.PaymentStatus;
         <tr>
           <td class="ux-date"><strong>@inv.InvoiceNumber</strong></td>
-          <td>@inv.CustomerName</td>
-          <td class="ux-date">@(inv.InvoiceDate?.ToString("yyyy-MM-dd", Inv))</td>
-          <td class="ux-date ux-wide">@(inv.DueDate?.ToString("yyyy-MM-dd", Inv) ?? "-")</td>
+          <td class="inv-party">@inv.CustomerName</td>
+          <td class="ux-date">@(inv.InvoiceDate?.ToString("yyyy-MM-dd", Inv))@if (inv.DueDate is DateTime due && due != inv.InvoiceDate) {<span class="inv-due">Due @due.ToString("yyyy-MM-dd", Inv)</span>}</td>
           <td class="ux-num ux-wide">@M(inv.Subtotal)</td>
           <td class="ux-num ux-wide">@M(inv.TotalTax)</td>
           @if (further) {<td class="ux-num">@M(inv.TotalFurtherTax)</td>}
@@ -66,13 +66,13 @@
             }
           </td>
           <td class="actions">
-            <a href="/inventory/invoices/@inv.Id" class="btn btn-sm btn-outline">View / Edit</a>
+            <a href="/inventory/invoices/@inv.Id" class="btn btn-sm btn-outline">Open</a>
           </td>
         </tr>
         }
         @if (Model.Rows.Count == 0)
         {
-        <tr><td colspan="12" class="empty">No invoices found</td></tr>
+        <tr><td colspan="11" class="empty">No invoices found</td></tr>
         }
       </tbody>
     </table>

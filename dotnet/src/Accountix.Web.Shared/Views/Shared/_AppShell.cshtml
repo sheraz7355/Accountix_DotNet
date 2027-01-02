@@ -55,7 +55,7 @@
 <script>addEventListener("unhandledrejection",function(e){if(e.reason&&/transition was (aborted|skipped)/i.test(e.reason.message))e.preventDefault()})</script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@@14..32,400..700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@@14..32,400..700&display=swap" media="print" onload="this.media='all'">@* never holds the page up: it shows in the system font until Inter arrives *@
     <link rel="stylesheet" href="/static/css/ui.css">
     <link rel="stylesheet" href="/static/css/ux.css">
     <style>

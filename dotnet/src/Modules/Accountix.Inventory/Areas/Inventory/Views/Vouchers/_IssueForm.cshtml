@@ -14,7 +14,7 @@
 <form method="POST" class="voucher-form">
   @if (Model.Approved)
   {
-  <div class="vf-locked">Approved and posted@(Model.ApprovedAt is DateTime at ? " on " + at.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) : "") — read only. Unapprove to make changes.</div>
+  <div class="vf-locked">Approved and posted@(Model.ApprovedAt is DateTime at ? " on " + Context.Local(at).ToString("dd MMM yyyy", CultureInfo.InvariantCulture) : "") — read only. Unapprove to make changes.</div>
   }
   <fieldset class="vf-fieldset" disabled="@Model.Approved">
   <section class="fs">

@@ -26,6 +26,7 @@ public sealed class PlatformModule : IAccountixModule
         services.AddScoped<IAuditTrail>(sp => sp.GetRequiredService<AuditTrail>());
 
         services.AddScoped<AccountSecurity>();
+        services.AddSingleton<SignupLimit>();
         services.AddScoped<SignInService>();
         services.AddScoped<Memberships>();
         services.AddScoped<CompanySetup>();

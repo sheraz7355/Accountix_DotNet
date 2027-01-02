@@ -13,6 +13,21 @@
   document.addEventListener('click', function (e) {
     if (e.target.closest('[data-print]')) window.print();
   });
+  // A voucher longer than a page: the lines to sign on go to the foot of its last page, as on a short one.
+  window.addEventListener('beforeprint', function () {
+    document.querySelectorAll('.paper-voucher').forEach(function (v) {
+      var k = v.getBoundingClientRect().width / SHEET, page = 271 * 96 / 25.4, mm = 96 / 25.4;
+      function h(e) { return e.getBoundingClientRect().height / k; }
+      var t = v.querySelector('.pp-items'), head = h(t.tHead), end = v.querySelector('.pp-end'), words = v.querySelector('.pp-vwords'), pages = 1;
+      var y = (t.getBoundingClientRect().top - v.getBoundingClientRect().top) / k - 14 * mm + head;
+      Array.prototype.forEach.call(t.tBodies[0].rows, function (r) { if (y + h(r) > page) { pages++; y = head; } y += h(r); });
+      y += h(words) + 4 * mm;
+      var left = page - y - h(end);
+      // Kept a little short of the foot: a guess one line too long would open an empty page.
+      if (left < 0) left = page - h(end); else if (pages === 1) { v.style.removeProperty('--end'); return; }
+      v.style.setProperty('--end', Math.max(0, left - 9 * mm) + 'px');
+    });
+  });
   // A column switched: the same page again with that choice; PDF and Excel links follow it.
   document.addEventListener('change', function (e) {
     if (!e.target.matches('[data-col]')) return;

@@ -832,3 +832,19 @@ html:has(.doc-bar){scroll-padding-bottom:90px}
 .fmt-dot{display:inline-block;width:15px;height:15px;border-radius:50%;vertical-align:middle;box-shadow:0 0 0 1px var(--v2-line)}
 .tf-design .fmt-sheet{border:1px solid var(--v2-line);border-radius:4px;margin-bottom:8px;aspect-ratio:210/170}
 @media (max-width:560px){.fmt-grid{grid-template-columns:1fr 1fr;gap:10px}.fmt-t{padding:10px 10px 0}.fmt-t p{display:none}.fmt-t h4{flex-wrap:wrap}.fmt-a{flex-direction:column;padding:10px}}
+
+/* Invoice list: a name keeps to one line or two, and the due date sits under the invoice date. */
+[data-ui="v2"] .inv-party{min-width:108px}
+[data-ui="v2"] .inv-due{display:block;color:var(--v2-muted);font-size:12px}
+@media(max-width:760px){[data-ui="v2"] .inv-party{min-width:0}[data-ui="v2"] .inv-due{display:inline;margin-left:10px}}
+
+/* People cards (My Team): as many as fit, each with room for its own words. */
+[data-ui="v2"] .emp-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;padding:16px}
+[data-ui="v2"] .emp-field{min-width:0}
+[data-ui="v2"] .emp-field label{font-size:12px;font-weight:500;text-transform:none;letter-spacing:0}
+[data-ui="v2"] .emp-field .val{overflow-wrap:anywhere}
+[data-ui="v2"] .alert{padding:10px 14px;margin:0 0 12px;border-radius:8px;font-size:13px;background:var(--v2-warn-bg);color:var(--v2-warn)}
+[data-ui="v2"] .alert+p{margin:0 0 14px}
+
+/* A phone: the voucher's date keeps its time in view, and its label sits under it. */
+@media(max-width:480px){[data-ui="v2"] .vfields.vfields-cb{grid-template-columns:minmax(0,1fr)}}

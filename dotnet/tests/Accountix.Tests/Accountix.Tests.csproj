@@ -26,6 +26,8 @@
     <ProjectReference Include="..\..\src\Accountix.Web\Accountix.Web.csproj" />
     <ProjectReference Include="..\..\src\Accountix.Web.Shared\Accountix.Web.Shared.csproj" />
     <ProjectReference Include="..\Accountix.TestSupport\Accountix.TestSupport.csproj" />
+    <!-- The data checks a load run ends with, for EveryModuleAtOnceTests. -->
+    <ProjectReference Include="..\Accountix.Load\Accountix.Load.csproj" Aliases="load" />
     <ProjectReference Include="..\..\tools\Accountix.RefDb\Accountix.RefDb.csproj" />
   </ItemGroup>
 

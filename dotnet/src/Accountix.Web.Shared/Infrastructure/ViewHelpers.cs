@@ -8,6 +8,9 @@ namespace Accountix.Web.Infrastructure;
 
 public static class ViewHelpers
 {
+    /// <summary>A stored UTC moment in the company's own time, for "approved on … 14:05".</summary>
+    public static DateTime Local(this HttpContext http, DateTime utc) => http.RequestServices.GetRequiredService<CompanyClock>().Local(utc);
+
     /// <summary>The amount_format filter: money in the active company's number format, negatives in brackets.</summary>
     public static string Amount(this IHtmlHelper html, decimal? value, int decimals = 2) =>
         Money.Format(value, decimals, html.ViewContext.HttpContext.Access()?.NumberFormat);

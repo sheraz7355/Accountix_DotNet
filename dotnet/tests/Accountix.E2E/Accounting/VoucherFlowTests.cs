@@ -289,6 +289,7 @@ public sealed class VoucherFlowTests(AccountingApp app) : IClassFixture<Accounti
         await p.Locator(".vmore-btn").ClickAsync();
         var unapprove = p.Locator(".vmenu button:has-text('Unapprove')");
         await Expect(unapprove).ToBeVisibleAsync();
+        await Expect(p.Locator(".vmenu")).ToBeInViewportAsync(new() { Ratio = 1 });   // all of it, not cut off below the page
         await unapprove.ClickAsync();
         Assert.Contains("reversed", await VoucherUi.ConfirmPostAsync(s));
         await Expect(p.Locator(".vchip")).ToHaveTextAsync("Draft");

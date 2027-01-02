@@ -472,7 +472,7 @@ public sealed partial class SettingsController
             return File(file.Content, file.ContentType, file.FileName);
         }
         var sb = new StringBuilder();
-        void Row(IEnumerable<string> cells) => sb.Append(string.Join(",", cells.Select(Csv))).Append("\r\n");
+        void Row(IEnumerable<string> cells) => sb.Append(string.Join(",", cells.Select(c => Csv(CsvText.Harmless(c))))).Append("\r\n");
         Row(headers);
         foreach (var r in rows)
             Row([r.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), r.UserName ?? "system", r.Action, r.Module ?? "",

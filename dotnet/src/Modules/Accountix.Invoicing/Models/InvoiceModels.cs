@@ -87,6 +87,7 @@ public sealed class InvoiceListModel<TRow>
     public string Status { get; init; } = "";
     public string From { get; init; } = "";
     public string To { get; init; } = "";
+    public string Find { get; init; } = "";
 }
 
 /// <summary>The invoicing dashboard (dashboard/index_invoicing.html).</summary>

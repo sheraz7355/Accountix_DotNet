@@ -30,7 +30,7 @@ public sealed class FbrInvoicesController(AccountixDbContext db, FbrConfigs conf
         if (q.Length > 0)
         {
             string like = FbrWeb.Like(q);
-            rows = rows.Where(i => EF.Functions.ILike(i.InvoiceNumber, like) || EF.Functions.ILike(i.Customer.Name, like));
+            rows = rows.Where(i => EF.Functions.ILike(i.InvoiceNumber, like, ListSearch.Escape) || EF.Functions.ILike(i.Customer.Name, like, ListSearch.Escape));
         }
         if (FbrWeb.Day(from) is { } f) rows = rows.Where(i => i.InvoiceDate >= f.ToDateTime(TimeOnly.MinValue));
         if (FbrWeb.Day(to) is { } t) rows = rows.Where(i => i.InvoiceDate < t.AddDays(1).ToDateTime(TimeOnly.MinValue));
@@ -65,7 +65,7 @@ public sealed class FbrInvoicesController(AccountixDbContext db, FbrConfigs conf
         if (q.Length > 0)
         {
             string like = FbrWeb.Like(q);
-            all = all.Where(d => EF.Functions.ILike(d.InvoiceNumber, like) || EF.Functions.ILike(d.CustomerName!, like) || EF.Functions.ILike(d.FbrInvoiceNumber!, like));
+            all = all.Where(d => EF.Functions.ILike(d.InvoiceNumber, like, ListSearch.Escape) || EF.Functions.ILike(d.CustomerName!, like, ListSearch.Escape) || EF.Functions.ILike(d.FbrInvoiceNumber!, like, ListSearch.Escape));
         }
         if (FbrWeb.Day(from) is { } f) all = all.Where(d => d.InvoiceDate >= f.ToDateTime(TimeOnly.MinValue));
         if (FbrWeb.Day(to) is { } t) all = all.Where(d => d.InvoiceDate < t.AddDays(1).ToDateTime(TimeOnly.MinValue));

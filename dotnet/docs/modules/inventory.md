@@ -237,3 +237,7 @@ These were bugs in the Python app, found while porting. They are fixed in Python
 - **The `IStockCosting` stand-in is gone.** Any test of another module that relied on it throwing `NotYetPortedException` now gets the real engine once Inventory is booted.
 - **Indexes:** the two proposed indexes above go into Alembic 0018 (coordinator).
 - **Rights flash:** the lost "No 'x' rights here" flash on `[Right]` refusals is fixed in Web.Shared (coordinator).
+
+## Stock Movements page (2 January 2027)
+
+Types and documents are in plain words ("Purchase return", "Sales invoice"), the document opens from its row, what leaves stock is negative, and times are the company's. The stored codes are unchanged.

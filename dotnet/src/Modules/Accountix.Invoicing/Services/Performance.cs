@@ -162,7 +162,7 @@ public sealed class PerformanceService(AccountixDbContext db, CompanyClock clock
 
     public static readonly (string Key, string Label, int Slot, string Var)[] SeriesSpec =
     [
-        ("revenue", "Revenue", 1, "rev"), ("purchases", "Purchases", 2, "pur"), ("gross", "Gross profit", 3, "gp"),
+        ("revenue", "Revenue", 1, "rev"), ("purchases", "Purchases", 2, "pur"), ("gross", "Sales less purchases", 3, "gp"),
     ];
 
     private static double NiceStep(double span, int targetTicks = 4)

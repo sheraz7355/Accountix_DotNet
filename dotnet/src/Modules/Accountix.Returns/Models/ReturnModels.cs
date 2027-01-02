@@ -63,11 +63,12 @@ public sealed class ReturnFormModel
 /// <summary>What list_return.html reads.</summary>
 public sealed class ReturnListModel
 {
-    public sealed record Row(int Id, string ReturnNumber, string? InvoiceNumber, string? PartyName, DateTime? CreatedAt,
+    public sealed record Row(int Id, string ReturnNumber, string? InvoiceNumber, string? PartyName, DateTime? Date,
                              decimal? GrossReturnValue, decimal? NetReturnAmount, decimal? TotalCostReturned, string? Status);
 
     public ReturnSide Side { get; init; }
     public IReadOnlyList<Row> Rows { get; init; } = [];
+    public string Find { get; init; } = "";
     public bool IsSales => Side == ReturnSide.Sales;
     public string Base => IsSales ? "/invoicing/sales-return" : "/inventory/purchase-return";
 }

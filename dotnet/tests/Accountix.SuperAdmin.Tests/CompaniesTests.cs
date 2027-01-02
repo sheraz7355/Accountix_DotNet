@@ -259,13 +259,13 @@ public class CompaniesTests
 
     /// <summary>Date strings ("2026-07-01", "2026-07-01T00:00:00") and period years ("2026", "FY 2026") relative to
     /// this year ("Y+0-07-01", "FY Y+0"); today's date (± a day for the time zone) as TODAY.</summary>
-    private static System.Text.Json.Nodes.JsonNode? RelativeDates(System.Text.Json.Nodes.JsonNode? node)
+    private static System.Text.Json.Nodes.JsonNode? RelativeDates(System.Text.Json.Nodes.JsonNode? node, string key = "")
     {
         var today = DateTime.UtcNow.Date;
         switch (node)
         {
             case System.Text.Json.Nodes.JsonObject o:
-                foreach (string k in o.Select(p => p.Key).ToList()) o[k] = RelativeDates(o[k]?.DeepClone());
+                foreach (string k in o.Select(p => p.Key).ToList()) o[k] = RelativeDates(o[k]?.DeepClone(), k);
                 return o;
             case System.Text.Json.Nodes.JsonArray a:
                 return new System.Text.Json.Nodes.JsonArray(a.Select(x => RelativeDates(x?.DeepClone())).ToArray());
@@ -280,7 +280,8 @@ public class CompaniesTests
                 var m = System.Text.RegularExpressions.Regex.Match(s, @"^(\d{4})-(\d{2})-(\d{2})(T00:00:00)?$");
                 if (!m.Success) return System.Text.Json.Nodes.JsonValue.Create(s);
                 var d = new DateTime(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value));
-                if (Math.Abs((d - today).TotalDays) <= 1) return System.Text.Json.Nodes.JsonValue.Create("TODAY");
+                // A period starts on 1 January in the first days of a year too: it is the year's start, not "today".
+                if (key is not ("start_date" or "end_date") && Math.Abs((d - today).TotalDays) <= 1) return System.Text.Json.Nodes.JsonValue.Create("TODAY");
                 int off = d.Year - today.Year;
                 return System.Text.Json.Nodes.JsonValue.Create($"Y{(off < 0 ? "" : "+")}{off}{s[4..]}");
             default:

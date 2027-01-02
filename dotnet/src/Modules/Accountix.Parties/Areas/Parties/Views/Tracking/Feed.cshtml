@@ -476,6 +476,8 @@
     saveBtn.style.opacity = left < -0.001 ? '.6' : '';
   }
 
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+
   function render(data) {
     current = data.row;
     var r = data.row;
@@ -502,10 +504,10 @@
         var age = inv.overdue_days > 0
           ? '<span class="trk-age ' + (inv.overdue_days > 30 ? 'hot' : 'warm') + '">' +
             inv.overdue_days + 'd late</span>'
-          : '<span class="trk-age">' + (inv.due_str || '—') + '</span>';
+          : '<span class="trk-age">' + esc(inv.due_str || '—') + '</span>';
         html += '<tr class="' + (picked ? 'picked' : '') + '">' +
           '<td data-label="Pick"><input type="checkbox" class="trk-pick" ' + (picked ? 'checked' : '') + '></td>' +
-          '<td data-label="Invoice"><b>' + inv.number + '</b><div style="color:var(--muted);font-size:11px;">' +
+          '<td data-label="Invoice"><b>' + esc(inv.number) + '</b><div style="color:var(--muted);font-size:11px;">' +
             'Total ' + fmt(inv.total, 2) + ' · settled ' + fmt(inv.settled, 2) + '</div></td>' +
           '<td data-label="Due">' + age + '</td>' +
           '<td data-label="Outstanding" style="text-align:right;font-variant-numeric:tabular-nums;">' +

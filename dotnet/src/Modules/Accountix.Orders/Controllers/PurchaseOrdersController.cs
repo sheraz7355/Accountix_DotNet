@@ -136,7 +136,7 @@ public sealed class PurchaseOrdersController(AccountixDbContext db, PurchaseOrde
                 Letterhead.Join(", ", o.Supplier?.Address, o.Supplier?.City), Letterhead.Join("  •  ", o.Supplier?.Phone, o.Supplier?.Email),
                 string.IsNullOrWhiteSpace(o.Supplier?.TaxId) ? "" : "NTN " + o.Supplier.TaxId,
             }.Where(l => l.Length > 0).ToList(),
-            Facts = [("Date", PrintText.Date(o.OrderDate)), ("Expected by", PrintText.Date(o.ExpectedDate)), ("Vehicle", o.VehicleNumber ?? ""), ("Driver", Letterhead.Join(", ", o.DriverName, o.DriverContact)),],
+            Facts = [("Date", PrintText.Date(o.OrderDate)), ("Expected by", PrintText.Date(o.ExpectedDate)), ("Vehicle", OrderText.Note(o.VehicleNumber) ?? ""), ("Driver", Letterhead.Join(", ", OrderText.Note(o.DriverName), OrderText.Note(o.DriverContact))),],
             Columns = columns,
             Rows = items.Select((i, n) =>
             {
@@ -146,7 +146,7 @@ public sealed class PurchaseOrdersController(AccountixDbContext db, PurchaseOrde
                 return (IReadOnlyList<object?>)c;
             }).ToList(),
             Totals = PaperTotals.Of(o.Subtotal ?? 0, total, "Freight and other charges", ("Sales tax" + rate, o.TotalTax ?? 0)),
-            AmountInWords = AmountWords.Of(total, head.Currency, Access.NumberFormat), Notes = o.Notes ?? "",
+            AmountInWords = AmountWords.Of(total, head.Currency, Access.NumberFormat), Notes = OrderText.Note(o.Notes) ?? "",
             Signatures = [("Prepared by", o.CreatedByNavigation?.FullName ?? ""), ("Approved by", o.ApprovedByNavigation?.FullName ?? ""), ("Supplier acceptance", "")], NumberFormat = Access.NumberFormat,
         };
     }
@@ -172,10 +172,13 @@ public sealed class PurchaseOrdersController(AccountixDbContext db, PurchaseOrde
         string status = Request.Query["status"].FirstOrDefault() ?? "";
         var q = db.Set<InvPurchaseOrder>().AsNoTracking();
         if (status.Length > 0) q = q.Where(o => o.Status == status);
+        string find = Request.Query["q"].FirstOrDefault() ?? "";
+        if (ListSearch.Like(find) is { } like)
+            q = q.Where(o => EF.Functions.ILike(o.PoNumber, like, ListSearch.Escape) || EF.Functions.ILike(o.Supplier.Name, like, ListSearch.Escape));
         var rows = await q.OrderByDescending(o => o.Id)
-            .Select(o => new OrderListRow(o.Id, o.PoNumber, o.Supplier.Name, o.OrderDate, o.ExpectedDate, o.TotalAmount, o.Status))
+            .Select(o => new OrderListRow(o.Id, o.PoNumber, o.Supplier.Name, o.OrderDate, o.ExpectedDate, o.TotalAmount, o.Status, o.SupplierId))
             .ToListAsync(ct);
-        return View("List", new OrderListModel(rows, Request.Query["status"].FirstOrDefault(), Access.NumberFormat));
+        return View("List", new OrderListModel(rows, Request.Query["status"].FirstOrDefault(), Access.NumberFormat, find));
     }
 
     /// <summary>Retired "Receive": goods come into stock on the purchase invoice, at landed cost.</summary>
@@ -216,7 +219,7 @@ public sealed class PurchaseOrdersController(AccountixDbContext db, PurchaseOrde
         if (q.Length > 0)
         {
             string like = $"%{q}%";
-            query = query.Where(s => EF.Functions.ILike(s.Name, like));
+            query = query.Where(s => EF.Functions.ILike(s.Name, like, ListSearch.Escape));
         }
         var rows = await query.OrderBy(s => s.Name).Take(20).Select(s => new { s.Id, s.Name, s.City, s.Phone, s.Address }).ToListAsync(ct);
         return PyJson.Result(rows.Select(s => OrderReads.Party(s.Id, s.Name, s.City, s.Phone, s.Address)).ToList());

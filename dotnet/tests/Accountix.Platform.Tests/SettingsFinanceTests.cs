@@ -86,6 +86,49 @@ public class SettingsFinanceTests
         Assert.Equal(1, (await db2.Set<FiscalYearRule>().SingleAsync()).StartMonth);
     }
 
+    [ReferenceFact]
+    public async Task A_logo_is_kept_shown_to_its_own_company_only_and_can_be_removed()
+    {
+        byte[] png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+        await using var host = await P.HostAsync();
+        var (cid, admin) = await P.FreshCompanyAsync(host);
+        var (other, otherAdmin) = await P.FreshCompanyAsync(host);
+        var c = host.ClientFor(admin, cid);
+        async Task<string> SendAsync(byte[]? file, string name, bool remove = false)
+        {
+            string page = await c.GetStringAsync("/settings/?tab=company");
+            string token = System.Text.RegularExpressions.Regex.Match(page, "__RequestVerificationToken\"[^>]*value=\"([^\"]+)").Groups[1].Value;
+            var form = new MultipartFormDataContent { { new StringContent(token), "__RequestVerificationToken" }, { new StringContent("Logo Traders"), "company_name" } };
+            if (file is not null) form.Add(new StringContent("#1f6f63"), "logo_colour");
+            if (file is not null) form.Add(new ByteArrayContent(file), "logo_file", name);
+            if (remove) form.Add(new StringContent("1"), "logo_remove");
+            return await P.FollowAsync(c, await c.PostAsync("/settings/company", form));
+        }
+        async Task<string?> AddressAsync() { await using var db = P.Db(cid); return (await db.Set<CompanyInfo>().SingleAsync()).LogoUrl; }
+
+        // Called a picture, but not one; and one that claims to be 60,000 pixels wide.
+        byte[] huge = [.. png];
+        (huge[16], huge[17], huge[18], huge[19]) = (0, 0, 0xEA, 0x60);
+        foreach (byte[] bad in new[] { "<svg onload=alert(1)>"u8.ToArray(), huge })
+            Assert.Contains("The logo was not saved", await SendAsync(bad, "logo.png"));
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/company/logo")).StatusCode);
+
+        Assert.Contains("Company profile updated.", await SendAsync(png, "logo.png"));
+        string? address = await AddressAsync();
+        await using (var db = P.Db(cid)) Assert.Equal("#1f6f63", (await db.Set<CompanyLogo>().SingleAsync()).Colour);
+        Assert.StartsWith("/company/logo?v=", address);
+        var shown = await c.GetAsync(address);
+        Assert.Equal("image/png", shown.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(png, await shown.Content.ReadAsByteArrayAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await host.ClientFor(otherAdmin, other).GetAsync(address)).StatusCode);
+
+        await SendAsync(null, "");                       // saving the rest of the form keeps it
+        Assert.Equal(address, await AddressAsync());
+        await SendAsync(null, "", remove: true);
+        Assert.Equal("", await AddressAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/company/logo")).StatusCode);
+    }
+
     private static readonly (string, string)[] CompanyForm =
     [
         ("company_name", "Parity Traders"), ("logo_url", ""), ("phone", "042-111"), ("email", "acc@parity.test"), ("website", ""),
@@ -465,6 +508,27 @@ public class SettingsFinanceTests
         Assert.True(Accountix.Core.Security.PasswordHasher.Verify(u.PasswordHash, "Brand-new-pass-7"));
         var audit = await db2.AuditLogs.Where(a => a.EntityType == "User" && a.EntityId == admin && a.Action == "update").OrderBy(a => a.Id).ToListAsync();
         Assert.Contains(audit, a => a.Changes!.Contains("\"field\": \"password_hash\", \"old\": \"\\u2022\\u2022\\u2022\", \"new\": \"\\u2022\\u2022\\u2022\""));
+    }
+
+    [ReferenceFact]
+    public async Task Six_people_naming_a_label_the_same_way_at_once_leave_one_of_that_name()
+    {
+        await using var host = await P.HostAsync();
+        var (cid, admin) = await P.FreshCompanyAsync(host);
+        List<int> ids;
+        await using (var db = P.Db(cid))
+        {
+            db.AddRange(Enumerable.Range(0, 4).Select(i => new ProjectLabel { Name = $"Old {i}", IsActive = true, CreatedAt = DateTime.UtcNow }));
+            await db.SaveChangesAsync();
+            ids = await db.Set<ProjectLabel>().Select(l => l.Id).ToListAsync();
+        }
+        var clients = Enumerable.Range(0, 6).Select(_ => host.ClientFor(admin, cid)).ToArray();
+        var tokens = await Task.WhenAll(clients.Select(c => c.TokenFromAsync("/settings/?tab=labels")));
+        var rs = await Race.RunAsync(6, i => clients[i].PostFormWithTokenAsync(
+            i < 4 ? $"/settings/labels/{ids[i]}/rename" : "/settings/labels", [new("name", i % 2 == 0 ? "Site A" : "site a")], tokens[i]));
+        Race.NoServerErrors(rs);
+        await using var check = P.Db(cid);
+        Assert.Equal(1, await check.Set<ProjectLabel>().CountAsync(l => l.Name.ToLower() == "site a"));
     }
 
     [ReferenceFact]

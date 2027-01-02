@@ -5,9 +5,14 @@
     ViewData["Heading"] = "Purchase Returns (Debit Notes)";
 }
 <div class="page-header">
-  <a href="/inventory/purchase-return/" class="btn btn-primary" style="background:var(--danger);">+ New Return</a>
+  <a href="/inventory/purchase-return/" class="btn btn-primary">+ New Return</a>
 </div>
 <div class="card">
+  <div class="card-body" style="padding-bottom:8px;">
+    <form method="GET" class="search-form">
+      <input type="search" name="q" value="@Model.Find" class="form-control focus-ring" placeholder="Return, invoice or supplier" aria-label="Search by return number, invoice number or supplier">
+    </form>
+  </div>
   <div class="table-responsive">
     <table class="table">
       <thead>
@@ -16,8 +21,8 @@
           <th>Original Invoice</th>
           <th>Supplier</th>
           <th>Date</th>
-          <th>Gross Return</th>
-          <th>Net Return</th>
+          <th class="ux-num">Gross Return</th>
+          <th class="ux-num">Net Return</th>
           <th>Status</th>
           <th>Actions</th>
         </tr>
@@ -29,9 +34,9 @@
           <td><strong>@ret.ReturnNumber</strong></td>
           <td>@(ret.InvoiceNumber ?? "-")</td>
           <td>@(ret.PartyName ?? "-")</td>
-          <td>@(ret.CreatedAt?.ToString("yyyy-MM-dd") ?? "")</td>
-          <td>@Html.Amount(ret.GrossReturnValue, 0)</td>
-          <td>@Html.Amount(ret.NetReturnAmount, 0)</td>
+          <td>@(ret.Date?.ToString("yyyy-MM-dd") ?? "")</td>
+          <td class="ux-num">@Html.Amount(ret.GrossReturnValue, 0)</td>
+          <td class="ux-num">@Html.Amount(ret.NetReturnAmount, 0)</td>
           <td>
             <span class="badge badge-@(ret.Status)">
               @(ret.Status switch { "new" => "New", "unapproved" => "Unapproved", "approved" => "Approved", _ => ret.Status })

@@ -65,3 +65,12 @@ removed with the Python app on 29 Oct 2026. Their results are in each docs/modul
 Postgres max_connections is 100, shared by all eight of you: keep races at N=6 and dispose hosts.
 
 Add a "Speed" and a "Many users" section to docs/modules/<name>.md listing the budgets met (with numbers), the races tested, and anything left.
+
+## Every module at once
+
+`tests/Accountix.Tests/EveryModuleAtOnceTests.cs` runs one company's office with every module loaded: 20 people
+at the same instant, three rounds, selling, buying, returning, billing one order twice, approving one draft twice,
+paying, receiving, consuming and scrapping the same products. What may happen once happens once, no number
+repeats, and stock, ledgers and Books Integrity agree afterwards. A new kind of posting joins its list of acts.
+
+Project stages and labels are looked up and then added: take `ProjectStages.TurnAsync(db)` inside the transaction first.

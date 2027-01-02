@@ -257,6 +257,8 @@ public class SettingsAdminTests
                 new AuditLog { CompanyId = cid, CreatedAt = DateTime.UtcNow, UserId = admin, UserName = "Mine", Action = "update", Module = "settings",
                                EntityType = "Company profile", Reference = "ref-" + tag, Summary = "Company profile edited (phone)",
                                Changes = "[{\"field\": \"phone\", \"old\": \"1\", \"new\": \"2\"}]", Path = "/settings/company" },
+                new AuditLog { CompanyId = cid, CreatedAt = DateTime.UtcNow, UserId = admin, UserName = "Mine", Action = "create", Module = "parties",
+                               EntityType = "Customer", Reference = "=HYPERLINK(0)ref-" + tag, Summary = "Customer added" },
                 new AuditLog { CompanyId = other, CreatedAt = DateTime.UtcNow, Action = "update", Module = "settings", EntityType = "Company profile",
                                Reference = "theirs-" + tag, Summary = "Not mine" },
                 new AuditLog { CompanyId = null, CreatedAt = DateTime.UtcNow, UserId = admin, Action = "login", Summary = "console-" + tag, Path = "/superadmin/login" },
@@ -277,6 +279,7 @@ public class SettingsAdminTests
         string body = await csv.Content.ReadAsStringAsync();
         Assert.StartsWith("When (UTC),User,Action,Module,Record,Reference,Summary,Changes,IP\r\n", body);
         Assert.Contains($",Mine,update,settings,Company profile,ref-{tag},Company profile edited (phone),phone: 1 -> 2,", body);
+        Assert.Contains($",'=HYPERLINK(0)ref-{tag},", body);      // a customer's name is not a formula in the file
     }
 
     [PerfFact]

@@ -47,7 +47,7 @@ public static class FbrWeb
     };
 
     /// <summary>LIKE pattern for text that may contain its wildcards.</summary>
-    public static string Like(string q) => "%" + q.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+    public static string Like(string q) => ListSearch.Like(q) ?? "%";
 
     public static int Pages(int count) => Math.Max(1, (count + PageSize - 1) / PageSize);
 }

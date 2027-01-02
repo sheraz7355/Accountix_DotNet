@@ -513,7 +513,7 @@ body{background:var(--card);font-size:10px}
   
 
   @{if (Model.IsApproved) {<text>
-  <div class="ap-b"><span class="ap-t">Approved and locked</span><span>Posted to the ledger@{if (inv!.ApprovedByNavigation != null) {<text> by @(inv!.ApprovedByNavigation!.FullName)</text>}}@{if (inv!.ApprovedAt != null) {<text> on @(inv!.ApprovedAt!.Value.ToString("dd MMM yyyy, HH:mm", Inv))</text>}}.@if (Model.FbrLocked != null) {<text> Locked by FBR: @Model.FbrLocked <a href="/fbr/invoices/for/@inv!.Id" style="text-decoration:underline">Open in FBR</a></text>} else {<text> Unapprove from <b>More</b> to make changes.</text>}</span></div>
+  <div class="ap-b"><span class="ap-t">Approved and locked</span><span>Posted to the ledger@{if (inv!.ApprovedByNavigation != null) {<text> by @(inv!.ApprovedByNavigation!.FullName)</text>}}@{if (inv!.ApprovedAt != null) {<text> on @(Context.Local(inv!.ApprovedAt!.Value).ToString("dd MMM yyyy, HH:mm", Inv))</text>}}.@if (Model.FbrLocked != null) {<text> Locked by FBR: @Model.FbrLocked <a href="/fbr/invoices/for/@inv!.Id" style="text-decoration:underline">Open in FBR</a></text>} else {<text> Unapprove from <b>More</b> to make changes.</text>}</span></div>
   </text>}}
 
   <!-- PAGE HEADER (template: title + "SI-… • Draft" left, actions right) -->
@@ -702,7 +702,7 @@ body{background:var(--card);font-size:10px}
   <!-- NOTES (left column, under the items) -->
   <section class="card doc-notes btm"><div class="btm-l">
           <label class="lbl" for="invoiceNotes">Notes</label>
-          <textarea id="invoiceNotes" class="inp" rows="5" placeholder="Delivery instructions, bank details, terms…" @(Dis())>@(inv != null ? S(inv.Notes) : "")</textarea>
+          <textarea id="invoiceNotes" class="inp" rows="5" placeholder="@(Model.IsApproved ? "" : "Delivery instructions, bank details, terms…")" @(Dis())>@(inv != null ? S(inv.Notes) : "")</textarea>
         </div></section>
   </div><!-- /doc-main -->
 
@@ -939,8 +939,8 @@ function getMode(n){
 function toast(m,t){var c=document.getElementById('toastContainer'),d=document.createElement('div');// Call sites say 'error'/'success'/'info'; the stylesheet keys on the
   // initial. Without this the toast got colour:#fff and no background —
   // white text on white, i.e. an invisible blank box.
-  var K={error:'e',success:'s',info:'i',warning:'w'};d.className='toast toast-'+(K[t]||t||'i');d.innerHTML=m+'<button style="background:none;border:none;color:inherit;font-size:16px;cursor:pointer;margin-left:auto;padding:0;line-height:1;" onclick="this.parentElement.remove()">&times;</button>';c.appendChild(d);setTimeout(function(){d.style.opacity='0';d.style.transition='opacity .3s';setTimeout(function(){d.remove()},300)},4000)}
-function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+  var K={error:'e',success:'s',info:'i',warning:'w'};d.className='toast toast-'+(K[t]||t||'i');d.innerHTML=esc(m)+'<button style="background:none;border:none;color:inherit;font-size:16px;cursor:pointer;margin-left:auto;padding:0;line-height:1;" onclick="this.parentElement.remove()">&times;</button>';c.appendChild(d);setTimeout(function(){d.style.opacity='0';d.style.transition='opacity .3s';setTimeout(function(){d.remove()},300)},4000)}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&#34;').replace(/'/g,'&#39;')}
 function showConfirm(t,m,cb){document.getElementById('confirmTitle').textContent=t;document.getElementById('confirmMsg').textContent=m;document.getElementById('confirmModal').classList.add('show');confirmCallback=cb}
 function closeConfirm(){document.getElementById('confirmModal').classList.remove('show');confirmCallback=null}
 document.getElementById('confirmOkBtn').addEventListener('click',function(){var cb=confirmCallback;closeConfirm();if(cb)cb()});
@@ -1077,7 +1077,7 @@ document.getElementById('settingsWHTaxPct')?.addEventListener('input',function()
 // CUSTOMER AUTOCOMPLETE
 // ============================================================
 var si=document.getElementById('customerSearch'),sd=document.getElementById('customerDropdown'),sid=document.getElementById('customerId'),sa=document.getElementById('billingAddress'),shl=-1,sl=[];
-function rCust(l){sl=l;shl=-1;if(!l||!l.length){sd.classList.remove('show');return}sd.innerHTML=l.map(function(s,i){return'<div class="ac-it" data-index="'+i+'" data-id="'+s.id+'" data-name="'+s.name.replace(/'/g,"\\'")+'" data-addr="'+(s.address||'').replace(/'/g,"\\'")+'"><span class="ac-n">'+s.name+'</span><span class="ac-s">'+(s.city||'')+' '+(s.phone||'')+'</span></div>'}).join('');sd.classList.add('show')}
+function rCust(l){sl=l;shl=-1;if(!l||!l.length){sd.classList.remove('show');return}sd.innerHTML=l.map(function(s,i){return'<div class="ac-it" data-index="'+i+'" data-id="'+s.id+'" data-name="'+esc(s.name)+'" data-addr="'+esc(s.address)+'"><span class="ac-n">'+esc(s.name)+'</span><span class="ac-s">'+esc(s.city)+' '+esc(s.phone)+'</span></div>'}).join('');sd.classList.add('show')}
 si.addEventListener('keydown',async function(e){if(!editable)return;if(e.key===' '){e.preventDefault();rCust(await loadCustomers(''));return}if(e.key==='ArrowDown'){e.preventDefault();shl=Math.min(shl+1,sl.length-1);hCust();return}if(e.key==='ArrowUp'){e.preventDefault();shl=Math.max(shl-1,0);hCust();return}if(e.key==='Enter'&&sd.classList.contains('show')&&shl>=0){sCust(shl);return}if(e.key==='Escape'){sd.classList.remove('show');return}})
 si.addEventListener('input',async function(){if(!editable)return;var q=this.value.trim();if(!q.length){sd.classList.remove('show');return}rCust(await loadCustomers(q))})
 // Back in the box before the timer ends: the list stays.
@@ -1106,7 +1106,7 @@ var pai=document.getElementById('partyAccountSearch');
 if(pai){(function(){
   var pdd=document.getElementById('partyAccountDropdown'),pid=document.getElementById('partyAccountId'),phl=-1,pl=[];
   async function loadAccts(q){return fetchJSON('/accounting/api/accounts?q='+encodeURIComponent(q))}
-  function rA(l){pl=l;phl=-1;if(!l||!l.length){pdd.classList.remove('show');return}pdd.innerHTML=l.map(function(a,i){return'<div class="ac-it" data-index="'+i+'"><span class="ac-n">'+a.code+' — '+a.name+'</span><span class="ac-s">'+a.type+'</span></div>'}).join('');pdd.classList.add('show')}
+  function rA(l){pl=l;phl=-1;if(!l||!l.length){pdd.classList.remove('show');return}pdd.innerHTML=l.map(function(a,i){return'<div class="ac-it" data-index="'+i+'"><span class="ac-n">'+esc(a.code)+' — '+esc(a.name)+'</span><span class="ac-s">'+esc(a.type)+'</span></div>'}).join('');pdd.classList.add('show')}
   function sA(i){var t=pl[i];if(!t)return;pid.value=t.id;pai.value=t.code+' — '+t.name;pdd.classList.remove('show')}
   pai.addEventListener('keydown',async function(e){if(!editable)return;if(e.key===' '&&!this.value){e.preventDefault();rA(await loadAccts(''));return}if(e.key==='ArrowDown'){e.preventDefault();phl=Math.min(phl+1,pl.length-1);pdd.querySelectorAll('.ac-it').forEach(function(el,i){el.classList.toggle('hl',i===phl)});return}if(e.key==='ArrowUp'){e.preventDefault();phl=Math.max(phl-1,0);pdd.querySelectorAll('.ac-it').forEach(function(el,i){el.classList.toggle('hl',i===phl)});return}if(e.key==='Enter'&&pdd.classList.contains('show')&&phl>=0){e.preventDefault();sA(phl);return}if(e.key==='Escape'){pdd.classList.remove('show')}})
   pai.addEventListener('input',async function(){if(!editable)return;var q=this.value.trim();if(!q){pid.value='';pdd.classList.remove('show');return}rA(await loadAccts(q))})
@@ -1170,7 +1170,7 @@ qsa('.c-disc-amt').forEach(function(el){el.style.display=(id&&!byPct)?'':'none'}
 // PRODUCT AUTOCOMPLETE PER ROW
 // ============================================================
 function setupDescInput(inp){var row=inp.closest('tr'),drop=row.querySelector('.ac-dd'),hl=-1,list=[];
-function render(l){hl=-1;if(!l||!l.length){drop.classList.remove('show');return}drop.innerHTML=l.map(function(p,i){return'<div class="ac-it" data-index="'+i+'" data-id="'+p.id+'" data-name="'+p.name+'" data-sku="'+p.sku+'" data-price="'+p.unit_price+'" data-stock="'+p.current_stock+'" data-unit="'+p.unit+'"><span class="ac-n">'+p.name+'</span><span class="ac-s">'+p.sku+' &bull; Stock: '+p.current_stock+'</span></div>'}).join('');drop.classList.add('show')}
+function render(l){hl=-1;if(!l||!l.length){drop.classList.remove('show');return}drop.innerHTML=l.map(function(p,i){return'<div class="ac-it" data-index="'+i+'" data-id="'+p.id+'" data-name="'+esc(p.name)+'" data-sku="'+esc(p.sku)+'" data-price="'+p.unit_price+'" data-stock="'+p.current_stock+'" data-unit="'+esc(p.unit)+'"><span class="ac-n">'+esc(p.name)+'</span><span class="ac-s">'+esc(p.sku)+' &bull; Stock: '+p.current_stock+'</span></div>'}).join('');drop.classList.add('show')}
 inp.addEventListener('keydown',async function(e){if(e.key===' '){e.preventDefault();list=await loadProducts('');render(list);return}if(e.key==='ArrowDown'){e.preventDefault();hl=Math.min(hl+1,list.length-1);hlr();return}if(e.key==='ArrowUp'){e.preventDefault();hl=Math.max(hl-1,0);hlr();return}if(e.key==='Enter'){if(e.shiftKey)return;e.preventDefault();if(drop.classList.contains('show')&&hl>=0&&list[hl]){selP(hl);return}gridAdvance(row,inp,false);return}if(e.key==='Escape'){drop.classList.remove('show');return}})
 inp.addEventListener('input',async function(){var q=this.value.trim();if(!q.length){drop.classList.remove('show');return}list=await loadProducts(q);render(list)})
 inp.addEventListener('blur',function(){setTimeout(function(){drop.classList.remove('show')},200)})
@@ -1185,7 +1185,7 @@ drop.addEventListener('mousedown',function(e){var t=e.target.closest('.ac-it');i
 var PER_LINE = @(Model.PerLineLabeling ? "true" : "false");
 function rowLabelOptions(){var s=document.getElementById('invLabel');var h='<option value="">&mdash;</option>';for(var i=1;i<s.options.length;i++){var o=s.options[i];h+='<option value="'+o.value+'">'+esc(o.text)+'</option>'}return h}
 function addRow(data,noFocus){var tbody=document.getElementById('itemsBody'),tr=document.createElement('tr');rowCount++;var d=getMode('discount'),c=getMode('charges'),t=getMode('tax'),id=d==='individual',ic=c==='individual',it=t==='individual',dis=editable?'':'disabled';var byPct=discMethod()==='pct';tr.dataset.productId=(data&&data.product_id)||'';tr.dataset.weight=(data&&data.weight)||0;
-tr.innerHTML='<td class="rn">'+rowCount+'</td><td class="c-ord" style="'+(loadedOrderIds.length?'':'display:none;')+'"><span class="ri rc" data-col="order_ref" style="font-size:10px;color:var(--muted);">'+esc((data&&data.order_ref)||'')+'</span></td><td><input type="text" class="ri ac-code" data-col="code" placeholder="SKU" value="'+((data&&data.product&&data.product.sku)||'')+'" '+dis+'></td><td><div class="ac-wrap"><textarea class="ri ac-desc-input" data-col="description" placeholder="Search or Space..." rows="1" style="resize:none;overflow:hidden" '+dis+'>'+esc(data&&data.description||'')+'</textarea><div class="ac-dd"></div><div class="info-badge" style="font-size:10px;color:var(--light);"></div></div></td><td><input type="number" class="ri num" data-col="quantity" value="'+((data&&data.quantity)||1)+'" min="0.01" step="any" '+dis+'></td><td><span class="ri rc ac-unit">'+((data&&data.unit)||'pcs')+'</span></td><td><input type="number" class="ri num" data-col="unit_price" value="'+((data&&data.unit_price)||0)+'" step="0.01" min="0" '+dis+'></td><td><input type="text" class="ri rc num" data-col="amount" value="0" readonly></td><td class="c-disc c-disc-pct" style="'+((id&&byPct)?'':'display:none;')+'"><div class="row-disc"><input type="number" class="ri num" data-col="discount_pct" value="'+((data&&data.discount_pct)||0)+'" step="0.01" min="0" max="100" '+(editable&&id?'':'disabled')+'></div></td><td class="c-disc c-disc-amt" style="'+((id&&!byPct)?'':'display:none;')+'"><div class="row-disc"><input type="number" class="ri num" data-col="discount_amount" value="'+((data&&data.discount_amount)||0)+'" step="0.01" min="0" '+(editable&&id?'':'disabled')+'></div></td><td class="c-chg num" style="'+(ic?'':'display:none;')+'"><span class="ri rc num chg-cell zero" data-col="addcharges" title="Click for breakdown" onclick="openChgPopover(this)">0.00</span></td><td class="c-tax" style="'+(it?'':'display:none;')+'"><div class="row-tax"><input type="number" class="ri num" data-col="sales_tax_pct" value="'+((data&&data.sales_tax_pct)||0)+'" step="0.01" min="0" max="100" '+(editable&&it?'':'disabled')+'></div></td><td class="c-net" style="'+((id||ic)?'':'display:none;')+'"><input type="text" class="ri rc num" data-col="net_amount" value="0" readonly></td><td class="c-act"><div class="ra"><button type="button" class="dup" onclick="addRowAfter(this)" title="Add a line with this product" aria-label="Add a line with this product">+</button><button type="button" class="del" onclick="removeRow(this)" title="Remove this line" aria-label="Remove this line">&times;</button></div></td>';tbody.appendChild(tr);var di=tr.querySelector('.ac-desc-input');if(di)setupDescInput(di);tr.querySelectorAll('input[data-col]').forEach(function(inp){inp.addEventListener('input',function(){recalcRow(tr);recalc()});inp.addEventListener('change',function(){recalcRow(tr);recalc()})})
+tr.innerHTML='<td class="rn">'+rowCount+'</td><td class="c-ord" style="'+(loadedOrderIds.length?'':'display:none;')+'"><span class="ri rc" data-col="order_ref" style="font-size:10px;color:var(--muted);">'+esc((data&&data.order_ref)||'')+'</span></td><td><input type="text" class="ri ac-code" data-col="code" placeholder="SKU" value="'+esc((data&&data.product&&data.product.sku)||'')+'" '+dis+'></td><td><div class="ac-wrap"><textarea class="ri ac-desc-input" data-col="description" placeholder="Search or Space..." rows="1" style="resize:none;overflow:hidden" '+dis+'>'+esc(data&&data.description||'')+'</textarea><div class="ac-dd"></div><div class="info-badge" style="font-size:10px;color:var(--light);"></div></div></td><td><input type="number" class="ri num" data-col="quantity" value="'+((data&&data.quantity)||1)+'" min="0.01" step="any" '+dis+'></td><td><span class="ri rc ac-unit">'+esc((data&&data.unit)||'pcs')+'</span></td><td><input type="number" class="ri num" data-col="unit_price" value="'+((data&&data.unit_price)||0)+'" step="0.01" min="0" '+dis+'></td><td><input type="text" class="ri rc num" data-col="amount" value="0" readonly></td><td class="c-disc c-disc-pct" style="'+((id&&byPct)?'':'display:none;')+'"><div class="row-disc"><input type="number" class="ri num" data-col="discount_pct" value="'+((data&&data.discount_pct)||0)+'" step="0.01" min="0" max="100" '+(editable&&id?'':'disabled')+'></div></td><td class="c-disc c-disc-amt" style="'+((id&&!byPct)?'':'display:none;')+'"><div class="row-disc"><input type="number" class="ri num" data-col="discount_amount" value="'+((data&&data.discount_amount)||0)+'" step="0.01" min="0" '+(editable&&id?'':'disabled')+'></div></td><td class="c-chg num" style="'+(ic?'':'display:none;')+'"><span class="ri rc num chg-cell zero" data-col="addcharges" title="Click for breakdown" onclick="openChgPopover(this)">0.00</span></td><td class="c-tax" style="'+(it?'':'display:none;')+'"><div class="row-tax"><input type="number" class="ri num" data-col="sales_tax_pct" value="'+((data&&data.sales_tax_pct)||0)+'" step="0.01" min="0" max="100" '+(editable&&it?'':'disabled')+'></div></td><td class="c-net" style="'+((id||ic)?'':'display:none;')+'"><input type="text" class="ri rc num" data-col="net_amount" value="0" readonly></td><td class="c-act"><div class="ra"><button type="button" class="dup" onclick="addRowAfter(this)" title="Add a line with this product" aria-label="Add a line with this product">+</button><button type="button" class="del" onclick="removeRow(this)" title="Remove this line" aria-label="Remove this line">&times;</button></div></td>';tbody.appendChild(tr);var di=tr.querySelector('.ac-desc-input');if(di)setupDescInput(di);tr.querySelectorAll('input[data-col]').forEach(function(inp){inp.addEventListener('input',function(){recalcRow(tr);recalc()});inp.addEventListener('change',function(){recalcRow(tr);recalc()})})
 if(PER_LINE){var _sel=document.createElement('select');_sel.className='ri rc row-lbl-sel';_sel.setAttribute('aria-label','Project label');_sel.style.maxWidth='110px';_sel.style.fontSize='11px';_sel.style.padding='4px 6px';_sel.innerHTML=rowLabelOptions();_sel.value=(data&&data.label_id)?String(data.label_id):(document.getElementById('invLabel').value||'');if(!editable)_sel.disabled=true;var _td=document.createElement('td');_td.className='c-lab';_td.appendChild(_sel);tr.insertBefore(_td,tr.lastElementChild)}
 var ci=tr.querySelector('.ac-code');if(ci){ci.addEventListener('input',async function(){var v=this.value.trim().toLowerCase();if(v.length===1)autoAddCheck();var m=allProducts.find(function(p){return p.sku.toLowerCase()===v});
 // The preloaded cache holds only the first 20 products, so an exact SKU that
@@ -1356,7 +1356,7 @@ function renderCharges(){
 function afterChargeEdit(){refreshCols();recalc();updatePanelSummaries()}
 function setupChargeAcct(inp,idx){
   var row=inp.closest('.chg-card'),drop=row.querySelector('.ac-dd'),hl=-1,list=[],hid=row.querySelector('.chg-acct-id');
-  async function doSearch(q){list=await loadAccounts(q);hl=-1;if(!list||!list.length){drop.classList.remove('show');return}drop.innerHTML=list.map(function(a,i){return'<div class="ac-it" data-index="'+i+'"><span class="ac-n">'+a.code+' — '+a.name+'</span><span class="ac-s">'+a.type+'</span></div>'}).join('');drop.classList.add('show')}
+  async function doSearch(q){list=await loadAccounts(q);hl=-1;if(!list||!list.length){drop.classList.remove('show');return}drop.innerHTML=list.map(function(a,i){return'<div class="ac-it" data-index="'+i+'"><span class="ac-n">'+esc(a.code)+' — '+esc(a.name)+'</span><span class="ac-s">'+esc(a.type)+'</span></div>'}).join('');drop.classList.add('show')}
   inp.addEventListener('focus',function(){doSearch(this.value.trim())});
   inp.addEventListener('mousedown',function(){var v=this.value.trim();setTimeout(function(){doSearch(v)},0)});
   inp.addEventListener('keydown',function(e){if(e.key===' '&&!this.value){e.preventDefault();doSearch('');return}if(e.key==='ArrowDown'){e.preventDefault();hl=Math.min(hl+1,list.length-1);dohl();return}if(e.key==='ArrowUp'){e.preventDefault();hl=Math.max(hl-1,0);dohl();return}if(e.key==='Enter'&&drop.classList.contains('show')&&hl>=0){e.preventDefault();sel(hl);return}if(e.key==='Escape'){drop.classList.remove('show')}});
@@ -2023,7 +2023,7 @@ document.addEventListener('keydown',function(e){if((e.key==='ArrowUp'||e.key==='
         var o=sel.options[i];
         if(ql&&o.text.toLowerCase().indexOf(ql)===-1)continue;
         shown++;
-        html+='<div class="ac-it ld-it" data-v="'+o.value+'"'+((!ql&&String(cur)===o.value)?' data-sel="1"':'')+'><span class="ac-n">'+o.text+'</span></div>';
+        html+='<div class="ac-it ld-it" data-v="'+esc(o.value)+'"'+((!ql&&String(cur)===o.value)?' data-sel="1"':'')+'><span class="ac-n">'+esc(o.text)+'</span></div>';
       }
       if(!shown)html='<div class="ac-it" style="pointer-events:none;color:var(--light)"><span class="ac-n">No label matches</span></div>';
       dd.innerHTML=html;pos();dd.classList.add('show');hl=-1;paint();
@@ -2222,4 +2222,22 @@ window.invStages = projectStages({
 document.getElementById('invLabel').addEventListener('change', function () { invStages.refresh(); });
 </script>
 <script src="/static/js/doc_form.js"></script>
+<script>
+// "Bill" on an order opens this form with the order already on it: its customer, its lines, and what is still to be billed.
+window.addEventListener('load',async function(){
+  var u=new URLSearchParams(location.search),order=parseInt(u.get('order')),party=parseInt(u.get('customer'));
+  if(!order||!party||document.getElementById('invoiceId').value)return;
+  try{
+    sl=await fetchJSON('/inventory/invoices/api/customers?id='+party)||[];
+    var i=sl.findIndex(function(p){return p.id===party});
+    if(i<0)return;
+    sCust(i);
+    await loadOrderList();
+    var at=_fetchedOrders.findIndex(function(o){return o.id===order&&o.selectable!==false});
+    if(at<0){toast('That order has nothing left to bill','info');return}
+    var tick=document.querySelector('#ordersList .ord-chk[data-o="'+at+'"]');
+    tick.checked=true;document.getElementById('loadOrdersBtn').click();
+  }catch(e){toast('The order could not be loaded: use Import from order','error')}
+});
+</script>
 }

@@ -167,6 +167,18 @@ public class ReportExportSpeedTests(ITestOutputHelper output)
         Assert.Contains("0.0,0,1.10", csv);
     }
 
+    /// <summary>A name typed as a formula stays text when the CSV opens in Excel; figures are not touched.</summary>
+    [Fact]
+    public void Csv_text_never_starts_a_formula()
+    {
+        string csv = Encoding.UTF8.GetString(ReportExport.BuildCsv(new ReportTable
+        {
+            Title = "t", Columns = [new("a"), new("b"), new("c"), new("d"), new("e"), new("f")],
+            Rows = [new ReportRow(["=HYPERLINK(1)", "@SUM(A1)", "+cmd|x", "-5.00", -7.5m, "-"])],
+        }));
+        Assert.Contains("'=HYPERLINK(1),'@SUM(A1),'+cmd|x,-5.00,-7.5,-", csv);
+    }
+
     [PerfFact]
     public async Task The_full_year_invoice_register_exports_within_budget()
     {
