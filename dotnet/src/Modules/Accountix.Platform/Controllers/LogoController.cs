@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Accountix.Platform.Controllers;
 
 /// <summary>The active company's logo, for its documents and Settings. Its address changes with the picture, so a browser may keep it.</summary>
+[SignedIn]
 public sealed class LogoController(AccountixDbContext db) : Controller
 {
     [HttpGet(CompanyLogo.Address)]

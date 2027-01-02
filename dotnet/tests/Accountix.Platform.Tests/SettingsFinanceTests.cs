@@ -122,6 +122,8 @@ public class SettingsFinanceTests
         Assert.Equal(png, await shown.Content.ReadAsByteArrayAsync());
         Assert.Equal(HttpStatusCode.NotFound, (await host.ClientFor(otherAdmin, other).GetAsync(address)).StatusCode);
 
+        Assert.NotEqual(HttpStatusCode.OK, (await host.AnonymousClient().GetAsync(address)).StatusCode);
+
         await SendAsync(null, "");                       // saving the rest of the form keeps it
         Assert.Equal(address, await AddressAsync());
         await SendAsync(null, "", remove: true);
